@@ -304,21 +304,21 @@ fn state() -> std::sync::MutexGuard<'static, Option<State>> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// `THREAD_PRIORITY_ABOVE_NORMAL`, `THREAD_PRIORITY_HIGHEST` and
-/// `THREAD_PRIORITY_ERROR_RETURN`.
+/// `THREAD_PRIORITY_ABOVE_NORMAL` and `THREAD_PRIORITY_ERROR_RETURN`.
 const ABOVE_NORMAL: i32 = 1;
-const HIGHEST: i32 = 2;
 const NO_PRIORITY: i32 = 0x7fff_ffff;
 
 /// What a thread at `priority` is raised to while it holds the pieces'
 /// state, if it is raised: one under the threads that make the frame goes
-/// above them.
+/// level with them, at the cap placement puts on the title's threads on
+/// 12 or fewer logical processors (MiniXS #501), and no higher.
 fn raised_from(priority: i32) -> Option<i32> {
-    (priority != NO_PRIORITY && priority < ABOVE_NORMAL).then_some(HIGHEST)
+    (priority != NO_PRIORITY && priority < ABOVE_NORMAL).then_some(ABOVE_NORMAL)
 }
 
 /// The calling thread raised while it holds the pieces' state
-/// ([`raised_from`]), and put back where it was when this is dropped.
+/// ([`raised_from`]), and put back where it was when this is dropped, if
+/// nothing set its priority meanwhile.
 ///
 /// Every submission takes the state for the copies that wait ([`take`]),
 /// on the title's submit thread, which is time critical. The title makes
@@ -331,7 +331,8 @@ fn raised_from(priority: i32) -> Option<i32> {
 /// thread at this lock in 76 of 1494 samples, nine times in two samples
 /// running (118 ms), its holder the title's thread below normal in 50 of
 /// the 52 where the holder was sampled.
-struct Raised(Option<i32>);
+/// The priority it had and the one it was raised to.
+struct Raised(Option<(i32, i32)>);
 
 impl Raised {
     fn now() -> Raised {
@@ -340,7 +341,7 @@ impl Raised {
         unsafe {
             let was = GetThreadPriority(GetCurrentThread());
             match raised_from(was) {
-                Some(to) if SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY(to)).is_ok() => Raised(Some(was)),
+                Some(to) if SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY(to)).is_ok() => Raised(Some((was, to))),
                 _ => Raised(None),
             }
         }
@@ -349,10 +350,14 @@ impl Raised {
 
 impl Drop for Raised {
     fn drop(&mut self) {
-        if let Some(was) = self.0 {
-            use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY};
+        if let Some((was, to)) = self.0 {
+            use windows::Win32::System::Threading::{GetCurrentThread, GetThreadPriority, SetThreadPriority, THREAD_PRIORITY};
             // SAFETY: the calling thread's pseudo-handle.
-            let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY(was)) };
+            unsafe {
+                if GetThreadPriority(GetCurrentThread()) == to {
+                    let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY(was));
+                }
+            }
         }
     }
 }
@@ -1655,14 +1660,14 @@ mod raised_tests {
         THREAD_PRIORITY_IDLE, THREAD_PRIORITY_TIME_CRITICAL,
     };
 
-    use super::{ABOVE_NORMAL, HIGHEST, NO_PRIORITY, Raised, held, raised_from};
+    use super::{ABOVE_NORMAL, NO_PRIORITY, Raised, held, raised_from};
 
     #[test]
     fn only_a_thread_under_the_frames_threads_is_raised() {
         for under in [THREAD_PRIORITY_IDLE.0, -2, THREAD_PRIORITY_BELOW_NORMAL.0, 0] {
-            assert_eq!(raised_from(under), Some(HIGHEST));
+            assert_eq!(raised_from(under), Some(ABOVE_NORMAL));
         }
-        for level in [ABOVE_NORMAL, HIGHEST, THREAD_PRIORITY_TIME_CRITICAL.0, NO_PRIORITY] {
+        for level in [ABOVE_NORMAL, 2, THREAD_PRIORITY_TIME_CRITICAL.0, NO_PRIORITY] {
             assert_eq!(raised_from(level), None);
         }
     }
@@ -1679,11 +1684,19 @@ mod raised_tests {
                 set(low);
                 {
                     let state = held();
-                    assert_eq!(priority(), HIGHEST);
+                    assert_eq!(priority(), ABOVE_NORMAL);
                     drop(state);
                 }
                 assert_eq!(priority(), low.0);
             }
+            // A priority set while it is held is kept when it lets go.
+            set(THREAD_PRIORITY_BELOW_NORMAL);
+            {
+                let state = held();
+                set(THREAD_PRIORITY(0));
+                drop(state);
+            }
+            assert_eq!(priority(), 0);
             set(THREAD_PRIORITY_ABOVE_NORMAL);
             let raised = Raised::now();
             assert_eq!(priority(), ABOVE_NORMAL);
