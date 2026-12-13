@@ -1486,6 +1486,13 @@ fn workers() -> &'static Workers {
     workers
 }
 
+// Observe the dispatch boundary on the submitting thread only. Counting
+// worker executions cannot distinguish one group from no dispatch at all.
+#[cfg(test)]
+thread_local! {
+    static WIDE_DISPATCHES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Runs `work` over each item in `items` on the kept threads and on this one,
 /// returning once all items have finished. The caller resumes the first
 /// job panic once the batch has completed.
@@ -1493,6 +1500,8 @@ pub(crate) fn wide_for_each<T: Send + 'static, F: Fn(T) + Send + Sync + 'static>
     items: Vec<T>,
     work: F,
 ) {
+    #[cfg(test)]
+    WIDE_DISPATCHES.with(|n| n.set(n.get() + 1));
     let _zone = larp_tracy::zone!("refreshes spread over threads");
     if items.len() < 2 {
         for item in items {
@@ -1577,6 +1586,10 @@ pub(crate) fn take_snapshots() {
     let _timed = Timed(std::time::Instant::now(), 9);
     #[cfg(feature = "diagnostics")]
     SNAP_STATS[8].fetch_add(1, Ordering::Relaxed);
+    copy_snapshots(snaps);
+}
+
+fn copy_snapshots(snaps: Vec<(usize, usize, usize)>) {
     let copy = |group: Vec<(usize, usize, usize)>| {
         for (src, dst, len) in group {
             if len == 0 {
@@ -6309,6 +6322,27 @@ mod taken_memory_tests {
         assert!(!one_job([1, usize::MAX].into_iter()));
         let groups = copy_groups(vec![(0, 0, 0), (1, 2, WIDE_JOB - 1), (50, 80, 3)]);
         assert_eq!(groups, [vec![(1, 2, WIDE_JOB - 1), (50, 80, 1)], vec![(51, 81, 2)]]);
+    }
+
+    #[test]
+    fn single_job_snapshots_and_comparisons_bypass_group_dispatch() {
+        let source = vec![0x5au8; WIDE_JOB + 1];
+        let mut target = vec![0u8; source.len()];
+        let src = source.as_ptr() as usize;
+        let dispatches = || WIDE_DISPATCHES.with(|n| n.get());
+        for len in [WIDE_JOB, WIDE_JOB + 1] {
+            let dst = target.as_mut_ptr() as usize;
+            let expected = usize::from(len > WIDE_JOB);
+            let before = dispatches();
+            copy_snapshots(vec![(src, dst, 1), (src + 1, dst + 1, len - 1)]);
+            assert_eq!(dispatches() - before, expected);
+            let before = dispatches();
+            let pieces = find_pieces(vec![(src, dst, 0, 0, 1), (src, dst, 0, 1, len)]);
+            assert_eq!(dispatches() - before, expected);
+            assert_eq!(pieces, [vec![], vec![]]);
+            assert_eq!(source[..len], target[..len]);
+            target.fill(0);
+        }
     }
 
     #[test]
