@@ -759,9 +759,14 @@ impl Wanted<'_> {
         if !WRITING.load(Acquire) {
             return;
         }
+        // The single writer drains entries until empty, checking the same
+        // mutex before it sleeps. Only the first entry can need a wake.
+        let wake = queue.is_empty();
         queue.push_back(entry);
         drop(queue);
-        store.wake.notify_one();
+        if wake {
+            store.wake.notify_one();
+        }
     }
 
     /// The check's result: the stored bytes against a decode of the same
