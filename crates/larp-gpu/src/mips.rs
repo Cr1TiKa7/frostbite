@@ -3989,27 +3989,7 @@ mod row_tests {
 
 #[cfg(test)]
 mod kept_limit_tests {
-    use super::{GOING_FRAMES, PendingDrops, compaction_pressure, kept_limit};
-
-    #[test]
-    fn a_burst_of_drops_shares_one_entry_until_both_deadlines_pass() {
-        let mut pending = PendingDrops::default();
-        for _ in 0..1024 {
-            pending.record(9, 1, 4096);
-        }
-        assert_eq!(pending.batches.len(), 1);
-        pending.record(10, 1, 32);
-        pending.record(10, 2, 64);
-        pending.expire(9, GOING_FRAMES);
-        assert_eq!(pending.bytes, (4 << 20) + 96);
-        pending.expire(9, 1 + GOING_FRAMES);
-        assert_eq!(pending.bytes, 96);
-        pending.expire(10, 1 + GOING_FRAMES);
-        assert_eq!(pending.bytes, 64);
-        pending.expire(10, 2 + GOING_FRAMES);
-        assert_eq!(pending.bytes, 0);
-        assert!(pending.batches.is_empty());
-    }
+    use super::{compaction_pressure, kept_limit};
 
     #[test]
     fn heap_scans_require_pressure_or_an_explicit_override() {
@@ -4029,6 +4009,31 @@ mod kept_limit_tests {
         assert_eq!(kept_limit(u64::MAX, None), 512 << 20);
         assert_eq!(kept_limit(7680 << 20, Some(0)), 0);
         assert_eq!(kept_limit(7680 << 20, Some(1024 << 20)), 1024 << 20);
+    }
+}
+
+#[cfg(test)]
+mod pending_drop_tests {
+    use super::{GOING_FRAMES, PendingDrops};
+
+    #[test]
+    fn a_burst_of_drops_shares_one_entry_until_both_deadlines_pass() {
+        let mut pending = PendingDrops::default();
+        for _ in 0..1024 {
+            pending.record(9, 1, 4096);
+        }
+        assert_eq!(pending.batches.len(), 1);
+        pending.record(10, 1, 32);
+        pending.record(10, 2, 64);
+        pending.expire(9, GOING_FRAMES);
+        assert_eq!(pending.bytes, (4 << 20) + 96);
+        pending.expire(9, 1 + GOING_FRAMES);
+        assert_eq!(pending.bytes, 96);
+        pending.expire(10, 1 + GOING_FRAMES);
+        assert_eq!(pending.bytes, 64);
+        pending.expire(10, 2 + GOING_FRAMES);
+        assert_eq!(pending.bytes, 0);
+        assert!(pending.batches.is_empty());
     }
 }
 
