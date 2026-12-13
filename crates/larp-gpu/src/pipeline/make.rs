@@ -2657,7 +2657,6 @@ mod tests {
 
     const GIB: u64 = 1 << 30;
 
-    #[cfg(panic = "unwind")]
     #[test]
     fn completion_tracks_only_waiters_for_the_same_pipeline() {
         let a = Pending::new(Vec::new(), None);
@@ -2672,6 +2671,7 @@ mod tests {
         assert_eq!(a.completion.waiters.load(Ordering::SeqCst), 0);
     }
 
+    #[cfg(panic = "unwind")]
     #[test]
     fn a_make_that_panics_wakes_waiters_and_the_same_worker_runs_the_next_job() {
         let first = Arc::new(Pending::new(Vec::new(), None));
