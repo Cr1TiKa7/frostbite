@@ -1183,7 +1183,7 @@ pub fn landed(into: Destination, ok: bool) {
         }
         let Ok(r) = record_in(&mut m.slots, handle) else { return None };
         let id = b.change?;
-        let cpu = r.range.cpu_read && r.cpu_image.is_none();
+        let cpu = pending_cpu_slices(r).is_some();
         let origin = (r.range.kind, r.range.shifted);
         let c = r.changes.iter_mut().find(|c| c.id == id)?;
         if let (Some(shape), Some(hosted), false) = (c.shape.clone(), c.hosted.clone(), b.failed) {
@@ -1260,8 +1260,8 @@ pub fn landed(into: Destination, ok: bool) {
         queue(d.gpu);
         // A different completion can finish the immutable level-zero
         // image while this worker is detiling outside the lock.
-        if r.range.cpu_read && r.cpu_image.is_none() {
-            r.cpu_slices.extend(d.cpu);
+        if let Some(slices) = pending_cpu_slices(r) {
+            slices.extend(d.cpu);
             r.cpu_image = cpu_image_of(r, &shape);
         }
         let Some(c) = r.changes.iter_mut().find(|c| c.id == id) else { return };
@@ -1725,6 +1725,41 @@ fn detile(
         d.base = data.wrapping_sub(at as usize).cast_const();
     }
     d
+}
+
+// Use the same eligibility check before detiling and when committing the
+// result. A concurrent completion can close the collection in between.
+fn pending_cpu_slices(r: &mut Record) -> Option<&mut BTreeMap<u32, Vec<u8>>> {
+    (r.range.cpu_read && r.cpu_image.is_none()).then_some(&mut r.cpu_slices)
+}
+
+#[test]
+fn a_late_completion_cannot_reopen_a_finished_cpu_image() {
+    let mut r = Record {
+        range: Range {
+            kind: Kind::Whole, texinfo: 0, class: 0, desc: [0; 14], first: 0,
+            size: 1, cpu_read: false, shifted: false, content: None,
+        },
+        key: [0; 14],
+        shown: None,
+        shown_name: None,
+        shown_whole: false,
+        shown_hashes: None,
+        target: 0,
+        changes: VecDeque::new(),
+        next_change: 0,
+        cpu_slices: BTreeMap::new(),
+        cpu_image: None,
+        loaded: None,
+    };
+    assert!(pending_cpu_slices(&mut r).is_none());
+    r.range.cpu_read = true;
+    pending_cpu_slices(&mut r).unwrap().insert(0, vec![7]);
+    let bytes = join_cpu_slices(std::mem::take(&mut r.cpu_slices));
+    r.cpu_image = Some(CpuImage { bytes: bytes.into(), width: 1, height: 1, depth: 1, row_bytes: 1, rows: 1 });
+    assert!(pending_cpu_slices(&mut r).is_none());
+    assert!(r.cpu_slices.is_empty());
+    assert_eq!(&*r.cpu_image.unwrap().bytes, &[7]);
 }
 
 // Keep slice order and reuse the detiled allocation for a single slice.
