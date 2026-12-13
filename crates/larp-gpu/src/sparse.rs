@@ -609,28 +609,6 @@ impl TileBatch {
     }
 }
 
-#[test]
-fn tile_batch_reuses_storage_without_carrying_mapped_ranges_into_unmaps() {
-    let mut batch = TileBatch::default();
-    let mapped = TileRun { tile: 3, tiles: 2, heap_tile: Some(5) };
-    batch.fill(&[mapped]);
-    assert!(!batch.coords.spilled() && !batch.sizes.spilled() && !batch.flags.spilled());
-    assert!(!batch.offsets.spilled() && !batch.counts.spilled());
-    batch.fill(&[mapped; 8]);
-    assert_eq!(batch.flags.as_slice(), &[D3D12_TILE_RANGE_FLAG_NONE; 8]);
-    assert_eq!(batch.offsets.as_slice(), &[5; 8]);
-    let storage = batch.coords.as_ptr();
-    batch.fill(&[TileRun { tile: 17, tiles: 6, heap_tile: None }]);
-    assert_eq!(batch.coords.as_ptr(), storage);
-    assert_eq!(batch.coords.len(), 1);
-    assert_eq!(batch.coords[0].X, 17);
-    assert_eq!(batch.sizes.len(), 1);
-    assert_eq!(batch.sizes[0].NumTiles, 6);
-    assert_eq!(batch.flags.as_slice(), &[D3D12_TILE_RANGE_FLAG_NULL]);
-    assert_eq!(batch.offsets.as_slice(), &[0]);
-    assert_eq!(batch.counts.as_slice(), &[6]);
-}
-
 /// `ops` on `queue`: one `UpdateTileMappings` a buffer and heap (to NULL: a buffer),
 /// with contiguous tile runs coalesced into fewer regions/ranges.
 fn update(queue: &ID3D12CommandQueue, ops: &mut [Op]) {
@@ -705,7 +683,29 @@ pub(crate) fn counts(class: Class) -> Counts {
 
 #[cfg(test)]
 mod tests {
-    use super::{TileRun, coalesce_runs};
+    use super::{D3D12_TILE_RANGE_FLAG_NONE, D3D12_TILE_RANGE_FLAG_NULL, TileBatch, TileRun, coalesce_runs};
+
+    #[test]
+    fn tile_batch_reuses_storage_without_carrying_mapped_ranges_into_unmaps() {
+        let mut batch = TileBatch::default();
+        let mapped = TileRun { tile: 3, tiles: 2, heap_tile: Some(5) };
+        batch.fill(&[mapped]);
+        assert!(!batch.coords.spilled() && !batch.sizes.spilled() && !batch.flags.spilled());
+        assert!(!batch.offsets.spilled() && !batch.counts.spilled());
+        batch.fill(&[mapped; 8]);
+        assert_eq!(batch.flags.as_slice(), &[D3D12_TILE_RANGE_FLAG_NONE; 8]);
+        assert_eq!(batch.offsets.as_slice(), &[5; 8]);
+        let storage = batch.coords.as_ptr();
+        batch.fill(&[TileRun { tile: 17, tiles: 6, heap_tile: None }]);
+        assert_eq!(batch.coords.as_ptr(), storage);
+        assert_eq!(batch.coords.len(), 1);
+        assert_eq!(batch.coords[0].X, 17);
+        assert_eq!(batch.sizes.len(), 1);
+        assert_eq!(batch.sizes[0].NumTiles, 6);
+        assert_eq!(batch.flags.as_slice(), &[D3D12_TILE_RANGE_FLAG_NULL]);
+        assert_eq!(batch.offsets.as_slice(), &[0]);
+        assert_eq!(batch.counts.as_slice(), &[6]);
+    }
 
     #[test]
     fn coalesce_contiguous_mapped_and_null_runs() {
