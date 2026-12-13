@@ -784,8 +784,7 @@ impl Listed {
         Some(state)
     }
 
-    /// Uncached reference for the list reader and save index tests.
-    #[cfg(test)]
+    /// The key the title pipeline has across runs (`make::key_of`).
     pub(crate) fn key(&self) -> String {
         // Decode by value so key-only scans leave no Arc allocations behind.
         let graphics = self.state.as_ref().and_then(|stream| Stream::decode(&stream.bytes));
