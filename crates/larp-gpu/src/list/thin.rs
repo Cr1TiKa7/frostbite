@@ -1071,16 +1071,20 @@ fn promote_pending(
 }
 
 /// A submission keeps direct lists and deferred recordings in one ordered
-/// sequence. The output allocation is only needed after the wait.
+/// sequence. Resolve the host pointers only after the wait.
 enum SubmissionSlot {
     Direct(This),
     Deferred(Arc<Recording>),
 }
 
-type SubmissionSlots = smallvec::SmallVec<[SubmissionSlot; 8]>;
+// The queue borrows the result as a slice. Keep short batches inline
+// all the way to that borrow, with no limit on larger submissions.
+const INLINE_LISTS: usize = 8;
+type SubmissionSlots = smallvec::SmallVec<[SubmissionSlot; INLINE_LISTS]>;
+pub(crate) type SubmittedLists = smallvec::SmallVec<[This; INLINE_LISTS]>;
 
-fn resolve_slots(slots: SubmissionSlots) -> Vec<This> {
-    let mut out = Vec::with_capacity(slots.len());
+fn resolve_slots(slots: SubmissionSlots) -> SubmittedLists {
+    let mut out = SubmittedLists::with_capacity(slots.len());
     for slot in slots {
         match slot {
             SubmissionSlot::Direct(list) => out.push(list),
@@ -1103,7 +1107,7 @@ fn resolve_slots(slots: SubmissionSlots) -> Vec<This> {
 /// blocking submission to the front of [`READY`] ahead of next-frame lists,
 /// and lets the submitting thread steal & translate any queued recording in
 /// the batch before ever sleeping on a condvar.
-pub(crate) fn submitted(lists: &[This]) -> Vec<This> {
+pub(crate) fn submitted(lists: &[This]) -> SubmittedLists {
     let thin_t0 = std::time::Instant::now();
     let threshold = trace_us();
     let mut priority = None;
@@ -1112,7 +1116,7 @@ pub(crate) fn submitted(lists: &[This]) -> Vec<This> {
     let mut inline_lists = 0usize;
     let mut waits = 0usize;
     let mut slots = SubmissionSlots::with_capacity(lists.len());
-    let mut pending = smallvec::SmallVec::<[Arc<Recording>; 8]>::new();
+    let mut pending = smallvec::SmallVec::<[Arc<Recording>; INLINE_LISTS]>::new();
     for &l in lists {
         if !is_front(l) {
             slots.push(SubmissionSlot::Direct(l));
@@ -2050,6 +2054,18 @@ mod scheduler_tests {
     }
 
     #[test]
+    fn resolved_lists_stay_inline_through_eight_and_spill_without_truncating() {
+        for count in [0, 1, 7, 8, 9, 64] {
+            let slots: SubmissionSlots = (1..=count)
+                .map(|i| SubmissionSlot::Direct(std::ptr::without_provenance::<u8>(i) as This))
+                .collect();
+            let result = resolve_slots(slots);
+            assert_eq!(result.spilled(), count > 8);
+            assert!(result.iter().map(|&p| p as usize).eq(1..=count));
+        }
+    }
+
+    #[test]
     fn resolving_mixed_submissions_preserves_order_duplicates_and_null_rules() {
         let direct = std::ptr::without_provenance::<u8>(1) as This;
         let back = std::ptr::without_provenance::<u8>(2) as This;
@@ -2066,7 +2082,9 @@ mod scheduler_tests {
                 expected.extend([direct, back, std::ptr::null()]);
             }
             assert_eq!(slots.spilled(), repeats > 2);
-            assert_eq!(resolve_slots(slots), expected);
+            let result = resolve_slots(slots);
+            assert_eq!(&result[..], expected.as_slice());
+            assert_eq!(result.spilled(), repeats > 2);
             assert_eq!(Arc::strong_count(&ready), 1);
         }
         ready.back_ptr.store(0, Release);
