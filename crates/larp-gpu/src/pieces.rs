@@ -304,6 +304,87 @@ fn state() -> std::sync::MutexGuard<'static, Option<State>> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// `THREAD_PRIORITY_ABOVE_NORMAL`, `THREAD_PRIORITY_HIGHEST` and
+/// `THREAD_PRIORITY_ERROR_RETURN`.
+const ABOVE_NORMAL: i32 = 1;
+const HIGHEST: i32 = 2;
+const NO_PRIORITY: i32 = 0x7fff_ffff;
+
+/// What a thread at `priority` is raised to while it holds the pieces'
+/// state, if it is raised: one under the threads that make the frame goes
+/// above them.
+fn raised_from(priority: i32) -> Option<i32> {
+    (priority != NO_PRIORITY && priority < ABOVE_NORMAL).then_some(HIGHEST)
+}
+
+/// The calling thread raised while it holds the pieces' state
+/// ([`raised_from`]), and put back where it was when this is dropped.
+///
+/// Every submission takes the state for the copies that wait ([`take`]),
+/// on the title's submit thread, which is time critical. The title makes
+/// and ends its buffers on threads under normal priority, which on the
+/// console have processors of their own; on a host with no idle processor
+/// such a thread is taken off its processor with the state held and stays
+/// off while the frame's threads have work, and the submission stands
+/// behind it. Windows gives a lock's holder nothing of its waiter's
+/// priority. Sampled on a 6C/12T host driving through the city: the submit
+/// thread at this lock in 76 of 1494 samples, nine times in two samples
+/// running (118 ms), its holder the title's thread below normal in 50 of
+/// the 52 where the holder was sampled.
+struct Raised(Option<i32>);
+
+impl Raised {
+    fn now() -> Raised {
+        use windows::Win32::System::Threading::{GetCurrentThread, GetThreadPriority, SetThreadPriority, THREAD_PRIORITY};
+        // SAFETY: the calling thread's pseudo-handle.
+        unsafe {
+            let was = GetThreadPriority(GetCurrentThread());
+            match raised_from(was) {
+                Some(to) if SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY(to)).is_ok() => Raised(Some(was)),
+                _ => Raised(None),
+            }
+        }
+    }
+}
+
+impl Drop for Raised {
+    fn drop(&mut self) {
+        if let Some(was) = self.0 {
+            use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY};
+            // SAFETY: the calling thread's pseudo-handle.
+            let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY(was)) };
+        }
+    }
+}
+
+/// The pieces' state held by a thread of the title's ([`held`]): the state
+/// is let go first, then the thread goes back to its priority.
+struct Held {
+    state: std::sync::MutexGuard<'static, Option<State>>,
+    _raised: Raised,
+}
+
+impl std::ops::Deref for Held {
+    type Target = Option<State>;
+
+    fn deref(&self) -> &Option<State> {
+        &self.state
+    }
+}
+
+impl std::ops::DerefMut for Held {
+    fn deref_mut(&mut self) -> &mut Option<State> {
+        &mut self.state
+    }
+}
+
+/// The pieces' state for a thread that makes, fills, ends or releases a
+/// piece, raised while it holds it ([`Raised`]).
+fn held() -> Held {
+    let raised = Raised::now();
+    Held { state: state(), _raised: raised }
+}
+
 /// The host copy object of each slot (an own buffer's in each of its
 /// slots), read at every bind without the state's lock.
 static SHADOWS: RwLock<Vec<Option<Arc<Shadow>>>> = RwLock::new(Vec::new());
@@ -702,7 +783,7 @@ pub fn make(object: usize, vtable: usize, system: usize, len: usize, bind: u16) 
     if !crate::pager::in_arena(system, len.max(1)) {
         // The object was made before, over memory in the arena, and not
         // ended since: that piece is not its any more.
-        if let Some(s) = state().as_mut()
+        if let Some(s) = held().as_mut()
             && let Some(old) = s.by_object.get(&object).copied()
         {
             s.release(old);
@@ -716,7 +797,7 @@ pub fn make(object: usize, vtable: usize, system: usize, len: usize, bind: u16) 
     let kind = kind_of(vtable);
     let plen = (len as u64).max(1).next_multiple_of(UNIT);
     let (address, id) = {
-        let mut g = state();
+        let mut g = held();
         let s = g.get_or_insert_with(State::default);
         s.settle();
         // The same object made again with no end between: its piece is
@@ -787,7 +868,7 @@ pub fn make(object: usize, vtable: usize, system: usize, len: usize, bind: u16) 
 /// The piece made at `address` was not used after all (the title's
 /// creation failed after it): released at once.
 pub fn unmade(address: u64) {
-    let mut g = state();
+    let mut g = held();
     if let Some(s) = g.as_mut() {
         s.release(address);
     }
@@ -801,7 +882,7 @@ pub fn ended(object: usize, system: usize) {
     if RANGE[1].load(Relaxed) == 0 {
         return;
     }
-    let mut g = state();
+    let mut g = held();
     let Some(s) = g.as_mut() else { return };
     match s.by_object.get(&object).copied() {
         Some(address) => {
@@ -833,7 +914,7 @@ fn go_up(address: u64, id: u64, system: usize, len: usize, at: u64) {
     if !crate::host::read_title(system as *const u8, into) {
         add(UNREADABLE, 1);
     }
-    let mut g = state();
+    let mut g = held();
     let s = g.get_or_insert_with(State::default);
     let Some(to) = s.pieces.get(&address).filter(|p| p.id == id).and_then(|p| Some((s.buffers.get(&p.slot)?.resource.clone(), p.offset)))
     else {
@@ -901,7 +982,7 @@ pub(crate) fn filled(system: usize, len: usize) {
         return;
     }
     let found: Vec<(u64, u64, usize, usize, u64)> = {
-        let mut g = state();
+        let mut g = held();
         let Some(s) = g.as_mut() else { return };
         let (a, b) = (system, system + len);
         let meeting = s.meeting(a, b);
@@ -936,7 +1017,7 @@ pub(crate) fn released(system: usize, len: usize) {
     if RANGE[1].load(Relaxed) == 0 {
         return;
     }
-    let mut g = state();
+    let mut g = held();
     let Some(s) = g.as_mut() else { return };
     for address in s.meeting(system, system + len.max(1)) {
         s.release(address);
@@ -1564,6 +1645,53 @@ pub(crate) fn report(frames: f64) {
         for line in std::mem::take(&mut *OVER_NAMED.lock().unwrap_or_else(|e| e.into_inner())).iter() {
             tracing::debug!("  pieces, a buffer object made over bytes of a live piece: {line}");
         }
+    }
+}
+
+#[cfg(test)]
+mod raised_tests {
+    use windows::Win32::System::Threading::{
+        GetCurrentThread, GetThreadPriority, SetThreadPriority, THREAD_PRIORITY, THREAD_PRIORITY_ABOVE_NORMAL, THREAD_PRIORITY_BELOW_NORMAL,
+        THREAD_PRIORITY_IDLE, THREAD_PRIORITY_TIME_CRITICAL,
+    };
+
+    use super::{ABOVE_NORMAL, HIGHEST, NO_PRIORITY, Raised, held, raised_from};
+
+    #[test]
+    fn only_a_thread_under_the_frames_threads_is_raised() {
+        for under in [THREAD_PRIORITY_IDLE.0, -2, THREAD_PRIORITY_BELOW_NORMAL.0, 0] {
+            assert_eq!(raised_from(under), Some(HIGHEST));
+        }
+        for level in [ABOVE_NORMAL, HIGHEST, THREAD_PRIORITY_TIME_CRITICAL.0, NO_PRIORITY] {
+            assert_eq!(raised_from(level), None);
+        }
+    }
+
+    /// The title's thread below normal holds the state above the frame's
+    /// threads and is back where it was once it lets go; a thread already
+    /// level with them is left alone.
+    #[test]
+    fn a_thread_below_normal_holds_the_state_raised_and_goes_back() {
+        std::thread::spawn(|| {
+            let priority = || unsafe { GetThreadPriority(GetCurrentThread()) };
+            let set = |p: THREAD_PRIORITY| unsafe { SetThreadPriority(GetCurrentThread(), p) }.expect("priority set");
+            for low in [THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_IDLE] {
+                set(low);
+                {
+                    let state = held();
+                    assert_eq!(priority(), HIGHEST);
+                    drop(state);
+                }
+                assert_eq!(priority(), low.0);
+            }
+            set(THREAD_PRIORITY_ABOVE_NORMAL);
+            let raised = Raised::now();
+            assert_eq!(priority(), ABOVE_NORMAL);
+            drop(raised);
+            assert_eq!(priority(), ABOVE_NORMAL);
+        })
+        .join()
+        .expect("the thread ran");
     }
 }
 
