@@ -1097,11 +1097,15 @@ pub fn destination(at: usize, len: usize) -> Destination {
 /// Track partial requests as disjoint ranges, joining those that touch.
 /// A first request covering the buffer retires it immediately, so it needs
 /// no tree node. A full request after a partial one still checks overlap.
-fn cover(landed: &mut BTreeMap<usize, usize>, from: usize, to: usize, size: usize) -> (usize, bool) {
+fn cover_request(landed: &mut BTreeMap<usize, usize>, from: usize, to: usize, size: usize) -> (usize, bool) {
     if from == 0 && to == size && landed.is_empty() {
         return (size, false);
     }
-    let joined: smallvec::SmallVec<[(usize, usize); 2]> =
+    cover(landed, from, to)
+}
+
+fn cover(landed: &mut BTreeMap<usize, usize>, from: usize, to: usize) -> (usize, bool) {
+    let joined: Vec<(usize, usize)> =
         landed.range(..=to).rev().take_while(|&(_, &end)| end >= from).map(|(&s, &e)| (s, e)).collect();
     let (mut start, mut end, mut before, mut twice) = (from, to, 0, false);
     for (s, e) in joined {
@@ -1155,7 +1159,7 @@ pub fn landed(into: Destination, ok: bool) {
             });
             return None;
         }
-        let (added, twice) = cover(&mut b.landed, from, from + len, size);
+        let (added, twice) = cover_request(&mut b.landed, from, from + len, size);
         b.covered += added;
         b.failed |= !ok;
         if twice {
@@ -3828,12 +3832,12 @@ mod row_tests {
     #[test]
     fn a_single_whole_request_completes_without_tracking_a_range() {
         let mut landed = BTreeMap::new();
-        assert_eq!(cover(&mut landed, 0, 64, 64), (64, false));
+        assert_eq!(cover_request(&mut landed, 0, 64, 64), (64, false));
         assert!(landed.is_empty());
 
         // A later full request must count an existing partial read once.
-        assert_eq!(cover(&mut landed, 16, 48, 64), (32, false));
-        assert_eq!(cover(&mut landed, 0, 64, 64), (32, true));
+        assert_eq!(cover_request(&mut landed, 16, 48, 64), (32, false));
+        assert_eq!(cover_request(&mut landed, 0, 64, 64), (32, true));
         assert_eq!(landed, BTreeMap::from([(0, 64)]));
     }
 
@@ -3841,13 +3845,13 @@ mod row_tests {
     fn out_of_order_requests_count_only_new_bytes_across_many_ranges() {
         let mut landed = BTreeMap::new();
         for from in [32, 0, 16, 48] {
-            assert_eq!(cover(&mut landed, from, from + 8, 64), (8, false));
+            assert_eq!(cover_request(&mut landed, from, from + 8, 64), (8, false));
         }
         // Touch the first and last ranges and overlap both middle ones.
-        assert_eq!(cover(&mut landed, 8, 48, 64), (24, true));
+        assert_eq!(cover_request(&mut landed, 8, 48, 64), (24, true));
         assert_eq!(landed, BTreeMap::from([(0, 56)]));
-        assert_eq!(cover(&mut landed, 16, 32, 64), (0, true));
-        assert_eq!(cover(&mut landed, 56, 64, 64), (8, false));
+        assert_eq!(cover_request(&mut landed, 16, 32, 64), (0, true));
+        assert_eq!(cover_request(&mut landed, 56, 64, 64), (8, false));
         assert_eq!(landed, BTreeMap::from([(0, 64)]));
     }
 
