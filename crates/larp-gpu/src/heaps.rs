@@ -659,11 +659,13 @@ mod tests {
             [(0, 3)].into(),
         ];
         let visits = std::cell::Cell::new(0);
-        let candidates = heaps.iter().enumerate().map(|(i, free)| {
+        let mut candidates = heaps.iter().enumerate().map(|(i, free)| {
             let runs = free.iter().inspect(|_| visits.set(visits.get() + 1));
             (i, free.values().sum(), runs)
         });
-        assert_eq!(fullest_fit(candidates, 3), Some((3, 5, 3, 3)));
+        assert_eq!(fullest_fit(candidates.by_ref(), 3), Some((3, 5, 3, 3)));
+        // A tie also skips the final heap's runs, so check the outer iterator too.
+        assert_eq!(candidates.len(), 1);
         assert_eq!(visits.get(), 4);
     }
 
