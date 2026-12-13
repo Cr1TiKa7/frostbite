@@ -1343,8 +1343,8 @@ impl SlotTable {
     fn forget(&mut self) {
         self.table = 0;
         self.described = Described::None;
-        self.used = false;
-        self.built.reuse();
+        // A state from the spare pool may already have cleared this slot.
+        self.reuse();
     }
 }
 
@@ -8976,6 +8976,29 @@ pub(crate) fn depth_bounds(list: &HostList, min: f32, max: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resetting_a_slot_forgets_its_binding_even_after_its_build_was_reused() {
+        for already_reused in [false, true] {
+            let mut slot = SlotTable {
+                table: 0x1000,
+                described: Described::Transient(0x2000),
+                used: true,
+                ..SlotTable::default()
+            };
+            slot.built.entries.push(5);
+            slot.built.made = true;
+            if already_reused {
+                slot.reuse();
+                assert_eq!(slot.described, Described::Transient(0x2000));
+            }
+            slot.forget();
+            assert_eq!(slot.table, 0);
+            assert_eq!(slot.described, Described::None);
+            assert!(!slot.used && !slot.built.made);
+            assert!(slot.built.entries.is_empty());
+        }
+    }
 
     #[test]
     fn complete_binding_after_a_missing_target_must_refresh_the_gbuffer() {
