@@ -322,7 +322,7 @@ fn retry_archive(
 #[cfg(test)]
 pub(super) mod tests {
     use super::super::{
-        Destination, FILE_VTABLE, File, INVALID_DATA, Instance, Object, QueuedRequest, execute, store,
+        Destination, FILE_VTABLE, File, INVALID_DATA, Instance, Object, execute, store,
     };
     use super::*;
     use std::cell::Cell;
@@ -359,7 +359,7 @@ pub(super) mod tests {
             };
             NOTIFIED.set(None);
             LIMIT.set(Some(limit));
-            let result = execute(&QueuedRequest::new(request), Some(&Destination::Title), None).map(drop);
+            let result = execute(&request, Some(&Destination::Title)).map(drop);
             LIMIT.set(None);
             assert_eq!(result, expected, "{key:?} limit={limit}");
             assert_eq!(NOTIFIED.take(), Some((request.destination as usize, size)));

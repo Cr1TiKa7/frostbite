@@ -35,7 +35,6 @@ use larp_formats::bcpack::{self, Tables};
 use larp_gpu::mips::Destination;
 
 mod inflate_cache;
-mod prefetch;
 mod stats;
 mod store;
 
@@ -277,7 +276,6 @@ struct File {
     // FILE_SHARE_READ excludes writers for this open. Keep the length off
     // the workers' hot path along with the store's file identity.
     length: Option<u64>,
-    mapping: prefetch::Mapping,
     /// Per-worker reopened handles so concurrent `seek_read` calls don't
     /// serialize on Windows' kernel `FILE_OBJECT` lock (#3951, ~4x faster).
     readers: Mutex<Vec<std::fs::File>>,
@@ -294,7 +292,6 @@ impl File {
             generation: NEXT_OPEN.fetch_add(1, Ordering::Relaxed),
             length: file.metadata().ok().map(|m| m.len()),
             file,
-            mapping: prefetch::Mapping::default(),
             readers: Mutex::new(Vec::new()),
             no_readers: AtomicBool::new(false),
             id,
@@ -610,21 +607,15 @@ fn work(scheduler: &'static Scheduler) {
             windows_sys::Win32::System::Threading::THREAD_PRIORITY_NORMAL,
         );
     }
-    let prefetch = std::env::var_os("LARP_DSTORAGE_PREFETCH").is_some_and(|v| v == "1");
     let mut lanes = scheduler.lock();
     loop {
         let Some(mut job) = lanes.start() else {
             lanes = scheduler.work.wait(lanes).unwrap_or_else(|e| e.into_inner());
             continue;
         };
-        let next = if prefetch {
-            lanes.lanes[&job.lane].reads.front().map(|r| r.1.request)
-        } else {
-            None
-        };
         drop(lanes);
         stats::started(job.queued);
-        let result = execute(&job.request, job.into.as_ref(), next.as_ref());
+        let result = execute(&job.request, job.into.as_ref());
         // Release source staging budget before synchronous mip landing so another
         // queued read can enter staging without waiting on GPU upload scheduling.
         if matches!(job.into, Some(Destination::Buffer(_))) && job.staging > 0 {
@@ -965,30 +956,6 @@ impl QueuedRequest {
         Self { request }
     }
 
-    fn prefetch_next(&self, next: &Request) {
-        let Some(file) = self.file_source() else {
-            return;
-        };
-        // The next request can already have completed. Only our own file is pinned.
-        if next.file_source() != Some(file)
-            || next.destination.is_null()
-            || (next.options == 0 && next.source_size > next.destination_size)
-        {
-            return;
-        }
-        // SAFETY: this queued request holds the file reference until release_file.
-        let entry = &unsafe { &*file }.state;
-        let Some(id) = entry.id.as_ref() else {
-            return;
-        };
-        if store::wanted(next, Some(id)).is_some_and(|wanted| wanted.may_be_cached()) {
-            return;
-        }
-        entry
-            .mapping
-            .hint(&entry.file, id.size, next.offset, next.source_size);
-    }
-
     /// Releases the held file reference early (outside the scheduler lock and
     /// before status completion is published).
     fn release_file(&mut self) {
@@ -1230,11 +1197,7 @@ fn fail_with_read(request: &Request, hr: HRESULT, why: &str, read: Option<usize>
 
 /// Reads, inflates and/or unpacks, and writes one request; how it was
 /// served.
-fn execute(
-    request: &QueuedRequest,
-    into: Option<&Destination>,
-    next: Option<&Request>,
-) -> Result<Served, HRESULT> {
+fn execute(request: &Request, into: Option<&Destination>) -> Result<Served, HRESULT> {
     let _zone = larp_tracy::zone!("dstorage: request", "{} B", request.destination_size);
     let options = request.options;
     let fail = |hr: HRESULT, why: &str| fail(request, hr, why);
@@ -1323,9 +1286,6 @@ fn execute(
         return Ok(Served::Stored);
     }
     let source = unpacked_source(request, bc)?;
-    if let Some(next) = next {
-        request.prefetch_next(next);
-    }
     let mut kept = None;
     stats::timed(Phase::Write, || {
         into_destination(request, into, size, |out| {
@@ -1761,35 +1721,6 @@ mod queue_tests {
         }
     }
 
-    #[test]
-    fn prefetch_uses_only_the_running_reads_file_reference() {
-        let file = std::fs::File::open(std::env::current_exe().unwrap()).unwrap();
-        let id = store::FileId::of("test.exe", &file).unwrap();
-        let source = Instance::create(
-            Object::new("dstorage file", &FILE_VTABLE),
-            File::new(file, Some(id)),
-        );
-        let mut destination = [0xa5u8; 16];
-        let mut request = test_req(16, 0);
-        request.source = source;
-        request.destination = destination.as_mut_ptr().cast();
-        let running = QueuedRequest::new(request);
-        request.offset = 17;
-        let queued = QueuedRequest::new(request);
-        let snapshot = queued.request;
-        assert_eq!(release(source.cast::<Instance<File>>()), 2);
-        drop(queued);
-
-        running.prefetch_next(&snapshot);
-        assert_eq!(destination, [0xa5; 16]);
-        let mut header = [0; 2];
-        read_from(&running, &mut header).unwrap();
-        assert_eq!(&header, b"MZ");
-        assert_eq!(add_ref_instance(source.cast::<Instance<File>>()), 2);
-        drop(running);
-        assert_eq!(release(source.cast::<Instance<File>>()), 0);
-    }
-
     fn push_read(lanes: &mut Lanes, id: u64, source_size: u32) {
         lanes
             .lanes
@@ -2010,13 +1941,13 @@ mod queue_tests {
             destination_size: 4,
             ..request
         };
-        assert!(matches!(execute(&QueuedRequest::new(overflow), Some(&Destination::Title), None), Err(END_OF_FILE)));
+        assert!(matches!(execute(&overflow, Some(&Destination::Title)), Err(END_OF_FILE)));
         assert_eq!(out, [0xa5; 4]);
         let empty = Request { source_size: 0, ..overflow };
         assert!(read_file_bytes(&empty).unwrap().is_empty());
         // A range that fits is still read, and its bytes still come back.
         let in_range = Request { offset: 1, ..overflow };
-        assert!(matches!(execute(&QueuedRequest::new(in_range), Some(&Destination::Title), None), Ok(Served::Plain)));
+        assert!(matches!(execute(&in_range, Some(&Destination::Title)), Ok(Served::Plain)));
         assert_eq!(&out, b"ello");
         release::<File>(file.cast());
         std::fs::remove_file(&path).unwrap();

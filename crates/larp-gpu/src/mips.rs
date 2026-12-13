@@ -1908,31 +1908,42 @@ pub fn cpu_image(handle: u64) -> Option<CpuImage> {
 /// submissions running at the drop have finished (`crate::host::retire`).
 const GOING_FRAMES: u64 = 3;
 
+struct DropBatch {
+    started: u64,
+    frame: u64,
+    bytes: u64,
+}
+
 #[derive(Default)]
 struct PendingDrops {
-    batches: VecDeque<(u64, u64, u64)>,
+    batches: VecDeque<DropBatch>,
     bytes: u64,
 }
 
 impl PendingDrops {
     fn record(&mut self, started: u64, frame: u64, bytes: u64) {
         self.bytes += bytes;
-        if let Some((last, at, total)) = self.batches.back_mut()
-            && (*last, *at) == (started, frame)
+        if let Some(last) = self.batches.back_mut()
+            && last.started == started
+            && last.frame == frame
         {
-            *total += bytes;
+            last.bytes += bytes;
         } else {
-            self.batches.push_back((started, frame, bytes));
+            self.batches.push_back(DropBatch {
+                started,
+                frame,
+                bytes,
+            });
         }
     }
 
     fn expire(&mut self, finished: u64, frame: u64) {
-        // Both counters advance monotonically and the handles lock orders all drops.
-        while let Some(&(started, at, bytes)) = self.batches.front() {
-            if finished < started || frame < at + GOING_FRAMES {
+        // The MIPS lock orders the drops. Both counters advance monotonically.
+        while let Some(batch) = self.batches.front() {
+            if finished < batch.started || frame < batch.frame + GOING_FRAMES {
                 break;
             }
-            self.bytes -= bytes;
+            self.bytes -= batch.bytes;
             self.batches.pop_front();
         }
     }
@@ -2058,13 +2069,14 @@ impl Store {
         }
         self.looked = Some(frame);
         self.going.expire(crate::host::finished(), frame);
-        let figures = crate::cardmem::figures();
-        self.limit = kept_cap().limit(figures, self.kept_bytes, self.limit);
-        self.trim_to_limit(frame);
-        let Some(f) = figures else {
+        let Some(f) = crate::cardmem::figures() else {
             premise(KEPT_NO_BUDGET, || "the system reports no budget for the card's memory: nothing is kept".into());
+            self.limit = 0;
+            self.trim_to_limit(frame);
             return;
         };
+        self.limit = kept_limit(f.target(), kept_cap());
+        self.trim_to_limit(frame);
         let asked = f.used.saturating_add(f.reserve()).saturating_sub(f.target());
         if self.kept.is_empty() || self.going.bytes >= asked {
             return;
@@ -2085,41 +2097,45 @@ impl Store {
         }
     }
 
+    /// The least recently kept texture leaves the store (counted): its
+    /// bytes, none with nothing kept.
     /// The kept textures `which` picks leave the store (counted, as
     /// [`Store::drop_oldest`]'s): how many.
     /// (LarpCity PR #5691: heap compaction.)
     fn drop_where(&mut self, frame: u64, which: impl Fn(&Stored) -> bool) -> u64 {
-        let before = self.kept.len();
-        self.kept.retain(|_, name| {
-            if let std::collections::hash_map::Entry::Occupied(entry) = self.by_name.entry(*name)
-                && which(entry.get())
-            {
-                entry
-                    .remove()
-                    .evict(frame, &mut self.kept_bytes, &mut self.going);
-                return false;
+        let picked: Vec<u64> = self
+            .kept
+            .iter()
+            .filter(|(_, name)| self.by_name.get(name).is_some_and(&which))
+            .map(|(&since, _)| since)
+            .collect();
+        let mut dropped = 0;
+        for since in picked {
+            if let Some(name) = self.kept.remove(&since) {
+                self.drop_named(frame, name);
+                dropped += 1;
             }
-            true
-        });
-        (before - self.kept.len()) as u64
+        }
+        dropped
     }
 
     fn drop_oldest(&mut self, frame: u64) -> Option<u64> {
         let (_, name) = self.kept.pop_first()?;
-        let stored = self.by_name.remove(&name)?;
-        Some(stored.evict(frame, &mut self.kept_bytes, &mut self.going))
+        self.drop_named(frame, name)
     }
-}
 
-impl Stored {
-    fn evict(self, frame: u64, kept_bytes: &mut u64, going: &mut PendingDrops) -> u64 {
-        *kept_bytes = kept_bytes.saturating_sub(self.bytes);
-        going.record(crate::host::started(), frame, self.bytes);
+    /// Kept texture `name`, out of [`Store::kept`] already, leaves the store
+    /// (counted): its bytes.
+    /// (LarpCity PR #5691: heap compaction.)
+    fn drop_named(&mut self, frame: u64, name: Name) -> Option<u64> {
+        let s = self.by_name.remove(&name)?;
+        self.kept_bytes = self.kept_bytes.saturating_sub(s.bytes);
+        self.going.record(crate::host::started(), frame, s.bytes);
         add(DROPPED, 1);
-        add(DROPPED_BYTES, self.bytes);
+        add(DROPPED_BYTES, s.bytes);
         crate::cardmem::add(crate::cardmem::KEPT_DROPPED, 1);
-        crate::cardmem::add(crate::cardmem::KEPT_DROPPED_BYTES, self.bytes);
-        self.bytes
+        crate::cardmem::add(crate::cardmem::KEPT_DROPPED_BYTES, s.bytes);
+        Some(s.bytes)
     }
 }
 
@@ -2128,71 +2144,14 @@ fn kept_limit(target: u64, cap: Option<u64>) -> u64 {
     cap.unwrap_or_else(|| (target / 24).clamp(128 << 20, 512 << 20))
 }
 
-#[derive(Clone, Copy)]
-enum KeptCap {
-    Default,
-    Manual(u64),
-    Auto(u64),
-}
-
-impl KeptCap {
-    fn parse(manual_mb: Option<&str>, auto_gb: Option<&str>) -> Self {
-        if let Some(bytes) = manual_mb
-            .and_then(|v| v.trim().parse::<u64>().ok())
-            .and_then(|mb| mb.checked_mul(1 << 20))
-        {
-            return Self::Manual(bytes);
-        }
-        match auto_gb.map(str::trim) {
-            Some("2") => Self::Auto(2 << 30),
-            Some("4") => Self::Auto(4 << 30),
-            _ => Self::Default,
-        }
-    }
-
-    fn limit(self, figures: Option<crate::cardmem::Figures>, kept: u64, previous: u64) -> u64 {
-        self.limit_with_reserve(figures, kept, previous, crate::cardmem::FG_RESERVE.load(Relaxed))
-    }
-
-    fn limit_with_reserve(
-        self,
-        figures: Option<crate::cardmem::Figures>,
-        kept: u64,
-        previous: u64,
-        reserve: u64,
-    ) -> u64 {
-        let Some(f) = figures else { return 0 };
-        let max = match self {
-            Self::Default => return kept_limit(f.target(), None),
-            Self::Manual(bytes) => return kept_limit(f.target(), Some(bytes)),
-            Self::Auto(_) if f.budget == 0 => return 0,
-            Self::Auto(max) => max,
-        };
-        let base = kept_limit(f.target(), None);
-        // The card already counts kept textures. Limit growth to half the spare
-        // space and let trim account for reusable heap space under pressure.
-        let spare = f
-            .target()
-            .saturating_sub(f.used)
-            .saturating_sub(f.reserve())
-            .saturating_sub(reserve);
-        let ceiling = max.min(f.budget.saturating_sub(8 << 30) / 2);
-        let next = ceiling.min(kept.saturating_add(spare / 2)).max(base);
-        if spare > 0 && next > base && previous > base && previous.abs_diff(next) < 256 << 20 {
-            previous.min(ceiling)
-        } else {
-            next
-        }
-    }
-}
-
-fn kept_cap() -> KeptCap {
-    static CAP: OnceLock<KeptCap> = OnceLock::new();
+/// `LARP_KEPT_MIPS_MB=<n>`: an optional override of [`kept_limit`], in MiB.
+fn kept_cap() -> Option<u64> {
+    static CAP: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
     *CAP.get_or_init(|| {
-        KeptCap::parse(
-            std::env::var("LARP_KEPT_MIPS_MB").ok().as_deref(),
-            std::env::var("LARP_KEPT_MIPS_AUTO_GB").ok().as_deref(),
-        )
+        std::env::var("LARP_KEPT_MIPS_MB")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .and_then(|mb| mb.checked_shl(20))
     })
 }
 
@@ -2339,31 +2298,9 @@ fn compaction_pressure(figures: Option<(u64, u64)>, always: bool) -> Option<bool
     }
 }
 
-fn sparse_heap_rank(sparse: &[u64], indexed: bool) -> impl Fn(u64) -> Option<usize> + '_ {
-    let index = (indexed && (16..=COMPACT_HEAPS).contains(&sparse.len())).then(|| {
-        let mut entries = [(0, 0); COMPACT_HEAPS];
-        for (rank, &heap) in sparse.iter().enumerate() {
-            entries[rank] = (heap, rank);
-        }
-        entries[..sparse.len()].sort_unstable();
-        entries
-    });
-    move |heap| {
-        let Some(entries) = &index else {
-            return sparse.iter().position(|&h| h == heap);
-        };
-        let entries = &entries[..sparse.len()];
-        let at = entries.partition_point(|&(h, _)| h < heap);
-        let &(h, rank) = entries.get(at)?;
-        (h == heap).then_some(rank)
-    }
-}
-
 fn compact(m: &mut Mips, sparse: &[u64]) {
     let Some(host) = crate::host::host() else { return };
-    static INDEXED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let indexed = *INDEXED.get_or_init(|| crate::renderopt::enabled("LARP_MIP_HEAP_INDEX"));
-    let rank = sparse_heap_rank(sparse, indexed);
+    let rank = |heap: u64| sparse.iter().position(|&h| h == heap);
     // Kept textures there go first: nothing shows them.
     let frame = crate::frame::current();
     let dropped = m.store.drop_where(frame, |s| rank(s.hosted.heap()).is_some());
@@ -2373,7 +2310,7 @@ fn compact(m: &mut Mips, sparse: &[u64]) {
         rank: usize,
         hosted: Arc<Hosted>,
         name: Option<Name>,
-        handles: smallvec::SmallVec<[u64; 1]>,
+        handles: Vec<u64>,
     }
     let mut groups: HashMap<*const Hosted, Group> = HashMap::new();
     let mut blocked: HashSet<*const Hosted> = HashSet::new();
@@ -2392,12 +2329,7 @@ fn compact(m: &mut Mips, sparse: &[u64]) {
         let handle = handle_of(index as u32, slot.generation);
         groups
             .entry(key)
-            .or_insert_with(|| Group {
-                rank: at,
-                hosted: hosted.clone(),
-                name: r.shown_name,
-                handles: smallvec::SmallVec::new(),
-            })
+            .or_insert_with(|| Group { rank: at, hosted: hosted.clone(), name: r.shown_name, handles: Vec::new() })
             .handles
             .push(handle);
     }
@@ -3632,10 +3564,7 @@ pub(crate) fn line(frames: f64) {
                 c[EARLY_PANICKED],
             );
         }
-        let (kept, kept_bytes, stored, limit) = with_mips(|m| {
-            let s = &m.store;
-            (s.kept.len(), s.kept_bytes, s.by_name.len(), s.limit)
-        });
+        let (kept, kept_bytes, stored) = with_mips(|m| (m.store.kept.len(), m.store.kept_bytes, m.store.by_name.len()));
         let found = [FROM_SHOWN, FROM_KEPT, NOT_FOUND, KEPT_ENTERED, DROPPED, CHECK_COMPARED, CHECK_UNCOMPARED];
         if kept > 0 || found.iter().any(|&i| c[i] > 0.0) {
             let card = crate::cardmem::figures().map_or("not reported".to_owned(), |f| {
@@ -3660,7 +3589,7 @@ pub(crate) fn line(frames: f64) {
                  found {:.2}; reads not made {:.2}, {:.2} MB; textures kept {:.2}, dropped for the limit {:.2} ({:.2} \
                  MB), kept ones replaced by a new texture of their name {:.2}, new textures of a name shown elsewhere \
                  (not indexed) {:.2}; the check: pieces compared {:.1}, different {:.2} (expected 0), with nothing to \
-                 compare {:.1}; now {kept} kept textures, {:.1} MB, limit {} MiB, {} shown; the card: {card}",
+                 compare {:.1}; now {kept} kept textures, {:.1} MB, {} shown; the card: {card}",
                 c[FROM_SHOWN],
                 c[FROM_KEPT],
                 c[NOT_FOUND],
@@ -3675,7 +3604,6 @@ pub(crate) fn line(frames: f64) {
                 c[CHECK_DIFFERENT],
                 c[CHECK_UNCOMPARED],
                 kept_bytes as f64 / 1e6,
-                limit >> 20,
                 stored - kept,
             );
         }
@@ -3736,20 +3664,7 @@ mod row_tests {
 
 #[cfg(test)]
 mod kept_limit_tests {
-    use super::{
-        COMPACT_HEAPS, GOING_FRAMES, KeptCap, PendingDrops, compaction_pressure, sparse_heap_rank,
-    };
-    use crate::cardmem::Figures;
-
-    const GIB: u64 = 1 << 30;
-
-    fn card(budget: u64, used: u64) -> Option<Figures> {
-        Some(Figures {
-            budget,
-            used,
-            system: 32 * GIB,
-        })
-    }
+    use super::{GOING_FRAMES, PendingDrops, compaction_pressure, kept_limit};
 
     #[test]
     fn a_burst_of_drops_shares_one_entry_until_both_deadlines_pass() {
@@ -3772,22 +3687,6 @@ mod kept_limit_tests {
     }
 
     #[test]
-    fn sparse_heap_ranks_keep_the_first_match_at_each_size() {
-        for len in [0, 1, 15, 16, COMPACT_HEAPS, COMPACT_HEAPS + 1] {
-            let mut heaps: Vec<_> = (0..len as u64).rev().map(|h| h * 2).collect();
-            if len > 1 {
-                heaps[1] = 0;
-            }
-            let rank = sparse_heap_rank(&heaps, true);
-            let linear = sparse_heap_rank(&heaps, false);
-            for heap in 0..=len as u64 * 2 {
-                assert_eq!(rank(heap), heaps.iter().position(|&h| h == heap));
-                assert_eq!(rank(heap), linear(heap));
-            }
-        }
-    }
-
-    #[test]
     fn heap_scans_require_pressure_or_an_explicit_override() {
         let target = 7000 << 20;
         assert_eq!(compaction_pressure(None, false), None);
@@ -3800,49 +3699,11 @@ mod kept_limit_tests {
 
     #[test]
     fn the_mip_ceiling_scales_with_the_target_and_honours_explicit_limits() {
-        let default = KeptCap::parse(None, None);
-        let high = card(24 * GIB, 8 * GIB);
-        assert_eq!(default.limit(card(2 * GIB, 0), 0, 0), 128 << 20);
-        assert_eq!(default.limit(card(8 * GIB, 0), 0, 0), (7936 << 20) / 24);
-        assert_eq!(default.limit(high, 0, 0), 512 << 20);
-        assert_eq!(KeptCap::parse(None, Some("8")).limit(high, 0, 0), 512 << 20);
-        assert_eq!(KeptCap::parse(Some("0"), Some("4")).limit(high, 0, 0), 0);
-        let manual = KeptCap::parse(Some(" 6144 "), Some("2"));
-        assert_eq!(manual.limit(high, 0, 0), 6 * GIB);
-    }
-
-    #[test]
-    fn auto_follows_the_effective_budget_and_headroom() {
-        let auto = KeptCap::parse(None, Some("4"));
-        let high = card(24 * GIB, 8 * GIB);
-        assert_eq!(KeptCap::parse(None, Some("2")).limit(high, 0, 0), 2 * GIB);
-        assert_eq!(auto.limit(high, 0, 0), 4 * GIB);
-        assert_eq!(auto.limit(card(16 * GIB, 4 * GIB), 0, 0), 4 * GIB);
-        let reduced = card(16 * GIB - (256 << 20), 4 * GIB);
-        assert_eq!(auto.limit(reduced, 0, 4 * GIB), 4 * GIB - (128 << 20));
-        let small = card(6 * GIB, 0);
-        let base = KeptCap::Default.limit(small, 0, 0);
-        assert_eq!(auto.limit(small, 0, 2 * GIB), base);
-        assert_eq!(auto.limit(card(24 * GIB, 22 * GIB), 0, 4 * GIB), 512 << 20);
-        assert_eq!(auto.limit(card(0, 0), GIB, 4 * GIB), 0);
-        assert_eq!(auto.limit(None, GIB, 4 * GIB), 0);
-        assert_eq!(KeptCap::Manual(GIB).limit(None, GIB, GIB), 0);
-    }
-
-    #[test]
-    fn auto_ignores_small_fluctuations_but_stops_growth_at_the_reserve() {
-        let auto = KeptCap::Auto(4 * GIB);
-        let mut tight = card(24 * GIB, 0).unwrap();
-        tight.used = tight.target() - tight.reserve() - (200 << 20);
-        assert_eq!(auto.limit_with_reserve(Some(tight), GIB, 0, 256 << 20), GIB);
-        assert_eq!(auto.limit_with_reserve(Some(tight), GIB, 0, 0), GIB + (100 << 20));
-        let limit = auto.limit(card(24 * GIB, 16 * GIB), 0, 0);
-        assert_eq!(limit, 3200 << 20);
-        let drift = card(24 * GIB, 16 * GIB + (128 << 20));
-        assert_eq!(auto.limit(drift, 0, limit), limit);
-        assert!(auto.limit(card(24 * GIB, 16 * GIB + limit), limit, limit) >= limit);
-        assert_eq!(auto.limit(card(24 * GIB, 23 * GIB), GIB, limit), GIB);
-        assert_eq!(auto.limit(card(24 * GIB, 25 * GIB), 0, limit), 512 << 20);
+        assert_eq!(kept_limit(0, None), 128 << 20);
+        assert_eq!(kept_limit(7680 << 20, None), 320 << 20);
+        assert_eq!(kept_limit(u64::MAX, None), 512 << 20);
+        assert_eq!(kept_limit(7680 << 20, Some(0)), 0);
+        assert_eq!(kept_limit(7680 << 20, Some(1024 << 20)), 1024 << 20);
     }
 }
 
