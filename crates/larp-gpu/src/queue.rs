@@ -330,8 +330,7 @@ fn submit_cut(this: This, lists: &[This]) {
 pub(crate) struct Ahead {
     queue: usize,
     to: usize,
-    head: Option<(Vec<crate::list::Detached>, Vec<usize>)>,
-    head_counts: Vec<usize>,
+    head: Vec<(Vec<crate::list::Detached>, Vec<usize>)>,
     tail: crate::list::Parts,
     lists: usize,
 }
@@ -343,14 +342,12 @@ unsafe impl Send for Ahead {}
 impl Ahead {
     fn take(this: This, lists: &[This]) -> Ahead {
         let cut = lists.iter().position(|&l| crate::list::cut_list(l)).unwrap_or(lists.len());
-        let head_counts = crate::host::sendprep::ahead_counts(&lists[..cut]);
-        let head = (cut > 0).then(|| crate::list::detach(&lists[..cut]));
+        let head = if cut > 0 { vec![crate::list::detach(&lists[..cut])] } else { Vec::new() };
         let tail = if cut < lists.len() { crate::list::detach_parts(&lists[cut..]) } else { Vec::new() };
         Ahead {
             queue: this as usize,
             to: crate::queues::for_kind(queue(this).kind),
             head,
-            head_counts,
             tail,
             lists: lists.len(),
         }
@@ -365,15 +362,18 @@ impl Ahead {
         let Some(host) = crate::host::host() else {
             return;
         };
-        let mut behind = self.head;
-        let ready = behind.is_some() && lock(&queue(this).held).is_empty();
-        if ready && let Some((taken, order)) = behind.take() {
-            crate::host::sendprep::execute_ahead(host, taken, order, self.head_counts, self.to);
+        let (now, behind) = if lock(&queue(this).held).is_empty() {
+            (self.head, Vec::new())
+        } else {
+            (Vec::new(), self.head)
+        };
+        for (taken, order) in now {
+            host.execute_late(taken, order, self.to, [0; 2]);
         }
         let mut pushed = false;
         {
             let mut held = lock(&queue(this).held);
-            if let Some((taken, order)) = behind {
+            for (taken, order) in behind {
                 held.push_back(Held::Run(taken, order, [0; 2]));
                 pushed = true;
             }
