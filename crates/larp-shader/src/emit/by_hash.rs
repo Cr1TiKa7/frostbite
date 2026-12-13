@@ -385,14 +385,10 @@ pub(super) struct Lowering {
 
 /// The lowering details of the program in `c`.
 pub(super) fn lowering(c: &Container) -> Lowering {
-    host_lowering(hash(c))
+    lowering_of(hash(c))
 }
 
-fn host_lowering(h: u64) -> Lowering {
-    lowering_of(h, classifier_uint(), super::host_nvidia())
-}
-
-fn lowering_of(h: u64, typed_flags: bool, nvidia: bool) -> Lowering {
+fn lowering_of(h: u64) -> Lowering {
     Lowering {
         alike: ALIKE.contains(&h),
         halves: HALF_WAVE_LDS.contains(&h),
@@ -403,11 +399,11 @@ fn lowering_of(h: u64, typed_flags: bool, nvidia: bool) -> Lowering {
         ordered_views: ORDERED_VIEWS.contains(&h),
         exchanged_adds: EXCHANGED_ADDS.contains(&h),
         bounded_scalar_reads: BOUNDED_SCALAR_READS.contains(&h),
-        rounded_points: nvidia && ROUNDED_POINT_SAMPLES.contains(&h),
+        rounded_points: rounded_points_for(h, super::host_nvidia),
         // The shadow and raster classifiers access packed tile flags through R32_UINT.
         // Off by default (LARP_CLASSIFIER_UINT=1 turns it back on): with it on the
         // tiled shadows broke on the RTX 5060 (the scene lost most of its shadows).
-        uint_buffer: (typed_flags
+        uint_buffer: (classifier_uint()
             && matches!(h, 0x9991e29feaa26e3e | 0x67353810417f6c19 | 0x4e9b58cc637d9272))
             .then_some((4, 480)),
     }
@@ -533,16 +529,12 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
         return NO_RULES;
     };
     let h = hash(&c);
-    rule_digest(&c, h, host_lowering(h))
-}
-
-fn rule_digest(c: &Container, h: u64, l: Lowering) -> [u8; 32] {
     let mut f = Feed(blake3::Hasher::new());
     // Hash the stored code once for both the replacements and their LDS allocation.
-    let mut any = super::translated_program(c)
+    let mut any = super::translated_program(&c)
         .is_ok_and(|p| feed_code(&mut f, p.code.len(), code_key(&p.code)));
     // [`TABLE`], by the code's key
-    let r = rules(c);
+    let r = rules(&c);
     if r != Rules::default() {
         let Rules { swizzle_exec, unread } = r;
         f.u64(2);
@@ -568,37 +560,9 @@ fn rule_digest(c: &Container, h: u64, l: Lowering) -> [u8; 32] {
         any = true;
     }
     // the lowering lists
+    let l = lowering_of(h);
     if l != Lowering::default() {
-        let Lowering {
-            alike, halves, batch, counted, chosen_samplers, own_barriers, ordered_views, exchanged_adds,
-            bounded_scalar_reads, rounded_points, uint_buffer,
-        } = l;
-        f.u64(4);
-        for on in [alike, halves, batch, counted, chosen_samplers] {
-            f.bool(on);
-        }
-        match own_barriers {
-            None => f.u64(0),
-            Some(dwords) => {
-                f.u64(1);
-                f.u32(dwords);
-            }
-        }
-        f.bool(ordered_views);
-        f.bool(exchanged_adds);
-        if let Some((user_data, dword)) = uint_buffer {
-            f.u64(8);
-            f.u64(u64::from(user_data));
-            f.u32(dword);
-        }
-        // Only when on, so that the digest of every program the list does not name stays
-        // as it was.
-        if bounded_scalar_reads {
-            f.u64(9);
-        }
-        if rounded_points {
-            f.u64(12);
-        }
+        feed_lowering(&mut f, l);
         any = true;
     }
     if idle_lds_reads_of(h) {
@@ -612,6 +576,44 @@ fn rule_digest(c: &Container, h: u64, l: Lowering) -> [u8; 32] {
     // (tag 7)
     any |= super::sites::feed(h, &mut f);
     if any { *f.0.finalize().as_bytes() } else { NO_RULES }
+}
+
+// Query the host flag only for a shader eligible for this rule.
+fn rounded_points_for(h: u64, nvidia: impl FnOnce() -> bool) -> bool {
+    ROUNDED_POINT_SAMPLES.contains(&h) && nvidia()
+}
+
+fn feed_lowering(f: &mut Feed, l: Lowering) {
+    let Lowering {
+        alike, halves, batch, counted, chosen_samplers, own_barriers, ordered_views, exchanged_adds,
+        bounded_scalar_reads, rounded_points, uint_buffer,
+    } = l;
+    f.u64(4);
+    for on in [alike, halves, batch, counted, chosen_samplers] {
+        f.bool(on);
+    }
+    match own_barriers {
+        None => f.u64(0),
+        Some(dwords) => {
+            f.u64(1);
+            f.u32(dwords);
+        }
+    }
+    f.bool(ordered_views);
+    f.bool(exchanged_adds);
+    if let Some((user_data, dword)) = uint_buffer {
+        f.u64(8);
+        f.u64(u64::from(user_data));
+        f.u32(dword);
+    }
+    // Only when on, so that the digest of every program the list does not name stays
+    // as it was.
+    if bounded_scalar_reads {
+        f.u64(9);
+    }
+    if rounded_points {
+        f.u64(12);
+    }
 }
 
 fn feed_code(f: &mut Feed, len: usize, fnv: u64) -> bool {
@@ -763,15 +765,26 @@ mod loops_open_tests {
     #[test]
     fn rounding_only_rekeys_the_nvidia_min_max_pyramid() {
         const PYRAMID: u64 = 0x52a8_6f2c_41d1_882b;
-        let c = Container { digest: [0; 16], version: (0, 0), size: 0, parts: vec![], raw: &[] };
         assert_eq!(ROUNDED_POINT_SAMPLES, &[PYRAMID]);
         for h in [PYRAMID, PYRAMID ^ 1, 0x9991e29feaa26e3e, 0xbe6ce5d849d51127] {
             for typed in [false, true] {
-                let stock = lowering_of(h, typed, false);
-                let nvidia = lowering_of(h, typed, true);
-                assert!(!stock.rounded_points);
-                assert_eq!(nvidia.rounded_points, h == PYRAMID);
-                assert_eq!(rule_digest(&c, h, nvidia) != rule_digest(&c, h, stock), h == PYRAMID, "{h:016x}");
+                let key = |nvidia| {
+                    let mut f = Feed(blake3::Hasher::new());
+                    let l = Lowering {
+                        rounded_points: rounded_points_for(h, || {
+                            assert_eq!(h, PYRAMID, "unrelated shader queried the GPU");
+                            nvidia
+                        }),
+                        uint_buffer: typed.then_some((4, 480)),
+                        ..Default::default()
+                    };
+                    assert_eq!(l.rounded_points, nvidia && h == PYRAMID);
+                    if l != Lowering::default() {
+                        feed_lowering(&mut f, l);
+                    }
+                    f.0.finalize()
+                };
+                assert_eq!(key(false) != key(true), h == PYRAMID, "{h:016x}");
             }
         }
     }
@@ -781,9 +794,9 @@ mod loops_open_tests {
     fn bounded_scalar_reads_name_the_decoration_blur_only() {
         for h in [0xfd67_a8f1_ed9d_bd52, 0x99c7_7b68_6a2d_332c] {
             let on = Lowering { bounded_scalar_reads: true, ..Lowering::default() };
-            assert_eq!(lowering_of(h, false, false), on, "{h:016x}");
+            assert_eq!(lowering_of(h), on, "{h:016x}");
         }
-        assert!(!lowering_of(0xfd67_a8f1_ed9d_bd53, false, false).bounded_scalar_reads);
+        assert!(!lowering_of(0xfd67_a8f1_ed9d_bd53).bounded_scalar_reads);
         assert_eq!(BOUNDED_SCALAR_READS.len(), 2);
     }
 }
