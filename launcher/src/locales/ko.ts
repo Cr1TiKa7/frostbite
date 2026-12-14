@@ -1,6 +1,21 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "{0} min": "{0}분",
+  "Done, {0}": "완료, {0}",
+  "Running": "실행 중",
+  "Waiting": "대기 중",
+  "Choose what to compare. Each choice is one run of the game. Play the same route for about 15 minutes in every run and close the game afterwards. During a test, the CPU tuning and memory saving settings are replaced by the choice of the run.": "비교할 항목을 선택하세요. 각 선택은 게임 1회 실행입니다. 매 실행마다 같은 경로를 약 15분간 플레이한 뒤 게임을 종료하세요. 테스트 중에는 CPU 최적화와 메모리 절약 설정이 해당 실행의 선택으로 대체됩니다.",
+  "Start test session": "테스트 세션 시작",
+  "The test is finished. Send this file:": "테스트가 끝났습니다. 이 파일을 보내 주세요:",
+  "Show in folder": "폴더에서 보기",
+  "New test session": "새 테스트 세션",
+  "A run is going. Play, then close the game to finish the run.": "실행이 진행 중입니다. 플레이한 뒤 게임을 종료하면 실행이 끝납니다.",
+  "Next: {0}. Start it, play the same route, then close the game.": "다음: {0}. 실행하고 같은 경로를 플레이한 뒤 게임을 종료하세요.",
+  "Start run {0}": "{0}번 실행 시작",
+  "Finish and create zip": "마치고 zip 만들기",
+  "Cancel session": "세션 취소",
+  "Test routine": "테스트 루틴",
   "Memory saving": "메모리 절약",
   "Experimental. Lean holds back less memory for streaming (saves roughly 0.4 GB). Leanest also keeps fewer pipelines ready (roughly 0.6 GB more) and can cause a short hitch in new areas.": "실험적 기능입니다. Lean은 스트리밍용 예비 메모리를 줄입니다(약 0.4GB 절약). Leanest는 준비해 두는 파이프라인도 줄이며(약 0.6GB 추가 절약) 새 지역에서 잠깐 끊길 수 있습니다.",
   "Lean": "Lean",

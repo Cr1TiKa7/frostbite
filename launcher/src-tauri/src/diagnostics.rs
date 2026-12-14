@@ -8,7 +8,7 @@ use crate::{
     process::{self, Kind, Line, crash::Crash},
     runtimes, settings, updater,
 };
-use redact::Redactor;
+pub(crate) use redact::Redactor;
 use serde::Serialize;
 use std::{collections::VecDeque, fmt::Write, path::Path};
 use tauri::{State, async_runtime};

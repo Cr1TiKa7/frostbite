@@ -1,6 +1,21 @@
 // Traditional Chinese launcher translations.
 // Adapted from the Simplified Chinese catalog with OpenCC and Taiwan-specific wording.
 export default {
+  "{0} min": "{0} 分鐘",
+  "Done, {0}": "完成，{0}",
+  "Running": "執行中",
+  "Waiting": "等待中",
+  "Choose what to compare. Each choice is one run of the game. Play the same route for about 15 minutes in every run and close the game afterwards. During a test, the CPU tuning and memory saving settings are replaced by the choice of the run.": "選擇要比較的項目。每個選項對應遊戲的一次執行。每次執行請遊玩同一路線約 15 分鐘，然後關閉遊戲。測試期間，CPU 調校與節省記憶體設定會被該次執行的選項取代。",
+  "Start test session": "開始測試工作階段",
+  "The test is finished. Send this file:": "測試已結束。請傳送此檔案：",
+  "Show in folder": "在資料夾中顯示",
+  "New test session": "新的測試工作階段",
+  "A run is going. Play, then close the game to finish the run.": "正在執行。請遊玩，然後關閉遊戲以結束本次執行。",
+  "Next: {0}. Start it, play the same route, then close the game.": "下一項：{0}。啟動它，遊玩同一路線，然後關閉遊戲。",
+  "Start run {0}": "開始第 {0} 次執行",
+  "Finish and create zip": "結束並建立 zip",
+  "Cancel session": "取消工作階段",
+  "Test routine": "測試流程",
   "Memory saving": "節省記憶體",
   "Experimental. Lean holds back less memory for streaming (saves roughly 0.4 GB). Leanest also keeps fewer pipelines ready (roughly 0.6 GB more) and can cause a short hitch in new areas.": "實驗性功能。Lean 為串流預留較少記憶體（約節省 0.4 GB）。Leanest 還會保留較少的預備管線（再節省約 0.6 GB），可能在新區域造成短暫卡頓。",
   "Lean": "Lean",

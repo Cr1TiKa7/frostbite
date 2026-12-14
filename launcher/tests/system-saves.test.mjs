@@ -24,7 +24,7 @@ function fixture() {
       { ...check('warn', 'driver'), detail: 'Version 550.12. Older than 555.55: update.', fix: 'Update' },
       { ...check('bad', 'problem'), admin: true, reboot: true, fix: 'Fix' }],
     setupResults: {}, icons: {}, backendText: String, getLanguage: () => 'en',
-    t,
+    t, renderTestRun: () => '', wireTestRun() {},
     selectedRuntimes: () => ({ recommended: packages.slice(0, 1), optional: packages.slice(1), verified: 1, pending: [] }),
     confirmChange: (heading, body, action) => ({ heading, body, action }),
   }
