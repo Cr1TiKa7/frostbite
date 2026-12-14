@@ -19860,6 +19860,7 @@ mod s_buffer_load_tests {
             size: 0,
             parts: Vec::new(),
             raw: &[],
+            hash64: std::sync::OnceLock::new(),
         };
         let shader = super::super::emit(&c, &native, &p, &st, &stage_io, &res).expect("emit");
         if let Ok(mut v) = super::super::validator::Validator::load(
