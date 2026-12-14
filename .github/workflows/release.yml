@@ -1,0 +1,124 @@
+name: Release
+
+# Builds the portable Windows release (vodka.exe, vodka-launcher.exe, shader files)
+# and publishes it as a GitHub release the launcher's updater reads.
+#
+# Start it by hand (Actions, Release, Run workflow) with the version, or push a tag
+# `vX.Y.Z`. The version has to be the one in launcher/src-tauri/Cargo.toml,
+# tauri.conf.json, package.json and at the top of CHANGELOG.md: scripts/build-release.ps1
+# refuses the build when they disagree. The release notes are that CHANGELOG.md section.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, for example 0.1.0 (no leading v)'
+        required: true
+        type: string
+      target_cpu:
+        description: "rustc target-cpu for vodka.exe: x86-64-v3 runs on any AVX2 CPU"
+        required: false
+        default: 'x86-64-v3'
+        type: string
+      prerelease:
+        description: 'Mark the release as a pre-release'
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-2025
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: powershell
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: version
+        run: |
+          if ('${{ github.event_name }}' -eq 'push') {
+            $version = '${{ github.ref_name }}'.TrimStart('v')
+          } else {
+            $version = '${{ inputs.version }}'.Trim().TrimStart('v')
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Not a version like 1.2.3: '$version'" }
+          $manifest = Get-Content -Raw launcher/src-tauri/Cargo.toml
+          if ($manifest -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw 'No version in launcher/src-tauri/Cargo.toml' }
+          if ($Matches[1] -ne $version) { throw "Requested $version, but the manifests say $($Matches[1]). Bump them and CHANGELOG.md first." }
+          $cpu = '${{ inputs.target_cpu }}'
+          if (-not $cpu) { $cpu = 'x86-64-v3' }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "cpu=$cpu" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Refuse a version that is already released
+        run: |
+          $tag = 'v${{ steps.version.outputs.version }}'
+          gh release view $tag --repo '${{ github.repository }}' 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "Release $tag exists already." }
+          $global:LASTEXITCODE = 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install pnpm
+        run: npm install --global pnpm@11.21.0
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup toolchain install --profile minimal --target x86_64-pc-windows-msvc
+          rustc --version
+
+      - name: Build the release
+        run: .\scripts\build-release.ps1 -SkipInstaller -TargetCpu '${{ steps.version.outputs.cpu }}'
+
+      - name: Check what was built
+        run: |
+          foreach ($f in 'dist/vodka-win64.zip', 'dist/SHA256SUMS.txt') {
+            if (-not (Test-Path $f)) { throw "$f was not produced." }
+          }
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Write the release notes
+        run: |
+          $changelog = Get-Content -Raw CHANGELOG.md
+          $version = '${{ steps.version.outputs.version }}'
+          $m = [regex]::Match($changelog, "(?ms)^## $([regex]::Escape($version))\b.*?(?=^## |\z)")
+          if (-not $m.Success) { throw "CHANGELOG.md has no section for $version." }
+          $notes = $m.Value.TrimEnd() + @"
+
+
+          ---
+          Built for target-cpu ``${{ steps.version.outputs.cpu }}`` from commit ${{ github.sha }}.
+          Corresponding source: the source archive of this tag (GPL-3.0-or-later).
+          "@
+          Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+
+      - name: Publish the release
+        run: |
+          $tag = 'v${{ steps.version.outputs.version }}'
+          $args = @('release', 'create', $tag, 'dist/vodka-win64.zip', 'dist/SHA256SUMS.txt',
+                    '--repo', '${{ github.repository }}',
+                    '--title', "Frostbite $('${{ steps.version.outputs.version }}')",
+                    '--notes-file', 'release-notes.md')
+          if ('${{ github.event_name }}' -ne 'push') { $args += @('--target', '${{ github.sha }}') }
+          if ('${{ inputs.prerelease }}' -eq 'true') { $args += '--prerelease' }
+          gh @args
+          if ($LASTEXITCODE -ne 0) { throw 'gh release create failed.' }

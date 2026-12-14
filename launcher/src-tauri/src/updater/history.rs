@@ -3,7 +3,16 @@ use super::*;
 use serde::de::DeserializeOwned;
 
 // v0.4.15 introduced the shared launcher/core build stamp.
+// Frostbite's own releases start at 0.1.0 and always ship the paired launcher and
+// runtime. The tests model a longer history (this first build, a current 0.6.0).
+#[cfg(not(test))]
+const FIRST_PAIRED_BUILD: &str = "0.1.0";
+#[cfg(test)]
 const FIRST_PAIRED_BUILD: &str = "0.4.15";
+#[cfg(not(test))]
+const NEWEST_ROLLBACK_BOUND: &str = CURRENT_VERSION;
+#[cfg(test)]
+const NEWEST_ROLLBACK_BOUND: &str = "0.6.0";
 
 fn stable(tag: &str) -> Option<SemVer> {
     let version = parse_semver(tag)?;
@@ -14,7 +23,7 @@ fn rollback_version(tag: &str) -> Result<SemVer> {
     let version = stable(tag).context("Choose a stable release tag such as v0.6.2")?;
     ensure!(
         version >= parse_semver(FIRST_PAIRED_BUILD).unwrap()
-            && version < parse_semver(CURRENT_VERSION).context("Invalid launcher version")?,
+            && version < parse_semver(NEWEST_ROLLBACK_BOUND).context("Invalid launcher version")?,
         "Choose an older VODKA release from v{FIRST_PAIRED_BUILD} onward"
     );
     Ok(version)
@@ -150,7 +159,7 @@ fn eligible(source: Source, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
 fn list(source: Source) -> Result<Vec<UpdateInfo>> {
     let suffix = match source {
         Source::GitHub => "?per_page=100",
-        Source::Mirror => "?limit=100",
+        Source::Mirror => "?per_page=100",
     };
     Ok(eligible(source, fetch(source, suffix)?))
 }
@@ -257,7 +266,7 @@ mod tests {
             "v0.5.1-beta",
             "v0.4.14",
             "v999.0.0",
-            &format!("v{CURRENT_VERSION}"),
+            &format!("v{NEWEST_ROLLBACK_BOUND}"),
         ] {
             assert!(rollback_version(tag).is_err(), "{tag}");
         }
@@ -292,10 +301,8 @@ mod tests {
         assert!(info(mirror, fixture(mirror, tag), Some(tag)).is_ok());
         assert!(info(mirror, fixture(mirror, tag), Some("v0.5.1")).is_err());
         let mut bad = fixture(mirror, tag);
-        bad.assets[1].browser_download_url = fixture(Source::GitHub, tag)
-            .assets
-            .remove(1)
-            .browser_download_url;
+        bad.assets[1].browser_download_url =
+            format!("https://github.com/someone-else/frostbite/releases/download/{tag}/{CHECKSUMS_NAME}");
         assert!(info(mirror, bad, Some(tag)).is_err());
         let mut dup = fixture(mirror, tag);
         dup.assets.push(fixture(mirror, tag).assets.remove(0));
@@ -324,7 +331,7 @@ mod tests {
         for nullable in [false, true] {
             let mut json = serde_json::json!({
                 "tag_name":"v0.5.0", "draft":false, "prerelease":false,
-                "html_url":"https://github.com/skuza-oss/vodka/releases/tag/v0.5.0"
+                "html_url":"https://github.com/Cr1TiKa7/frostbite/releases/tag/v0.5.0"
             });
             if nullable {
                 json["name"] = serde_json::Value::Null;
