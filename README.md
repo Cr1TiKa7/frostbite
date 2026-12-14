@@ -1,6 +1,6 @@
 # VODKA
 
-> **Frostbite** is a performance fork of VODKA (upstream: [skuza-oss/vodka](https://github.com/skuza-oss/vodka)), released at [Cr1TiKa7/frostbite-releases](https://github.com/Cr1TiKa7/frostbite-releases). It is based on upstream v0.7.3, keeps the upstream license (see below) and gets its releases and launcher updates from this repository. The rest of this document is the upstream project's and still describes how everything works.
+> **Frostbite** is a performance fork of VODKA (upstream: [skuza-oss/vodka](https://github.com/skuza-oss/vodka)), maintained at [Cr1TiKa7/frostbite](https://github.com/Cr1TiKa7/frostbite). It is based on upstream v0.7.3, keeps the upstream license (see below) and gets its releases and launcher updates from this repository. The rest of this document is the upstream project's and still describes how everything works.
 
 **[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**
 
