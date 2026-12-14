@@ -1,13 +1,9 @@
 name: Release
 
 # Builds the portable Windows release (vodka.exe, vodka-launcher.exe, shader files)
-# and publishes it as a GitHub release in the public repository
-# Cr1TiKa7/frostbite-releases, which the launcher's updater reads (this repository
-# may stay private).
-#
-# One-time setup: create a fine-grained personal access token with access to
-# Cr1TiKa7/frostbite-releases only and the permission "Contents: Read and write",
-# and store it in this repository as the Actions secret RELEASES_TOKEN.
+# and publishes it as a GitHub release of this repository, which the launcher's
+# updater reads. The built-in GITHUB_TOKEN is enough, no secret is needed. The
+# repository has to be public, or the launcher cannot read its releases.
 #
 # Start it by hand (Actions, Release, Run workflow) with the version, or push a tag
 # `vX.Y.Z`. The version has to be the one in launcher/src-tauri/Cargo.toml,
@@ -32,7 +28,7 @@ on:
         default: false
         type: boolean
       attach_source:
-        description: 'Also attach the source of this commit (GPL: needed when the code is not public elsewhere)'
+        description: 'Also attach the source of this commit (not needed while this repository is public)'
         required: false
         default: false
         type: boolean
@@ -55,8 +51,8 @@ jobs:
       run:
         shell: powershell
     env:
-      RELEASE_REPO: Cr1TiKa7/frostbite-releases
-      GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+      RELEASE_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,7 +79,6 @@ jobs:
         run: |
           # gh writes to stderr when something is missing; do not let that stop the script.
           $ErrorActionPreference = 'Continue'
-          if (-not $env:GH_TOKEN) { Write-Host '::error::The Actions secret RELEASES_TOKEN is missing (see the comment at the top of this workflow).'; exit 1 }
           $tag = 'v${{ steps.version.outputs.version }}'
           $out = gh api "repos/$env:RELEASE_REPO" 2>&1 | Out-String
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::The token cannot read $env:RELEASE_REPO. $out"; exit 1 }
@@ -129,19 +124,6 @@ jobs:
           "@
           Set-Content -Path release-notes.md -Value $notes -Encoding utf8
 
-      - name: Make sure the release repository has a first commit
-        run: |
-          # A release needs a branch to put its tag on; an empty repository has none.
-          $ErrorActionPreference = 'Continue'
-          $out = gh api "repos/$env:RELEASE_REPO/commits?per_page=1" 2>&1 | Out-String
-          if ($LASTEXITCODE -ne 0) {
-            $text = "# Frostbite releases`n`nBuilds and updates for Frostbite, a performance build of VODKA. The launcher reads this page for updates.`n"
-            $body = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text))
-            $out = gh api -X PUT "repos/$env:RELEASE_REPO/contents/README.md" -f message='Add README' -f content=$body 2>&1 | Out-String
-            if ($LASTEXITCODE -ne 0) { Write-Host "::error::Could not create the first commit in the release repository. $out"; exit 1 }
-          }
-          exit 0
-
       - name: Pack the source of this commit
         if: ${{ inputs.attach_source }}
         run: git archive --format=zip --prefix=frostbite-source/ -o frostbite-source.zip HEAD
@@ -154,6 +136,7 @@ jobs:
           if ('${{ inputs.attach_source }}' -eq 'true') { $files += 'frostbite-source.zip' }
           $args = @('release', 'create', $tag) + $files + @(
                     '--repo', $env:RELEASE_REPO,
+                    '--target', '${{ github.sha }}',
                     '--title', "Frostbite $('${{ steps.version.outputs.version }}')",
                     '--notes-file', 'release-notes.md')
           if ('${{ inputs.prerelease }}' -eq 'true') { $args += '--prerelease' }
