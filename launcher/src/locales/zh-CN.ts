@@ -1,5 +1,7 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "Frostbite": "Frostbite",
+  "Dark charcoal & dodger blue": "深炭灰与道奇蓝",
   "Apply FSR preset": "应用 FSR 预设",
   "Check setup again after changing the runner or paths.": "更改兼容层或路径后请重新检查配置。",
   "Check the runner in System before playing.": "开始游戏前请在“系统”中检查兼容层。",
@@ -596,9 +598,7 @@ export default {
   "Dynamic changes color with the game.": "选择「动态」后，灯条颜色会随游戏变化。",
   "Dynamic follows the game (police lights flash red and blue, as on PS5).": "「动态」会跟随游戏变化，例如像 PS5 版一样以红蓝交替闪烁模拟警灯。",
   "Elapsed": "耗时",
-  "Ember": "余烬",
-  "Frostbite": "Frostbite",
-  "Dark charcoal & dodger blue": "深炭灰与道奇蓝",
+  "Ember": "余烬",
   "Enable DLSS FG 2×": "启用 DLSS 2× 帧生成",
   "Enable if you own this edition.": "如果你拥有此版本，请开启。",
   "Enable if you own this pack.": "如果你拥有此内容包，请开启。",
@@ -613,7 +613,7 @@ export default {
   "Experimental": "实验性",
   "Experimental (build 1.0.2.1). Off removes extra dark vignette when aiming or driving fast.": "实验功能（游戏版本 1.0.2.1）。关闭后移除瞄准或高速驾驶时的额外暗角。",
   "Experimental (partial). Off removes dark top/bottom/side screen gradients; re-enable if blocky artifacts appear.": "实验功能（部分生效）。关闭后移除屏幕上下及两侧的暗色渐变；出现方块伪影时请重新开启。",
-  "Experimental DLSS 5 lighting and detail for RTX 50 cards. Needs an upscaler and NVIDIA's signed nvngx_dlssnr.dll in the dlss folder. Costs FPS.": "适用于 RTX 50 显卡的实验性 DLSS 5 光照与细节增强。需要开启超分辨率，并在 dlss 文件夹中放入 NVIDIA 签名的 nvngx_dlssnr.dll。会降低帧率。",
+  "Experimental DLSS 5 lighting and detail, off by default. Requires native Windows, a current driver and an active upscaler. Get Runtimes under System. RTX 50 uses NVIDIA-signed dlss/nvngx_dlssnr.dll. RTX 20/30/40 uses unsigned openNR dlss-nr-compat/nvngx_dlssnr.dll, verified by SHA-256. Reduces FPS and uses more VRAM.": "实验性 DLSS 5 光照和细节增强，默认关闭。需要原生 Windows、最新驱动和已启用的超分辨率功能。请在“系统 → 运行库”中安装。RTX 50 使用由 NVIDIA 签名的 dlss/nvngx_dlssnr.dll。RTX 20/30/40 使用未经签名、通过 SHA-256 校验的 openNR 文件 dlss-nr-compat/nvngx_dlssnr.dll。会降低帧率并增加显存占用。",
   "Experimental graphics": "实验性图形选项",
   "Experimental, game build 1.0.2.1 only. Off: no dark vignette when aiming or moving fast; the exposure then stays as it is too.": "实验功能，仅支持游戏版本 1.0.2.1。关闭后瞄准或快速移动时没有额外暗角，曝光也不会随之变化。",
   "Experimental, partial: if square blocks show, turn it back on. Off: the top, bottom and sides are not darkened.": "实验功能，仅部分生效。关闭后不再暗化屏幕上下及两侧；若出现方块伪影，请重新开启。",

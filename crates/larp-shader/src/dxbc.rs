@@ -66,7 +66,8 @@ pub struct Container<'a> {
     /// of.
     pub raw: &'a [u8],
     /// The first eight bytes of the BLAKE3 of `raw`, once taken (see `emit::by_hash::hash`).
-    pub(crate) hash64: std::sync::OnceLock<u64>,
+    #[doc(hidden)]
+    pub hash64: std::sync::OnceLock<u64>,
 }
 
 const HEADER_SIZE: usize = 0x20;

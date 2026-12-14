@@ -1,5 +1,7 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "Frostbite": "Frostbite",
+  "Dark charcoal & dodger blue": "Тёмный уголь и синий dodger",
   "Apply FSR preset": "Применить профиль FSR",
   "Check setup again after changing the runner or paths.": "Проверьте конфигурацию снова после смены слоя совместимости или путей.",
   "Check the runner in System before playing.": "Проверьте слой совместимости в разделе «Система» перед игрой.",
@@ -613,9 +615,7 @@ export default {
   "Dynamic changes color with the game.": "В режиме «По игре» цвет меняется в зависимости от событий в игре.",
   "Dynamic follows the game (police lights flash red and blue, as on PS5).": "Динамическая подсветка повторяет эффекты игры. Например, мигает красным и синим при погоне, как на PS5.",
   "Elapsed": "Прошло",
-  "Ember": "Угли",
-  "Frostbite": "Frostbite",
-  "Dark charcoal & dodger blue": "Тёмный уголь и синий dodger",
+  "Ember": "Угли",
   "Enable DLSS FG 2×": "Включить генерацию кадров DLSS 2×",
   "Enable if you own this edition.": "Включите, если у вас есть это издание.",
   "Enable if you own this pack.": "Включите, если у вас есть этот набор.",
@@ -630,7 +630,7 @@ export default {
   "Experimental": "Экспериментально",
   "Experimental (build 1.0.2.1). Off removes extra dark vignette when aiming or driving fast.": "Экспериментально (версия игры 1.0.2.1). Выключите, чтобы убрать дополнительное затемнение при прицеливании или быстрой езде.",
   "Experimental (partial). Off removes dark top/bottom/side screen gradients; re-enable if blocky artifacts appear.": "Экспериментально (частично). Выключите, чтобы убрать затемнение краёв экрана. Включите снова, если появятся квадратные артефакты.",
-  "Experimental DLSS 5 lighting and detail for RTX 50 cards. Needs an upscaler and NVIDIA's signed nvngx_dlssnr.dll in the dlss folder. Costs FPS.": "Экспериментальное освещение и детализация DLSS 5 для видеокарт RTX 50. Нужны апскейлер и подписанный NVIDIA файл nvngx_dlssnr.dll в папке dlss. Снижает FPS.",
+  "Experimental DLSS 5 lighting and detail, off by default. Requires native Windows, a current driver and an active upscaler. Get Runtimes under System. RTX 50 uses NVIDIA-signed dlss/nvngx_dlssnr.dll. RTX 20/30/40 uses unsigned openNR dlss-nr-compat/nvngx_dlssnr.dll, verified by SHA-256. Reduces FPS and uses more VRAM.": "Экспериментальное освещение и детализация DLSS 5 по умолчанию отключены. Нужны нативная Windows, актуальный драйвер и включённое масштабирование. Установка в разделе Система → Компоненты. RTX 50 использует dlss/nvngx_dlssnr.dll с подписью NVIDIA. RTX 20/30/40 используют неподписанный файл openNR dlss-nr-compat/nvngx_dlssnr.dll с проверкой SHA-256. Снижает FPS и увеличивает расход видеопамяти.",
   "Experimental graphics": "Экспериментальные настройки графики",
   "Experimental, game build 1.0.2.1 only. Off: no dark vignette when aiming or moving fast; the exposure then stays as it is too.": "Экспериментально, только для версии игры 1.0.2.1. При отключении исчезает тёмная виньетка при прицеливании и быстром движении, а экспозиция сохраняется.",
   "Experimental, partial: if square blocks show, turn it back on. Off: the top, bottom and sides are not darkened.": "Экспериментально (частично). При выключении края экрана остаются светлыми. Включите снова при появлении квадратных артефактов.",

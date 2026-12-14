@@ -92,6 +92,7 @@ fn assert_translates(what: &str, make: &[u32]) {
         size: 0,
         parts: Vec::new(),
         raw: &[],
+        hash64: Default::default(),
     };
     let shader = emit::emit(&c, &native, &p, &st, &io, &res)
         .unwrap_or_else(|e| panic!("{what} followed by a read of its SCC: {e}"));

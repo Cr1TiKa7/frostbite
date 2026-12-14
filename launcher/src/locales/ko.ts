@@ -1,6 +1,8 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Frostbite": "Frostbite",
+  "Dark charcoal & dodger blue": "어두운 숯색과 다저 블루",
   "Apply FSR preset": "FSR 프리셋 적용",
   "Check setup again after changing the runner or paths.": "호환성 계층이나 경로를 변경한 후 설정을 다시 확인하세요.",
   "Check the runner in System before playing.": "플레이하기 전에 시스템에서 호환성 계층을 확인하세요.",
@@ -601,9 +603,7 @@ export default {
   "Dynamic changes color with the game.": "동적 모드에서는 게임 상황에 따라 색상이 바뀝니다.",
   "Dynamic follows the game (police lights flash red and blue, as on PS5).": "동적 모드는 게임 상황에 연동됩니다 (PS5처럼 경찰 추격 시 빨강/파랑 점멸).",
   "Elapsed": "경과 시간",
-  "Ember": "엠버 (Ember)",
-  "Frostbite": "Frostbite",
-  "Dark charcoal & dodger blue": "어두운 숯색과 다저 블루",
+  "Ember": "엠버 (Ember)",
   "Enable DLSS FG 2×": "DLSS FG 2× 활성화",
   "Enable if you own this edition.": "이 에디션을 보유하고 있다면 켜세요.",
   "Enable if you own this pack.": "이 팩을 보유하고 있다면 켜세요.",
@@ -618,7 +618,7 @@ export default {
   "Experimental": "실험적",
   "Experimental (build 1.0.2.1). Off removes extra dark vignette when aiming or driving fast.": "실험적 기능(빌드 1.0.2.1). 끄면 조준하거나 고속 주행 시 추가되는 어두운 비네팅을 제거합니다.",
   "Experimental (partial). Off removes dark top/bottom/side screen gradients; re-enable if blocky artifacts appear.": "실험적 기능(부분 지원). 끄면 화면 상하좌우의 어두운 그라데이션을 제거합니다. 블록 노이즈가 나타나면 다시 켜세요.",
-  "Experimental DLSS 5 lighting and detail for RTX 50 cards. Needs an upscaler and NVIDIA's signed nvngx_dlssnr.dll in the dlss folder. Costs FPS.": "RTX 50 그래픽 카드용 실험적 DLSS 5 조명 및 디테일입니다. 업스케일러와 dlss 폴더의 NVIDIA 서명 nvngx_dlssnr.dll이 필요합니다. FPS가 낮아집니다.",
+  "Experimental DLSS 5 lighting and detail, off by default. Requires native Windows, a current driver and an active upscaler. Get Runtimes under System. RTX 50 uses NVIDIA-signed dlss/nvngx_dlssnr.dll. RTX 20/30/40 uses unsigned openNR dlss-nr-compat/nvngx_dlssnr.dll, verified by SHA-256. Reduces FPS and uses more VRAM.": "DLSS 5 조명 및 디테일 실험 기능으로 기본값은 꺼짐입니다. 네이티브 Windows와 최신 드라이버가 필요하며 업스케일링을 켜야 합니다. 시스템 → 런타임에서 설치하세요. RTX 50은 NVIDIA가 서명한 dlss/nvngx_dlssnr.dll 파일을 사용합니다. RTX 20/30/40은 SHA-256으로 검증한 서명 없는 openNR 파일 dlss-nr-compat/nvngx_dlssnr.dll을 사용합니다. FPS가 낮아지고 VRAM 사용량이 늘어납니다.",
   "Experimental graphics": "실험적 그래픽 설정",
   "Experimental, game build 1.0.2.1 only. Off: no dark vignette when aiming or moving fast; the exposure then stays as it is too.": "실험적 기능(빌드 1.0.2.1 전용). 끄기: 조준하거나 빠르게 이동할 때 어두운 비네팅과 노출 변화를 적용하지 않습니다.",
   "Experimental, partial: if square blocks show, turn it back on. Off: the top, bottom and sides are not darkened.": "실험적 기능(부분 지원): 사각형 블록이 보이면 다시 켜세요. 끄기: 화면 상하좌우 가장자리를 어둡게 처리하지 않습니다.",

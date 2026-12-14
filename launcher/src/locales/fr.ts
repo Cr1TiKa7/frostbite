@@ -1,6 +1,8 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Frostbite": "Frostbite",
+  "Dark charcoal & dodger blue": "Charbon sombre et bleu dodger",
   "Apply FSR preset": "Appliquer le préréglage FSR",
   "Check setup again after changing the runner or paths.": "Vérifiez de nouveau la configuration après avoir changé la couche de compatibilité ou les chemins.",
   "Check the runner in System before playing.": "Vérifiez la couche de compatibilité dans Système avant de jouer.",
@@ -633,9 +635,7 @@ export default {
   "Dynamic changes color with the game.": "En mode « Dynamique », la couleur change au fil du jeu.",
   "Dynamic follows the game (police lights flash red and blue, as on PS5).": "Dynamique suit le jeu (les gyrophares de police clignotent en rouge et bleu, comme sur PS5).",
   "Elapsed": "Écoulé",
-  "Ember": "Braise",
-  "Frostbite": "Frostbite",
-  "Dark charcoal & dodger blue": "Charbon sombre et bleu dodger",
+  "Ember": "Braise",
   "Enable": "Activez",
   "Enable DLSS FG 2×": "Activer la génération d’images DLSS 2×",
   "Enable if you own this edition.": "Activez cette option si vous possédez cette édition.",
@@ -651,7 +651,7 @@ export default {
   "Experimental": "Expérimental",
   "Experimental (build 1.0.2.1). Off removes extra dark vignette when aiming or driving fast.": "Expérimental (version du jeu 1.0.2.1). Désactivé, cet effet évite l’assombrissement supplémentaire de l’image lorsque vous visez ou roulez vite.",
   "Experimental (partial). Off removes dark top/bottom/side screen gradients; re-enable if blocky artifacts appear.": "Expérimental (partiel). Désactivé, cet effet supprime l’assombrissement en haut, en bas et sur les côtés de l’écran. Réactivez-le si des carrés ou des défauts d’image apparaissent.",
-  "Experimental DLSS 5 lighting and detail for RTX 50 cards. Needs an upscaler and NVIDIA's signed nvngx_dlssnr.dll in the dlss folder. Costs FPS.": "Éclairage et détails DLSS 5 expérimentaux pour les cartes RTX 50. Nécessite la mise à l’échelle et la nvngx_dlssnr.dll signée par NVIDIA dans le dossier dlss. Réduit les FPS.",
+  "Experimental DLSS 5 lighting and detail, off by default. Requires native Windows, a current driver and an active upscaler. Get Runtimes under System. RTX 50 uses NVIDIA-signed dlss/nvngx_dlssnr.dll. RTX 20/30/40 uses unsigned openNR dlss-nr-compat/nvngx_dlssnr.dll, verified by SHA-256. Reduces FPS and uses more VRAM.": "Éclairage et détails expérimentaux avec DLSS 5, désactivés par défaut. Nécessite Windows en mode natif, un pilote à jour et la mise à l’échelle activée. Installation dans Système → Composants d’exécution. Les RTX 50 utilisent dlss/nvngx_dlssnr.dll signé par NVIDIA. Les RTX 20/30/40 utilisent le fichier openNR non signé dlss-nr-compat/nvngx_dlssnr.dll, vérifié par SHA-256. Réduit les FPS et consomme plus de VRAM.",
   "Experimental graphics": "Options graphiques expérimentales",
   "Experimental, game build 1.0.2.1 only. Off: no dark vignette when aiming or moving fast; the exposure then stays as it is too.": "Expérimental, uniquement pour la version 1.0.2.1 du jeu. Désactivé : l’image ne s’assombrit plus lorsque vous visez ou roulez vite ; son exposition reste inchangée.",
   "Experimental, partial: if square blocks show, turn it back on. Off: the top, bottom and sides are not darkened.": "Expérimental (partiel). Si des carrés ou des défauts d’image apparaissent, réactivez cet effet. Désactivé : les bords supérieur, inférieur et latéraux de l’écran ne sont plus assombris.",
