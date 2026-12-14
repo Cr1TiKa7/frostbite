@@ -1,5 +1,9 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "Memory saving": "节省内存",
+  "Experimental. Lean holds back less memory for streaming (saves roughly 0.4 GB). Leanest also keeps fewer pipelines ready (roughly 0.6 GB more) and can cause a short hitch in new areas.": "实验性功能。Lean 为流式加载预留更少内存（约节省 0.4 GB）。Leanest 还会保留更少的预备管线（再节省约 0.6 GB），可能在新区域造成短暂卡顿。",
+  "Lean": "Lean",
+  "Leanest": "Leanest",
   "CPU tuning": "CPU 调优",
   "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "实验性功能。适用于约 8 核的 CPU，例如 Ryzen 7 3700X：减少文件读取线程，并更保守地提交帧。不确定时请保持默认。",
   "8-core CPU": "8 核 CPU",

@@ -1,6 +1,10 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Memory saving": "메모리 절약",
+  "Experimental. Lean holds back less memory for streaming (saves roughly 0.4 GB). Leanest also keeps fewer pipelines ready (roughly 0.6 GB more) and can cause a short hitch in new areas.": "실험적 기능입니다. Lean은 스트리밍용 예비 메모리를 줄입니다(약 0.4GB 절약). Leanest는 준비해 두는 파이프라인도 줄이며(약 0.6GB 추가 절약) 새 지역에서 잠깐 끊길 수 있습니다.",
+  "Lean": "Lean",
+  "Leanest": "Leanest",
   "CPU tuning": "CPU 최적화",
   "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "실험적 기능입니다. Ryzen 7 3700X처럼 코어가 8개 정도인 CPU용: 파일 읽기 스레드를 줄이고 프레임 제출을 더 신중하게 처리합니다. 잘 모르겠다면 기본값으로 두세요.",
   "8-core CPU": "8코어 CPU",

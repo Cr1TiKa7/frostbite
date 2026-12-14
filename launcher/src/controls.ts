@@ -244,6 +244,13 @@ export const launchFields: LaunchFieldMeta[] = [
     choices: [['default', 'Default'], ['eight-core', '8-core CPU']],
   },
   {
+    key: 'memoryProfile',
+    label: 'Memory saving',
+    description: 'Experimental. Lean holds back less memory for streaming (saves roughly 0.4 GB). Leanest also keeps fewer pipelines ready (roughly 0.6 GB more) and can cause a short hitch in new areas.',
+    control: 'select',
+    choices: [['default', 'Default'], ['lean', 'Lean'], ['leanest', 'Leanest']],
+  },
+  {
     key: 'gpuCrashDiagnostics',
     label: 'GPU crash details',
     description: 'Save extra details in launcher.log after a GPU crash. May reduce performance.',
@@ -535,6 +542,7 @@ export const advancedEngineFields: string[] = [
   'asyncCompute',
   'prepareMode',
   'cpuProfile',
+  'memoryProfile',
   'lazyPipelines',
   'gpuCrashDiagnostics',
   'subrenderWorkers',

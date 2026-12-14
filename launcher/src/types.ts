@@ -52,6 +52,7 @@ export interface LaunchOptions {
   lazyPipelines: boolean
   prepareMode: 'full' | 'balanced' | 'fast'
   cpuProfile: 'default' | 'eight-core'
+  memoryProfile: 'default' | 'lean' | 'leanest'
   perfOverlay: boolean
   hidePipelineBanner: boolean
   autoMinimize: boolean

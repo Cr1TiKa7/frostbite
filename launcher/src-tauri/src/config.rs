@@ -96,6 +96,8 @@ pub struct LaunchOptions {
     pub prepare_mode: String,
     /// `default`, or `eight-core` for CPUs with about 8 cores (Ryzen 7 3700X).
     pub cpu_profile: String,
+    /// `default`, `lean` or `leanest`: less memory held in reserve.
+    pub memory_profile: String,
     pub perf_overlay: bool,
     pub hide_pipeline_banner: bool,
     pub auto_minimize: bool,
@@ -139,6 +141,7 @@ impl Default for LaunchOptions {
             lazy_pipelines: false,
             prepare_mode: "full".into(),
             cpu_profile: "default".into(),
+            memory_profile: "default".into(),
             perf_overlay: false,
             hide_pipeline_banner: false,
             auto_minimize: true,
@@ -354,6 +357,10 @@ impl Config {
         ensure!(
             matches!(options.cpu_profile.as_str(), "default" | "eight-core"),
             "Choose a supported CPU tuning profile"
+        );
+        ensure!(
+            matches!(options.memory_profile.as_str(), "default" | "lean" | "leanest"),
+            "Choose a supported memory profile"
         );
         ensure!(
             matches!(options.subrender_workers, 0 | 5..=8),

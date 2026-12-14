@@ -1,5 +1,9 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "Memory saving": "Экономия памяти",
+  "Experimental. Lean holds back less memory for streaming (saves roughly 0.4 GB). Leanest also keeps fewer pipelines ready (roughly 0.6 GB more) and can cause a short hitch in new areas.": "Экспериментально. Lean резервирует меньше памяти под стриминг (экономит около 0,4 ГБ). Leanest также держит готовыми меньше конвейеров (ещё около 0,6 ГБ) и может вызвать короткий подтормаживающий рывок в новых местах.",
+  "Lean": "Lean",
+  "Leanest": "Leanest",
   "CPU tuning": "Настройка процессора",
   "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "Экспериментально. Для процессоров примерно с 8 ядрами, например Ryzen 7 3700X: меньше потоков чтения файлов и более осторожная передача кадров. Если не уверены, оставьте значение по умолчанию.",
   "8-core CPU": "Процессор с 8 ядрами",

@@ -56,6 +56,13 @@ const EIGHT_CORE_ENV: [(&str, &str); 4] = [
     ("LARP_TITLE_PRIORITY_MAX", "1"),
 ];
 
+const LEAN_ENV: [(&str, &str); 2] = [("LARP_ARENA_KEEP", "64"), ("LARP_INFLATE_CACHE_MB", "256")];
+const LEANEST_ENV: [(&str, &str); 3] = [
+    ("LARP_ARENA_KEEP", "64"),
+    ("LARP_INFLATE_CACHE_MB", "256"),
+    ("LARP_PRELOAD_NO_DEPTH", "drawn"),
+];
+
 pub(super) fn overlay_theme_env(theme: &config::Theme) -> String {
     let mut parts = Vec::with_capacity(1 + theme.colors.len());
     parts.push(theme.preset.clone());
@@ -483,6 +490,18 @@ pub(super) fn build(
         for (key, value) in EIGHT_CORE_ENV {
             child.env(key, value);
         }
+    }
+    // Memory held in reserve. `lean` shrinks two caches that only save work
+    // (returned streaming pages, decoded file data). `leanest` also keeps
+    // fewer pre-built pipelines resident, which can cost a hitch when a new
+    // shadow caster first draws. Not measured, hence opt in.
+    let lean: &[(&str, &str)] = match launch.memory_profile.as_str() {
+        "lean" => &LEAN_ENV,
+        "leanest" => &LEANEST_ENV,
+        _ => &[],
+    };
+    for (key, value) in lean {
+        child.env(key, value);
     }
 
     if kind == Kind::Shaders {
