@@ -457,18 +457,30 @@ pub struct Imported {
     message: String,
 }
 
+fn is_single_normal_component(name: &str) -> bool {
+    if name.is_empty() || name.contains(['/', '\\']) {
+        return false;
+    }
+    let mut components = Path::new(name).components();
+    matches!(components.next(), Some(std::path::Component::Normal(_)))
+        && components.next().is_none()
+}
+
 fn remove_staged_container(staged: &Path, slot: &Slot) -> Result<()> {
+    if !is_single_normal_component(&slot.profile) || !is_single_normal_component(&slot.title) {
+        return Ok(());
+    }
     let title = staged.join(&slot.profile).join(&slot.title);
-    for candidate in [
-        save_layout::container_dir(&title, &slot.name),
-        title.join(&slot.name),
-    ] {
-        if candidate.try_exists()? {
-            if candidate.is_dir() {
-                fs::remove_dir_all(&candidate)?;
-            } else {
-                fs::remove_file(&candidate)?;
-            }
+    let mut candidates = vec![save_layout::container_dir(&title, &slot.name)];
+    if is_single_normal_component(&slot.name) {
+        candidates.push(title.join(&slot.name));
+    }
+    for candidate in candidates {
+        match fs::symlink_metadata(&candidate) {
+            Ok(meta) if meta.file_type().is_dir() => fs::remove_dir_all(&candidate)?,
+            Ok(_) => fs::remove_file(&candidate)?,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => return Err(err.into()),
         }
     }
     Ok(())
@@ -1139,5 +1151,38 @@ mod tests {
             fs::read(cur_title.join("Player/settings")).unwrap(),
             b"player-profile"
         );
+    }
+
+    #[test]
+    fn remove_staged_container_ignores_traversal_and_absolute_manifest_names() {
+        let temp = tempfile::tempdir().unwrap();
+        let outside = temp.path().join("outside");
+        write(&outside.join("keep.txt"), b"must-survive");
+
+        let staged = temp.path().join("staging/saves");
+        let title = staged.join("0000000000000000/title");
+        fs::create_dir_all(&title).unwrap();
+
+        let crafted_names = [
+            "../../../../outside".to_owned(),
+            r"..\..\..\..\outside".to_owned(),
+            "..".to_owned(),
+            outside.to_string_lossy().into_owned(),
+        ];
+        for name in crafted_names {
+            let hashed = save_layout::container_dir(&title, &name);
+            write(&hashed.join("dummy"), b"staged");
+            let slot = Slot {
+                profile: "0000000000000000".into(),
+                title: "title".into(),
+                name,
+            };
+            remove_staged_container(&staged, &slot).unwrap();
+            assert!(!hashed.exists(), "hashed container dir should be removed");
+            assert!(
+                outside.join("keep.txt").exists(),
+                "outside tree must never be deleted"
+            );
+        }
     }
 }
