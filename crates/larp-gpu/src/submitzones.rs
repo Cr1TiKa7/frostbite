@@ -12,7 +12,11 @@
 //! began.
 //! A reader of the trace finds the frames by "the title's present".
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
+
 use larp_tracy::Zone;
 
 /// A place or stage that has a zone.
@@ -84,6 +88,60 @@ pub(crate) enum Kind {
     Host,
 }
 
+/// How many places there are (the last one's number, plus one).
+const PLACES: usize = Place::FrameWait as usize + 1;
+
+/// Names of the places, in the order of [`Place`], for the stage report.
+const NAMES: [&str; PLACES] = [
+    "lock", "plan", "blocked", "sweep", "begin", "ask_once", "steps", "preludes", "flush", "snapshots",
+    "pieces_send", "texture_send", "small_send", "card_before", "execute", "after", "sync", "queue", "join", "most",
+    "land", "release", "present", "signal", "wait", "frame_wait",
+];
+
+/// Time each stage of a submission took, in microseconds, since the last
+/// [`report`] (`LARP_SUBMIT_STAGES=1`: a cheap clock read at each stage,
+/// without a profiler; nothing is read otherwise).
+static STAGE_US: [AtomicU64; PLACES] = [const { AtomicU64::new(0) }; PLACES];
+
+fn profiling() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        std::env::var("LARP_SUBMIT_STAGES").ok().is_some_and(|v| matches!(v.trim(), "1" | "on" | "true"))
+    })
+}
+
+thread_local! {
+    /// The stage of a submission this thread is timing, and since when.
+    static TIMED: Cell<Option<(usize, Instant)>> = const { Cell::new(None) };
+}
+
+/// Ends the stage being timed on this thread and starts `next`, if any.
+fn tick(next: Option<usize>) {
+    let now = Instant::now();
+    if let Some((place, since)) = TIMED.replace(next.map(|n| (n, now))) {
+        STAGE_US[place].fetch_add(now.saturating_duration_since(since).as_micros() as u64, Ordering::Relaxed);
+    }
+}
+
+/// The stages' average time per frame, in the order of the submission, since
+/// the last call; `None` unless `LARP_SUBMIT_STAGES=1` or nothing was timed.
+pub(crate) fn report(frames: f64) -> Option<String> {
+    if !profiling() {
+        return None;
+    }
+    let mut out = String::new();
+    for (i, us) in STAGE_US.iter().enumerate() {
+        let ms = us.swap(0, Ordering::Relaxed) as f64 / 1000.0 / frames.max(1.0);
+        if ms >= 0.05 {
+            if !out.is_empty() {
+                out.push_str(", ");
+            }
+            out.push_str(&format!("{} {:.2}", NAMES[i], ms));
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
 thread_local! {
     /// The zone of the stage this thread is in.
     static STAGE: RefCell<Option<Zone>> = const { RefCell::new(None) };
@@ -129,30 +187,39 @@ fn of(place: Place) -> Zone {
 pub(crate) struct Opened {
     zone: Option<Zone>,
     outer: Option<Zone>,
+    /// A submission whose stages are timed ([`report`]).
+    timed: bool,
 }
 
 /// In `place` until the guard goes.
 pub(crate) fn enter(place: Place) -> Opened {
     if !larp_tracy::ON {
-        return Opened { zone: None, outer: None };
+        return Opened { zone: None, outer: None, timed: false };
     }
     let zone = of(place);
     let outer = STAGE.with(|s| s.take());
-    Opened { zone: Some(zone), outer }
+    Opened { zone: Some(zone), outer, timed: false }
 }
 
 /// `Host::submit` until the guard goes: its first stage is the lock.
 pub(crate) fn submission() -> Opened {
+    let timed = profiling();
+    if timed {
+        tick(Some(Place::Lock as usize));
+    }
     if !larp_tracy::ON {
-        return Opened { zone: None, outer: None };
+        return Opened { zone: None, outer: None, timed };
     }
     let zone = larp_tracy::zone!("submission");
     let outer = STAGE.with(|s| s.replace(Some(of(Place::Lock))));
-    Opened { zone: Some(zone), outer }
+    Opened { zone: Some(zone), outer, timed }
 }
 
 impl Drop for Opened {
     fn drop(&mut self) {
+        if self.timed {
+            tick(None);
+        }
         if !larp_tracy::ON {
             return;
         }
@@ -167,6 +234,9 @@ impl Drop for Opened {
 
 /// The next stage of a submission (or the next part of a place).
 pub(crate) fn to(place: Place) {
+    if profiling() {
+        tick(Some(place as usize));
+    }
     if !larp_tracy::ON {
         return;
     }
