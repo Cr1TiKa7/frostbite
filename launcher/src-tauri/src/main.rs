@@ -685,6 +685,7 @@ fn main() {
                 && (window.state::<Launcher>().runner.busy() || !updater::begin_close())
             {
                 api.prevent_close();
+                return;
             }
             window_state::event(window, event);
         })
