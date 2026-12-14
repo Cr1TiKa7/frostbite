@@ -579,8 +579,14 @@ pub fn texture_drop_status() -> String {
 /// heap growth and copies admitted since the last look, stays within the
 /// target. With no figures, they may.
 pub(crate) fn may_grow(bytes: u64) -> bool {
-    let (Some(f), at_look, placed) = look() else { return true };
-    let grown = crate::texheap::bytes().map_or(0, |[heaps, _]| heaps.saturating_sub(at_look));
+    may_grow_after(look(), crate::texheap::bytes().map(|[heaps, _]| heaps), bytes)
+}
+
+/// [`may_grow`] given the look (figures, heaps' bytes at it, copies
+/// admitted since) and the heaps' bytes now.
+fn may_grow_after((figures, at_look, placed): (Option<Figures>, u64, u64), heaps: Option<u64>, bytes: u64) -> bool {
+    let Some(f) = figures else { return true };
+    let grown = heaps.map_or(0, |heaps| heaps.saturating_sub(at_look));
     fits_growth(f.target(), f.used, placed, grown, bytes)
 }
 
@@ -785,6 +791,21 @@ mod tests {
         assert!(!fits_growth(100, 70, 10, 15, 6));
         assert!(fits_growth(100, 70, 0, 15, 6));
         assert!(!fits_growth(u64::MAX, u64::MAX, 1, 0, 1));
+    }
+
+    #[test]
+    fn heap_growth_check_counts_copies_admitted_since_the_look() {
+        let f = Figures { budget: 8 * GIB, system: 8 * GIB, used: 6 * GIB };
+        let room = f.target() - f.used;
+        // 64 MiB of heap growth since the look, and copies admitted since.
+        let grown = 64 << 20;
+        let at_look = GIB;
+        let heaps = Some(at_look + grown);
+        assert!(may_grow_after((Some(f), at_look, 0), heaps, room - grown));
+        assert!(!may_grow_after((Some(f), at_look, 1), heaps, room - grown));
+        assert!(may_grow_after((Some(f), at_look, 1), heaps, room - grown - 1));
+        // No figures: the system reports none, so growth is allowed.
+        assert!(may_grow_after((None, at_look, u64::MAX), heaps, u64::MAX));
     }
 
     #[test]
