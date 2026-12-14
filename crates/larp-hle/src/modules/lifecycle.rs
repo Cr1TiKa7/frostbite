@@ -148,11 +148,39 @@ fn fit_into(area: &RECT, width: i32, height: i32) -> (i32, i32) {
     )
 }
 
+/// What is added to the text of the title's main window.
+const SIGNATURE: &str = " by Cr1TiKa7";
+
+/// Adds [`SIGNATURE`] to the text of a top-level window with a title bar (the
+/// title's main window), once. Called on the thread that owns the window.
+fn sign(hwnd: HWND) {
+    // SAFETY: a window this thread just created; the buffer is as long as it says.
+    unsafe {
+        let style = wm::GetWindowLongW(hwnd, wm::GWL_STYLE) as u32;
+        let caption = wm::WS_CAPTION;
+        if style & caption != caption || !wm::GetParent(hwnd).is_null() || !wm::GetWindow(hwnd, wm::GW_OWNER).is_null()
+        {
+            return;
+        }
+        let mut text = vec![0u16; wm::GetWindowTextLengthW(hwnd).max(0) as usize + 1];
+        let n = wm::GetWindowTextW(hwnd, text.as_mut_ptr(), text.len() as i32).max(0) as usize;
+        text.truncate(n);
+        let suffix: Vec<u16> = if text.is_empty() { SIGNATURE.trim_start() } else { SIGNATURE }.encode_utf16().collect();
+        if text.ends_with(&suffix) {
+            return;
+        }
+        text.extend(suffix);
+        text.push(0);
+        wm::SetWindowTextW(hwnd, text.as_ptr());
+    }
+}
+
 /// Puts our procedure in front of the title's.
 fn hook(hwnd: HWND) {
     if hwnd.is_null() {
         return;
     }
+    sign(hwnd);
     // SAFETY: a window this thread just created. The title's procedure is
     // stored before ours can run.
     unsafe {
