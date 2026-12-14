@@ -1,6 +1,10 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Memory saving": "Économie de mémoire",
+  "Experimental. Lean holds back less memory for streaming (saves roughly 0.4 GB). Leanest also keeps fewer pipelines ready (roughly 0.6 GB more) and can cause a short hitch in new areas.": "Expérimental. Lean réserve moins de mémoire au streaming (économise environ 0,4 Go). Leanest garde aussi moins de pipelines prêts (environ 0,6 Go de plus) et peut provoquer une brève saccade dans les nouvelles zones.",
+  "Lean": "Lean",
+  "Leanest": "Leanest",
   "CPU tuning": "Réglage du processeur",
   "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "Expérimental. Pour les processeurs d'environ 8 cœurs, comme le Ryzen 7 3700X : moins de threads de lecture de fichiers et une soumission des images plus prudente. Laissez sur Par défaut en cas de doute.",
   "8-core CPU": "Processeur 8 cœurs",

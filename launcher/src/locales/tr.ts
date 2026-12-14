@@ -1,4 +1,8 @@
 export default {
+  "Memory saving": "Bellek tasarrufu",
+  "Experimental. Lean holds back less memory for streaming (saves roughly 0.4 GB). Leanest also keeps fewer pipelines ready (roughly 0.6 GB more) and can cause a short hitch in new areas.": "Deneysel. Lean, akış için daha az bellek ayırır (yaklaşık 0,4 GB tasarruf). Leanest ayrıca daha az pipeline'ı hazır tutar (yaklaşık 0,6 GB daha) ve yeni bölgelerde kısa bir takılmaya yol açabilir.",
+  "Lean": "Lean",
+  "Leanest": "Leanest",
   "CPU tuning": "CPU ayarı",
   "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "Deneysel. Ryzen 7 3700X gibi yaklaşık 8 çekirdekli işlemciler için: daha az dosya okuma iş parçacığı ve daha temkinli kare gönderimi. Emin değilseniz Varsayılan olarak bırakın.",
   "8-core CPU": "8 çekirdekli CPU",

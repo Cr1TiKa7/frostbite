@@ -1,6 +1,10 @@
 // Traditional Chinese launcher translations.
 // Adapted from the Simplified Chinese catalog with OpenCC and Taiwan-specific wording.
 export default {
+  "Memory saving": "節省記憶體",
+  "Experimental. Lean holds back less memory for streaming (saves roughly 0.4 GB). Leanest also keeps fewer pipelines ready (roughly 0.6 GB more) and can cause a short hitch in new areas.": "實驗性功能。Lean 為串流預留較少記憶體（約節省 0.4 GB）。Leanest 還會保留較少的預備管線（再節省約 0.6 GB），可能在新區域造成短暫卡頓。",
+  "Lean": "Lean",
+  "Leanest": "Leanest",
   "CPU tuning": "CPU 調校",
   "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "實驗性功能。適用於約 8 核心的 CPU，例如 Ryzen 7 3700X：減少檔案讀取執行緒，並更保守地提交畫格。不確定時請保持預設。",
   "8-core CPU": "8 核心 CPU",
