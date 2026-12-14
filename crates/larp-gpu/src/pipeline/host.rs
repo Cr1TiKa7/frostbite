@@ -1863,7 +1863,11 @@ impl HostPipeline {
             quad_stage: quad_stage.is_some(),
             card_name: std::sync::OnceLock::new(),
             group_base: None,
-            state: {
+            // Only the frame listing of a diagnostics build reads this text, so the
+            // other builds skip formatting it for every pipeline made.
+            state: if !cfg!(feature = "diagnostics") {
+                String::new()
+            } else {
                 let (d, r, b) = (&g.depth, &g.rasterizer, &g.blend.RenderTarget[0]);
                 let face = |f: &D3D12_DEPTH_STENCILOP_DESC| {
                     format!(
