@@ -143,6 +143,7 @@ impl Runner {
             status: Status::starting(kind),
         };
         let runner = self.clone();
+        let base = base.to_path_buf();
         output.message(format!("Starting {}", kind.label()));
         thread::spawn(move || {
             output.note(format!(
@@ -243,6 +244,9 @@ impl Runner {
             operation.finish(output.status, message, |status| {
                 let _ = output.app.emit("process-status", status);
             });
+            if kind == Kind::Play {
+                crate::benchtest::run_ended(&output.app, &base);
+            }
         });
         Ok(())
     }

@@ -82,3 +82,17 @@
 @media (max-width: 900px) {
   .system-hardware { grid-template-columns: repeat(3, 1fr); }
 }
+.testrun-choices,
+.testrun-runs {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 14px;
+  padding-left: 0;
+  list-style: none;
+}
+.testrun-choices label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}

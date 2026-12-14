@@ -1,6 +1,21 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "{0} min": "{0} min",
+  "Done, {0}": "Terminé, {0}",
+  "Running": "En cours",
+  "Waiting": "En attente",
+  "Choose what to compare. Each choice is one run of the game. Play the same route for about 15 minutes in every run and close the game afterwards. During a test, the CPU tuning and memory saving settings are replaced by the choice of the run.": "Choisissez ce qu'il faut comparer. Chaque choix correspond à une exécution du jeu. Jouez le même parcours environ 15 minutes à chaque exécution, puis fermez le jeu. Pendant un test, les réglages du processeur et d'économie de mémoire sont remplacés par le choix de l'exécution.",
+  "Start test session": "Démarrer la session de test",
+  "The test is finished. Send this file:": "Le test est terminé. Envoyez ce fichier :",
+  "Show in folder": "Afficher dans le dossier",
+  "New test session": "Nouvelle session de test",
+  "A run is going. Play, then close the game to finish the run.": "Une exécution est en cours. Jouez, puis fermez le jeu pour la terminer.",
+  "Next: {0}. Start it, play the same route, then close the game.": "Suivant : {0}. Lancez-le, jouez le même parcours, puis fermez le jeu.",
+  "Start run {0}": "Lancer l'exécution {0}",
+  "Finish and create zip": "Terminer et créer le zip",
+  "Cancel session": "Annuler la session",
+  "Test routine": "Routine de test",
   "Memory saving": "Économie de mémoire",
   "Experimental. Lean holds back less memory for streaming (saves roughly 0.4 GB). Leanest also keeps fewer pipelines ready (roughly 0.6 GB more) and can cause a short hitch in new areas.": "Expérimental. Lean réserve moins de mémoire au streaming (économise environ 0,4 Go). Leanest garde aussi moins de pipelines prêts (environ 0,6 Go de plus) et peut provoquer une brève saccade dans les nouvelles zones.",
   "Lean": "Lean",

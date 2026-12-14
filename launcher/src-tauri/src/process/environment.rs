@@ -49,15 +49,15 @@ pub(super) fn apply_truekeys_compat(
 }
 
 /// What the `eight-core` CPU tuning sets (see the use in `prepare_command`).
-const EIGHT_CORE_ENV: [(&str, &str); 4] = [
+pub(crate) const EIGHT_CORE_ENV: [(&str, &str); 4] = [
     ("LARP_DSTORAGE_WORKERS", "4"),
     ("LARP_SEND_AS_PREPARED_MIN_WEIGHT", "128"),
     ("LARP_SEND_AS_PREPARED_PARTS", "2"),
     ("LARP_TITLE_PRIORITY_MAX", "1"),
 ];
 
-const LEAN_ENV: [(&str, &str); 2] = [("LARP_ARENA_KEEP", "64"), ("LARP_INFLATE_CACHE_MB", "256")];
-const LEANEST_ENV: [(&str, &str); 3] = [
+pub(crate) const LEAN_ENV: [(&str, &str); 2] = [("LARP_ARENA_KEEP", "64"), ("LARP_INFLATE_CACHE_MB", "256")];
+pub(crate) const LEANEST_ENV: [(&str, &str); 3] = [
     ("LARP_ARENA_KEEP", "64"),
     ("LARP_INFLATE_CACHE_MB", "256"),
     ("LARP_PRELOAD_NO_DEPTH", "drawn"),
@@ -506,6 +506,10 @@ pub(super) fn build(
 
     if kind == Kind::Shaders {
         return Ok(child);
+    }
+    // A test session's variables, while it starts a run (see `benchtest`).
+    if kind == Kind::Play {
+        crate::benchtest::apply(&mut child);
     }
     ctx.play(&mut child, config);
     child.args(["--console", &launch.console]);

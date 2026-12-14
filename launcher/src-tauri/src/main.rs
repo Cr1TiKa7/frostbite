@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod benchtest;
 mod bindings;
 mod config;
 mod cpu;
@@ -345,6 +346,50 @@ fn reset_bindings(
         &bindings_path, &game_dir, &data_dir, &state.base, Some(&expected),
         |path| bindings::edit(path, &expected, None),
     ))
+}
+
+#[tauri::command]
+fn bench_state() -> benchtest::View {
+    benchtest::state()
+}
+
+#[tauri::command]
+fn bench_start(app: AppHandle, state: State<'_, Launcher>, ids: Vec<String>) -> Reply<benchtest::View> {
+    reply(benchtest::start(&app, &state.base, &ids))
+}
+
+/// Starts the next run of the open test session.
+#[tauri::command]
+async fn bench_run_next(app: AppHandle, state: State<'_, Launcher>, config: Config) -> Reply<()> {
+    let state = state.inner().clone();
+    async_runtime::spawn_blocking(move || {
+        reply(benchtest::prepare(&state.base, &config))?;
+        let result = launch_process(app.clone(), &state, Some(config), process::Kind::Play, Values::default());
+        if result.is_err() {
+            benchtest::abort_run(&app);
+        } else {
+            let _ = tauri::Emitter::emit(&app, "bench-state", benchtest::state());
+        }
+        result
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn bench_finish(app: AppHandle) -> Reply<benchtest::View> {
+    reply(benchtest::finish(&app))
+}
+
+#[tauri::command]
+fn bench_reset(app: AppHandle) -> Reply<benchtest::View> {
+    reply(benchtest::reset(&app))
+}
+
+#[tauri::command]
+fn bench_open_folder() -> Reply<()> {
+    let folder = benchtest::zip_folder().ok_or("There is no test zip yet")?;
+    reply(open_directory(&folder))
 }
 
 #[tauri::command]
@@ -711,6 +756,12 @@ fn main() {
             reset_bindings,
             start_process,
             stop_process,
+            bench_state,
+            bench_start,
+            bench_run_next,
+            bench_finish,
+            bench_reset,
+            bench_open_folder,
             diagnostics::build_diagnostics,
             runtime_status,
             runtimes::open_runtime_folder,

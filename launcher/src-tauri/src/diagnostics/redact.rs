@@ -35,13 +35,13 @@ fn normalize(text: &str) -> String {
         .into_owned()
 }
 
-pub(super) struct Redactor {
+pub(crate) struct Redactor {
     roots: Vec<(Regex, &'static str)>,
     names: Vec<Regex>,
 }
 
 impl Redactor {
-    pub(super) fn new(paths: &Paths, base: &Path) -> Self {
+    pub(crate) fn new(paths: &Paths, base: &Path) -> Self {
         let mut roots = vec![
             (paths.cache_dir.clone(), "<CACHE>"),
             (paths.data_dir.clone(), "<DATA>"),
@@ -123,7 +123,7 @@ impl Redactor {
         Self { roots, names }
     }
 
-    pub(super) fn line(&self, text: &str) -> String {
+    pub(crate) fn line(&self, text: &str) -> String {
         if PRIVATE_LINE.is_match(text) {
             return "<PRIVATE>".to_owned();
         }
