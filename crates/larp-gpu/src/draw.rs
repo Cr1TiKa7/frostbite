@@ -9710,8 +9710,8 @@ impl State {
         // triangle list without VB expansion; GS rectangle pipelines draw the
         // title's 3 vertices as they are; others fall back to CPU VB expansion.
         let rect_mode = self.rect_mode();
-        let cpu_rects = self.topology == RECTANGLES && rect_mode == crate::pipeline::host::RectMode::None;
-        let expand_rects = self.topology == RECTANGLES && rect_mode == crate::pipeline::host::RectMode::ExpandTriangles;
+        let cpu_rects = rect_mode == Some(crate::pipeline::host::RectMode::None);
+        let expand_rects = rect_mode == Some(crate::pipeline::host::RectMode::ExpandTriangles);
         let ran = ready && (!cpu_rects || self.rectangles(list, vertices, first));
         #[cfg(feature = "diagnostics")]
         if ready && !ran {
@@ -9785,9 +9785,11 @@ impl State {
     }
 
     /// How the bound pipeline completes `RECTANGLES` (`HostPipeline::rects`).
-    fn rect_mode(&self) -> crate::pipeline::host::RectMode {
-        crate::pipeline::peek_host_pipeline(self.pipeline as This)
-            .map_or(crate::pipeline::host::RectMode::None, |p| p.rects)
+    fn rect_mode(&self) -> Option<crate::pipeline::host::RectMode> {
+        rectangle_mode(self.topology, || {
+            crate::pipeline::peek_host_pipeline(self.pipeline as This)
+                .map_or(crate::pipeline::host::RectMode::None, |p| p.rects)
+        })
     }
 
     /// Binds vertex buffers holding the rectangles of vertices `first..first
@@ -11022,6 +11024,16 @@ fn describe(view: Option<&View>) -> String {
 /// The console's own primitive topologies.
 const TRIANGLE_FAN: u32 = 6;
 const RECTANGLES: u32 = 17;
+
+// Ordinary draws need no second lookup of the pending pipeline. Keep
+// a rectangle with CPU fallback distinct from a non-rectangle.
+#[inline]
+fn rectangle_mode(
+    topology: u32,
+    lookup: impl FnOnce() -> crate::pipeline::host::RectMode,
+) -> Option<crate::pipeline::host::RectMode> {
+    (topology == RECTANGLES).then(lookup)
+}
 const LINE_LOOP: u32 = 18;
 const QUADS: u32 = 19;
 const QUAD_STRIP: u32 = 20;
