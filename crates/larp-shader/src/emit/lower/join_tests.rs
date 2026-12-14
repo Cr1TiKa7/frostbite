@@ -84,7 +84,7 @@ fn check_phi(wave64: bool, host32: bool, threads: u32, retry: bool) {
         version: (0, 0),
         size: 0,
         parts: vec![],
-        raw: &[],
+        raw: &[], hash64: std::sync::OnceLock::new(),
     };
     WIDENED.set(0);
     emit(&c, &native, &p, &st, &io, &res).unwrap();

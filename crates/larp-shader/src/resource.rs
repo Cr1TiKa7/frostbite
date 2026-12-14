@@ -247,7 +247,7 @@ pub fn track(
                     }
                 }
                 if let Source::Loaded { load, .. } = source
-                    && out.scalar.iter().any(|s| s.0 == load)
+                    && out.scalar.binary_search_by_key(&load, |s| s.0).is_ok()
                     && let Some(v) = t.first_lane_offset(load)
                 {
                     offset.push((v, load));
