@@ -585,9 +585,11 @@ enum PriorityMode {
 
 impl PriorityMode {
     fn parse(asked: Option<&str>) -> Self {
-        match asked.map(str::trim) {
-            Some("0" | "normal" | "off" | "NORMAL" | "OFF") => Self::Normal,
-            Some("demand" | "auto" | "DEMAND" | "AUTO") => Self::Demand,
+        // Case-insensitive, so `Normal` or `Demand` mean what the user wrote instead of
+        // silently falling through to the `AboveNormal` default.
+        match asked.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+            Some("0" | "normal" | "off") => Self::Normal,
+            Some("demand" | "auto") => Self::Demand,
             _ => Self::AboveNormal,
         }
     }
@@ -2491,16 +2493,16 @@ mod scheduler_tests {
 
     #[test]
     fn translator_priority_preserves_the_existing_normal_overrides() {
-        for asked in ["demand", "auto", " DEMAND ", "AUTO"] {
+        for asked in ["demand", "auto", " DEMAND ", "AUTO", "Demand", "Auto"] {
             assert_eq!(priority_for(Some(asked)), 1);
             assert_eq!(PriorityMode::parse(Some(asked)), PriorityMode::Demand);
         }
-        for asked in ["normal", "NORMAL", " normal ", "0", "off", "OFF"] {
+        for asked in ["normal", "NORMAL", " normal ", "Normal", "0", "off", "OFF", "Off"] {
             assert_eq!(priority_for(Some(asked)), 0);
             assert_eq!(PriorityMode::parse(Some(asked)), PriorityMode::Normal);
         }
         // Unset and unrecognised values keep the v0.7.2 default (#2301).
-        for asked in [None, Some("fast"), Some("Normal"), Some("")] {
+        for asked in [None, Some("fast"), Some("")] {
             assert_eq!(priority_for(asked), 1);
             assert_eq!(PriorityMode::parse(asked), PriorityMode::AboveNormal);
         }
