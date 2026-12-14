@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.0 - Frostbite, first release
+
+Frostbite is a performance and quality build of VODKA (the `skuza-oss/vodka` D3D12 compatibility layer), based on upstream v0.7.3. Releases and updates come from this repository.
+
+### Performance
+- Merged community performance changes for CPU and GPU (command list translation, submission, streaming, memory) and added own optimizations: cheaper per-submission bookkeeping, no touch-set work outside diagnostics builds, sampled send-plan check, faster hashers on hot maps.
+- `LARP_SUBMIT_STAGES=1` logs the time of each stage of a submission per frame (diagnostic, off by default).
+- New launcher settings (Advanced): **CPU tuning** (`8-core CPU` for CPUs such as the Ryzen 7 3700X) and **Memory saving** (`Lean`, `Leanest`). Both are off by default and unmeasured.
+- New launcher **Test routine** (System tab): runs the game once per chosen variant of tuning variables, keeps each run's log part and memory samples, and packs everything into one zip on the desktop.
+- Experimental GPU changes: #1525, #1850, #1666, #732.
+
+### Look
+- Launcher renamed to Frostbite, accent colour dodger blue, the in-game overlay accent too.
+- The game window title gets " by Cr1TiKa7" appended.
+
 ## 0.7.3 - Zero-rebuild RTX 40 tile fix, all-RTX DLSS 5, streaming & CPU pacing, unified Linux launcher
 
 **Upgrading from v0.7.2?** Keep your existing shader cache — v0.7.3 preserves all v0.7.2 CPU shader translations and cached pipelines with **zero full shader rebuild** (only the two guarded NVIDIA sun-tile compute pipelines compile once in milliseconds and stay cached).
