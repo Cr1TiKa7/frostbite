@@ -21,7 +21,8 @@ mod history;
 mod install;
 pub use history::previous_releases;
 
-pub const REPO: &str = "Cr1TiKa7/frostbite";
+/// Public repository that only carries the releases (the code lives elsewhere).
+pub const REPO: &str = "Cr1TiKa7/frostbite-releases";
 
 /// Read the release stamp without executing the configured runtime.
 pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
@@ -58,7 +59,7 @@ impl Source {
 
     fn api(self) -> &'static str {
         match self {
-            Source::GitHub | Source::Mirror => "https://api.github.com/repos/Cr1TiKa7/frostbite/releases",
+            Source::GitHub | Source::Mirror => "https://api.github.com/repos/Cr1TiKa7/frostbite-releases/releases",
         }
     }
 
