@@ -7030,9 +7030,6 @@ fn boost_mmcss_games() -> MmcssGuard {
         Some("1" | "on" | "true" | "ON" | "TRUE") => true,
         _ => false,
     });
-    use windows::Win32::System::Threading::{
-        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL,
-    };
     if use_mmcss
         && !on_wine()
         && let Some(fns) = avrt_fns()
@@ -7046,10 +7043,8 @@ fn boost_mmcss_games() -> MmcssGuard {
             };
         }
     }
-    // SAFETY: valid pseudo-handle to the current thread.
-    unsafe {
-        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
-    }
+    // Preserve THREAD_PRIORITY_HIGHEST set by `frame_thread()` above; do not
+    // downgrade relay/lander to ABOVE_NORMAL below recording/task workers.
     MmcssGuard { task_handle: None }
 }
 
