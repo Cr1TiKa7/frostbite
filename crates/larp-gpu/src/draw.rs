@@ -2559,6 +2559,10 @@ const DRAW_COUNTER_SHARDS: usize = 16;
 struct DrawCounterShard {
     drawn: AtomicU64,
     dispatched: AtomicU64,
+    /// Draws and dispatches the title's lists wrote down (`list::count_draw`), counted
+    /// per thread shard like the two above and taken together by `take_listed`.
+    listed_draws: AtomicU64,
+    listed_dispatches: AtomicU64,
     #[cfg(feature = "diagnostics")]
     failures: [[AtomicU64; 4]; 2],
 }
@@ -2568,6 +2572,8 @@ impl DrawCounterShard {
         Self {
             drawn: AtomicU64::new(0),
             dispatched: AtomicU64::new(0),
+            listed_draws: AtomicU64::new(0),
+            listed_dispatches: AtomicU64::new(0),
             #[cfg(feature = "diagnostics")]
             failures: [const { [const { AtomicU64::new(0) }; 4] }; 2],
         }
@@ -2606,6 +2612,26 @@ fn inc_drawn() {
 #[inline]
 fn inc_dispatched() {
     my_counter_shard().dispatched.fetch_add(1, Ordering::Relaxed);
+}
+
+#[inline]
+pub(crate) fn count_listed_draw() {
+    my_counter_shard().listed_draws.fetch_add(1, Ordering::Relaxed);
+}
+
+#[inline]
+pub(crate) fn count_listed_dispatch() {
+    my_counter_shard().listed_dispatches.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Draws and dispatches the lists wrote down since the last call.
+pub(crate) fn take_listed() -> (u64, u64) {
+    DRAW_COUNTERS.iter().fold((0, 0), |(draws, dispatches), s| {
+        (
+            draws + s.listed_draws.swap(0, Ordering::Relaxed),
+            dispatches + s.listed_dispatches.swap(0, Ordering::Relaxed),
+        )
+    })
 }
 
 /// Draws run on the host so far.

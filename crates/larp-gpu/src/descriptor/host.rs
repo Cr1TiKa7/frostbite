@@ -94,7 +94,7 @@ pub(crate) struct HostHeap {
     buffers: Mutex<std::collections::BTreeSet<u32>>,
     /// Of those and of the slots that left the set: the ones written since
     /// [`HostHeap::buffer_changes`] last took them.
-    changed: Mutex<std::collections::HashSet<u32>>,
+    changed: Mutex<crate::host::FastSet<u32>>,
     /// Diagnostics: per slot (the title's, then the dynamic ones), why the
     /// placed texture view it was last made from reads nothing
     /// (`crate::nullviews`; 0: it reads its texture, or is no such view).
@@ -146,7 +146,7 @@ impl Mirrored {
 /// only its own insertion: a title write may already have queued the same
 /// slot since the pass took the changes. Adapted from iceboerg00/larp-amd
 /// 9fc9808c (larp-amd-refined d7f9d664, GPL-3.0), scoped to the producer.
-fn queue_buffer_change(changed: &Mutex<std::collections::HashSet<u32>>, index: u32, buffer: Option<By>) {
+fn queue_buffer_change(changed: &Mutex<crate::host::FastSet<u32>>, index: u32, buffer: Option<By>) {
     if buffer != Some(By::HeapPass) {
         changed.lock().unwrap_or_else(|e| e.into_inner()).insert(index);
     }
@@ -158,7 +158,7 @@ fn queue_buffer_change(changed: &Mutex<std::collections::HashSet<u32>>, index: u
 fn publish_mirror_key(
     made: &mut crate::renderopt::MadeSlot<'_>,
     ready: &std::sync::atomic::AtomicU64,
-    changed: &Mutex<std::collections::HashSet<u32>>,
+    changed: &Mutex<crate::host::FastSet<u32>>,
     index: u32,
     publication: Result<u64, UploadUnavailable>,
 ) {
@@ -177,7 +177,7 @@ fn publish_mirror_key(
 
 /// Drains `changed` into a `Vec` while retaining the hash table allocation
 /// across frames (capped so a one-off burst does not keep an unbounded table).
-fn drain_buffer_changes(changed: &Mutex<std::collections::HashSet<u32>>) -> Vec<u32> {
+fn drain_buffer_changes(changed: &Mutex<crate::host::FastSet<u32>>) -> Vec<u32> {
     let mut guard = changed.lock().unwrap_or_else(|e| e.into_inner());
     let out: Vec<u32> = guard.drain().collect();
     if guard.capacity() > 65_536 {
@@ -193,7 +193,7 @@ fn drain_buffer_changes(changed: &Mutex<std::collections::HashSet<u32>>) -> Vec<
 /// skip locking `buffers`.
 fn update_buffer_membership(
     buffers: &Mutex<std::collections::BTreeSet<u32>>,
-    changed: &Mutex<std::collections::HashSet<u32>>,
+    changed: &Mutex<crate::host::FastSet<u32>>,
     mirror: Option<&crate::renderopt::Mirror>,
     index: u32,
     is_buffer: bool,
@@ -5093,7 +5093,6 @@ pub(super) fn null_view(at: D3D12_CPU_DESCRIPTOR_HANDLE) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashSet;
 
     #[test]
     fn view_heap_refuses_missing_cpu_copy_sources_but_samplers_need_none() {
@@ -5191,7 +5190,7 @@ mod tests {
         queue_buffer_change(&changed, 4, Some(By::Drain));
         queue_buffer_change(&changed, 5, None); // Buffer removed.
         queue_buffer_change(&changed, 6, Some(By::HeapPass));
-        assert_eq!(changed.into_inner().unwrap(), HashSet::from([2, 3, 4, 5]));
+        assert_eq!(changed.into_inner().unwrap(), [2, 3, 4, 5].into_iter().collect::<crate::host::FastSet<u32>>());
     }
 
     #[test]
@@ -5199,7 +5198,7 @@ mod tests {
         let changed = Mutex::default();
         queue_buffer_change(&changed, 1, Some(By::Write));
         let taken = std::mem::take(&mut *changed.lock().unwrap());
-        assert_eq!(taken, HashSet::from([1]));
+        assert_eq!(taken, [1].into_iter().collect::<crate::host::FastSet<u32>>());
 
         let written = std::sync::Barrier::new(2);
         std::thread::scope(|scope| {
@@ -5214,7 +5213,7 @@ mod tests {
                 queue_buffer_change(&changed, index, Some(By::HeapPass));
             }
         });
-        assert_eq!(changed.into_inner().unwrap(), HashSet::from([1, 2, 3]));
+        assert_eq!(changed.into_inner().unwrap(), [1, 2, 3].into_iter().collect::<crate::host::FastSet<u32>>());
     }
 
     #[test]
@@ -5373,7 +5372,7 @@ mod tests {
 
     #[test]
     fn drain_buffer_changes_retains_capacity_and_caps_spikes() {
-        let changed = Mutex::new(HashSet::new());
+        let changed = Mutex::<crate::host::FastSet<u32>>::default();
         for i in 0..32u32 {
             changed.lock().unwrap().insert(i);
         }
@@ -5386,7 +5385,7 @@ mod tests {
     #[test]
     fn mirror_tracks_rewrites_and_reuse_without_losing_adjacent_slots() {
         let buffers = Mutex::new(std::collections::BTreeSet::new());
-        let changed = Mutex::new(HashSet::new());
+        let changed = Mutex::<crate::host::FastSet<u32>>::default();
         let mirror = crate::renderopt::Mirror::allocate(0, 64);
         let write = |slot, buffer, by| {
             update_buffer_membership(&buffers, &changed, Some(&mirror), slot, buffer, by);
@@ -5413,7 +5412,7 @@ mod tests {
     #[test]
     fn update_buffer_membership_tracks_transitions_and_heap_pass_without_nesting() {
         let buffers = Mutex::new(std::collections::BTreeSet::new());
-        let changed = Mutex::new(HashSet::new());
+        let changed = Mutex::<crate::host::FastSet<u32>>::default();
         // Non-buffer write on empty slot: no change queued.
         update_buffer_membership(&buffers, &changed, None, 7, false, Some(By::Write));
         assert!(buffers.lock().unwrap().is_empty());

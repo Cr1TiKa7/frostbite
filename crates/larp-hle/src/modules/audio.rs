@@ -1319,9 +1319,11 @@ extern "system" fn submit(
     data: *const c_void,
     notification: u32,
 ) -> HRESULT {
-    static SEEN: Mutex<u64> = Mutex::new(0);
-    if command < 64 && *lock(&SEEN) & 1 << command == 0 {
-        *lock(&SEEN) |= 1 << command;
+    static SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    if command < 64
+        && SEEN.load(std::sync::atomic::Ordering::Relaxed) & 1 << command == 0
+        && SEEN.fetch_or(1 << command, std::sync::atomic::Ordering::Relaxed) & 1 << command == 0
+    {
         tracing::debug!(command, "audio coprocessor: first command of this kind");
     }
     let word = |at: usize| -> Option<u32> {

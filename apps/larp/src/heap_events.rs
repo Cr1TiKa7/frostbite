@@ -907,9 +907,14 @@ unsafe fn table_written(t: &HeapEvents, of: &Instances) {
 struct Setters {
     materials: Mutex<Vec<usize>>,
     done: Condvar,
+    /// Binds waiting on `done`: changed and read only under the `materials` lock, so a setter
+    /// that leaves while none waits needs no wakeup (a waiter registers under the lock before
+    /// it waits, and the setter removes its entry under the same lock).
+    waiting: AtomicUsize,
 }
 
-static SETTERS: Setters = Setters { materials: Mutex::new(Vec::new()), done: Condvar::new() };
+static SETTERS: Setters =
+    Setters { materials: Mutex::new(Vec::new()), done: Condvar::new(), waiting: AtomicUsize::new(0) };
 
 /// How many entries [`SETTERS`] holds: read by every bind with no lock, so
 /// that binds take the lock only while some setter is in flight.
@@ -939,8 +944,11 @@ impl Drop for Setting {
             materials.swap_remove(i);
         }
         SETTING.fetch_sub(1, Ordering::SeqCst);
+        let waiters = SETTERS.waiting.load(Ordering::Relaxed);
         drop(materials);
-        SETTERS.done.notify_all();
+        if waiters != 0 {
+            SETTERS.done.notify_all();
+        }
     }
 }
 
@@ -953,9 +961,11 @@ fn setters_done(material: usize) {
         return;
     }
     seen(BIND_WAITED, 1);
+    SETTERS.waiting.fetch_add(1, Ordering::Relaxed);
     while materials.contains(&material) {
         materials = SETTERS.done.wait(materials).unwrap_or_else(PoisonError::into_inner);
     }
+    SETTERS.waiting.fetch_sub(1, Ordering::Relaxed);
 }
 
 /// The instances of the material at `material`, as its writer left them.

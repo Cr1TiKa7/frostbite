@@ -1601,8 +1601,9 @@ extern "system" fn barrier_groups(this: This, count: u32, groups: *const u8) {
     // SAFETY: as above.
     let gs = unsafe { std::slice::from_raw_parts(groups.cast::<Group>(), count as usize) };
     let f = front(this);
-    let mut heads: Vec<u64> = Vec::with_capacity(gs.len());
-    let mut blobs: Vec<&[u8]> = Vec::with_capacity(gs.len());
+    // Most barrier calls carry a few groups: keep their words off the heap.
+    let mut heads: smallvec::SmallVec<[u64; 8]> = smallvec::SmallVec::new();
+    let mut blobs: smallvec::SmallVec<[&[u8]; 8]> = smallvec::SmallVec::new();
     for g in gs {
         heads.push(u64::from(g.kind) | u64::from(g.count) << 32);
         let size = group_record_size(g.kind).unwrap_or(0);
@@ -1624,7 +1625,7 @@ extern "system" fn barrier_groups(this: This, count: u32, groups: *const u8) {
         }
         blobs.push(bytes);
     }
-    let mut args = vec![u64::from(count), 1];
+    let mut args: smallvec::SmallVec<[u64; 10]> = smallvec::smallvec![u64::from(count), 1];
     args.extend_from_slice(&heads);
     f.put_with(BARRIER_GROUPS, &args, &blobs);
 }
@@ -1869,7 +1870,7 @@ fn translate(list: This, stream: &[u64], abandoned: &AtomicBool) -> (u64, bool) 
                     super::barrier_groups(list, n as u32, std::ptr::null());
                     continue;
                 }
-                let mut groups: Vec<Group> = Vec::with_capacity(n);
+                let mut groups: smallvec::SmallVec<[Group; 8]> = smallvec::SmallVec::new();
                 let mut from = 2 + n;
                 for k in 0..n {
                     let head = w[2 + k];

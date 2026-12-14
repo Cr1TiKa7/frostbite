@@ -1913,23 +1913,57 @@ fn changed_runs(now: &[u8], was: &[u8]) -> Vec<(usize, usize)> {
     let mut runs = Vec::new();
     let mut i = 0;
     while i < n {
-        // Equal bytes, eight at a time while they last.
-        while i + 8 <= n && now[i..i + 8] == was[i..i + 8] {
-            i += 8;
-        }
-        while i < n && now[i] == was[i] {
-            i += 1;
-        }
+        i = next_differing(now, was, i, n);
         if i >= n {
             break;
         }
         let first = i;
-        while i < n && now[i] != was[i] {
-            i += 1;
-        }
+        i = next_equal(now, was, i, n);
         runs.push((first, i - first));
     }
     runs
+}
+
+const LOW7: u64 = 0x7F7F_7F7F_7F7F_7F7F;
+
+fn word(bytes: &[u8], at: usize) -> u64 {
+    u64::from_le_bytes(bytes[at..at + 8].try_into().expect("eight bytes"))
+}
+
+/// The first index in `from..n` where the slices differ, or `n`: eight bytes at a time.
+fn next_differing(now: &[u8], was: &[u8], from: usize, n: usize) -> usize {
+    let mut i = from;
+    while i + 8 <= n {
+        let x = word(now, i) ^ word(was, i);
+        if x != 0 {
+            // Little endian: the lowest set bit is in the first differing byte.
+            return i + (x.trailing_zeros() / 8) as usize;
+        }
+        i += 8;
+    }
+    while i < n && now[i] == was[i] {
+        i += 1;
+    }
+    i
+}
+
+/// The first index in `from..n` where the slices are equal again, or `n`.
+fn next_equal(now: &[u8], was: &[u8], from: usize, n: usize) -> usize {
+    let mut i = from;
+    while i + 8 <= n {
+        let x = word(now, i) ^ word(was, i);
+        // 0x80 in each byte of `x` that is zero, and nowhere else (the sum cannot carry
+        // out of a byte).
+        let zero = !(((x & LOW7) + LOW7) | x | LOW7);
+        if zero != 0 {
+            return i + (zero.trailing_zeros() / 8) as usize;
+        }
+        i += 8;
+    }
+    while i < n && now[i] != was[i] {
+        i += 1;
+    }
+    i
 }
 
 /// Host copies alive (also those only a list, a descriptor pass or a
@@ -7694,5 +7728,66 @@ mod wide_chunk_tests {
             .expect("worker pool hung on follow-up batch after panic");
         handle2.join().expect("follow-up wrapper thread failed");
         assert_eq!(after.load(Ordering::Relaxed), 16);
+    }
+}
+
+#[cfg(test)]
+mod changed_runs_tests {
+    use super::changed_runs;
+
+    /// The byte-at-a-time form the word scans replace.
+    fn by_bytes(now: &[u8], was: &[u8]) -> Vec<(usize, usize)> {
+        let n = now.len().min(was.len());
+        let mut runs = Vec::new();
+        let mut i = 0;
+        while i < n {
+            while i < n && now[i] == was[i] {
+                i += 1;
+            }
+            if i >= n {
+                break;
+            }
+            let first = i;
+            while i < n && now[i] != was[i] {
+                i += 1;
+            }
+            runs.push((first, i - first));
+        }
+        runs
+    }
+
+    #[test]
+    fn word_scans_find_the_runs_the_byte_scan_finds() {
+        let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for len in (0..70).chain([127, 128, 129, 1000, 4099]) {
+            for density in [0u64, 1, 3, 16, 200, 1000] {
+                for _ in 0..40 {
+                    let was: Vec<u8> = (0..len).map(|_| next() as u8).collect();
+                    let mut now = was.clone();
+                    for byte in now.iter_mut() {
+                        if density > 0 && next() % 1000 < density {
+                            *byte = byte.wrapping_add(1 + (next() % 255) as u8);
+                        }
+                    }
+                    assert_eq!(changed_runs(&now, &was), by_bytes(&now, &was), "len {len} density {density}");
+                }
+            }
+        }
+        // Runs that start and end on every offset of a word.
+        for start in 0..20 {
+            for end in start + 1..24 {
+                let was = vec![0x5Au8; 24];
+                let mut now = was.clone();
+                now[start..end].fill(0x5B);
+                assert_eq!(changed_runs(&now, &was), vec![(start, end - start)]);
+            }
+        }
+        assert_eq!(changed_runs(&[1, 2, 3], &[1, 2, 3, 4]), Vec::new());
     }
 }
