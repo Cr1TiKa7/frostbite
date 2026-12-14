@@ -6,8 +6,7 @@
 //! the immediate samplers, and directly indexed heaps.
 
 use std::borrow::Cow;
-use std::cell::RefCell;
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock, RwLock};
@@ -144,13 +143,27 @@ fn integer_format(f: DXGI_FORMAT) -> bool {
     )
 }
 
-/// The title's blend state as the host takes it: blending off on integer
-/// render targets. The console ignores blending there, and titles leave it
-/// on (the world sets it on an `R8_UINT` target), but D3D12 does not allow
-/// it: vkd3d-proton refuses such a pipeline with `E_INVALIDARG` ("using
-/// integer format is not supported"), and its draws are lost. With one
-/// description for every target, each target gets its own copy so the
-/// others keep theirs.
+// Adapted from hodenbaer #1498 (8ebc2323) and TokyoMkt #1043 via CGBJ/VIctory.
+/// Both pixel outputs feed RT0 when a blend factor uses source 1.
+fn dual_source(t: &D3D12_RENDER_TARGET_BLEND_DESC) -> bool {
+    t.BlendEnable.as_bool()
+        && [t.SrcBlend, t.DestBlend, t.SrcBlendAlpha, t.DestBlendAlpha]
+            .into_iter()
+            .any(|factor| {
+                matches!(
+                    factor,
+                    D3D12_BLEND_SRC1_COLOR
+                        | D3D12_BLEND_INV_SRC1_COLOR
+                        | D3D12_BLEND_SRC1_ALPHA
+                        | D3D12_BLEND_INV_SRC1_ALPHA
+                )
+            })
+}
+
+/// The console ignores blending on integer targets. The world enables it
+/// on an `R8_UINT` target, which causes vkd3d-proton to reject the pipeline
+/// with `E_INVALIDARG`. Expand shared blend descriptions so we can disable
+/// blending on those targets while preserving the other targets' settings.
 fn host_blend(blend: &D3D12_BLEND_DESC, targets: &D3D12_RT_FORMAT_ARRAY) -> D3D12_BLEND_DESC {
     let count = (targets.NumRenderTargets as usize).min(8);
     let per_target = blend.IndependentBlendEnable.as_bool();
@@ -159,29 +172,25 @@ fn host_blend(blend: &D3D12_BLEND_DESC, targets: &D3D12_RT_FORMAT_ARRAY) -> D3D1
             .BlendEnable
             .as_bool()
     };
-    if !(0..count).any(|i| integer_format(targets.RTFormats[i]) && blends(i)) {
-        return *blend;
-    }
     let mut host = *blend;
-    if !per_target {
-        host.IndependentBlendEnable = true.into();
-        host.RenderTarget = [blend.RenderTarget[0]; 8];
-    }
-    for i in 0..count {
-        if integer_format(targets.RTFormats[i]) {
-            host.RenderTarget[i].BlendEnable = false.into();
+    if (0..count).any(|i| integer_format(targets.RTFormats[i]) && blends(i)) {
+        if !per_target {
+            host.IndependentBlendEnable = true.into();
+            host.RenderTarget = [blend.RenderTarget[0]; 8];
+        }
+        for i in 0..count {
+            if integer_format(targets.RTFormats[i]) {
+                host.RenderTarget[i].BlendEnable = false.into();
+            }
+        }
+    } else if count == 1 && per_target && dual_source(&blend.RenderTarget[0]) {
+        // D3D12 can reject a dual-source PSO if even an unbound target
+        // still enables blending. Keep RT0 and the title's cache key intact.
+        for target in &mut host.RenderTarget[1..] {
+            target.BlendEnable = false.into();
         }
     }
     host
-}
-
-// Most of a graphics key's text describes the eight blend targets. Streams
-// differing elsewhere (e.g. sample mask) can reuse just that part (#725).
-// Keep four strings per thread and recycle the oldest on a miss.
-const RECENT_BLENDS: usize = 4;
-thread_local! {
-    static BLEND_TEXT: RefCell<VecDeque<(D3D12_BLEND_DESC, String)>> =
-        const { RefCell::new(VecDeque::new()) };
 }
 
 impl GraphicsState {
@@ -280,15 +289,14 @@ impl GraphicsState {
 
     fn format_description(&self) -> String {
         use std::fmt::Write as _;
-        let mut out = String::with_capacity(4096);
-        self.write_blend(&mut out);
+        let mut out = String::with_capacity(512);
         let bounds = if self.depth_bounds { " depth-bounds" } else { "" };
         let _ = write!(
             out,
-            " {} {:?} {:?}{bounds} [",
-            self.sample_mask, self.rasterizer, self.depth
+            "{:?} {} {:?} {:?}{bounds} [",
+            self.blend, self.sample_mask, self.rasterizer, self.depth,
         );
-        let mut input = String::with_capacity(if self.inputs.is_empty() { 0 } else { 64 });
+        let mut input = String::with_capacity(64);
         for (i, (e, name)) in self.inputs.iter().zip(&self.names).enumerate() {
             if i > 0 {
                 out.push_str(", ");
@@ -307,27 +315,6 @@ impl GraphicsState {
             self.strip_cut.0, self.topology.0, self.targets, self.depth_format.0, self.samples
         );
         out
-    }
-
-    fn write_blend(&self, out: &mut String) {
-        use std::fmt::Write as _;
-        BLEND_TEXT.with_borrow_mut(|blends| {
-            // Compare every field, including unbound targets, without reading
-            // padding. The key uses the original description before host_blend.
-            if let Some((_, text)) = blends.iter().rev().find(|(blend, _)| *blend == self.blend) {
-                out.push_str(text);
-                return;
-            }
-            let mut text = if blends.len() == RECENT_BLENDS {
-                blends.pop_front().unwrap().1
-            } else {
-                String::with_capacity(3072)
-            };
-            text.clear();
-            let _ = write!(text, "{:?}", self.blend);
-            out.push_str(&text);
-            blends.push_back((self.blend, text));
-        });
     }
 
     #[cfg(test)]
@@ -1971,6 +1958,75 @@ fn root_signature(
 mod tests {
     use super::*;
 
+    // hodenbaer's #1498 controls for TokyoMkt's #1043 (CGBJ/VIctory).
+    #[test]
+    fn dual_source_blending_disables_only_unused_independent_targets() {
+        let mut g = GraphicsState::default();
+        g.targets.NumRenderTargets = 1;
+        g.targets.RTFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+        g.blend.IndependentBlendEnable = true.into();
+        for target in &mut g.blend.RenderTarget {
+            target.BlendEnable = true.into();
+        }
+        assert_eq!(host_blend(&g.blend, &g.targets), g.blend);
+        for (field, factor) in [
+            (0, D3D12_BLEND_SRC1_COLOR),
+            (1, D3D12_BLEND_INV_SRC1_COLOR),
+            (2, D3D12_BLEND_SRC1_ALPHA),
+            (3, D3D12_BLEND_INV_SRC1_ALPHA),
+        ] {
+            let mut blend = g.blend;
+            let t = &mut blend.RenderTarget[0];
+            match field {
+                0 => t.SrcBlend = factor,
+                1 => t.DestBlend = factor,
+                2 => t.SrcBlendAlpha = factor,
+                _ => t.DestBlendAlpha = factor,
+            }
+            let mut expected = blend;
+            for target in &mut expected.RenderTarget[1..] {
+                target.BlendEnable = false.into();
+            }
+            let host = host_blend(&blend, &g.targets);
+            assert_eq!(host, expected);
+            assert_eq!(host_blend(&host, &g.targets), host);
+        }
+    }
+
+    #[test]
+    fn dual_source_blending_preserves_other_states_and_integer_rules() {
+        let mut g = GraphicsState::default();
+        g.targets.NumRenderTargets = 1;
+        g.targets.RTFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+        g.blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC1_COLOR;
+        g.blend.RenderTarget[1].BlendEnable = true.into();
+        g.blend.IndependentBlendEnable = true.into();
+        assert_eq!(host_blend(&g.blend, &g.targets), g.blend);
+        g.blend.RenderTarget[0].BlendEnable = true.into();
+        g.blend.IndependentBlendEnable = false.into();
+        assert_eq!(host_blend(&g.blend, &g.targets), g.blend);
+        g.blend.IndependentBlendEnable = true.into();
+        g.targets.RTFormats[1] = DXGI_FORMAT_R8G8B8A8_UNORM;
+        for n in [0, 2] {
+            g.targets.NumRenderTargets = n;
+            assert_eq!(host_blend(&g.blend, &g.targets), g.blend);
+        }
+        g.targets.NumRenderTargets = 1;
+        g.targets.RTFormats[0] = DXGI_FORMAT_R8_UINT;
+        let mut expected = g.blend;
+        expected.RenderTarget[0].BlendEnable = false.into();
+        assert_eq!(host_blend(&g.blend, &g.targets), expected);
+
+        // A shared blend for mixed integer and normalized targets on vkd3d-proton.
+        g.targets.NumRenderTargets = 2;
+        g.blend.IndependentBlendEnable = false.into();
+        g.blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
+        let host = host_blend(&g.blend, &g.targets);
+        assert!(host.IndependentBlendEnable.as_bool());
+        assert!(!host.RenderTarget[0].BlendEnable.as_bool());
+        assert_eq!(host.RenderTarget[1], g.blend.RenderTarget[0]);
+    }
+
     #[test]
     fn pso_bind_trace_requires_a_positive_microsecond_threshold() {
         for raw in [None, Some(""), Some("  "), Some("0"), Some("-1"), Some("1.5"), Some("18446744073709551616")] {
@@ -2284,66 +2340,6 @@ mod tests {
         custom.described.take();
         assert_eq!(custom.describe(), custom.describe_legacy());
         assert_eq!(custom.describe().as_ptr(), custom.describe().as_ptr());
-    }
-
-    #[test]
-    fn blend_descriptions_reuse_storage_and_keep_legacy_keys_after_eviction() {
-        let mut state = GraphicsState::default();
-        let shaders = [("vs", "1234567890abcdef"), ("ps", "fedcba0987654321")];
-        let check = |state: &GraphicsState| {
-            let old = state.describe_legacy();
-            assert_eq!(state.describe(), old);
-            let mut hash = blake3::Hasher::new();
-            for (stage, shader) in shaders {
-                hash.update(stage.as_bytes());
-                hash.update(shader.as_bytes());
-            }
-            hash.update(old.as_bytes());
-            assert_eq!(
-                super::super::make::key_of(shaders.into_iter(), Some(state)),
-                &hash.finalize().to_hex()[..32]
-            );
-        };
-        BLEND_TEXT.with_borrow_mut(VecDeque::clear);
-        check(&state);
-        let buffers = || {
-            BLEND_TEXT.with_borrow(|blends| {
-                blends.iter().map(|(_, text)| text.as_ptr()).collect::<Vec<_>>()
-            })
-        };
-        let original = buffers();
-        assert_eq!(original.len(), 1);
-        assert!(feed_subobject(&mut state, 9, 0x1234_5678u32));
-        check(&state);
-        assert_eq!(buffers(), original, "a different sample mask reuses the blend text");
-
-        // No targets are bound. All eight still contribute to the key.
-        let default = state.blend;
-        for i in 0..8 {
-            let mut blend = default;
-            blend.RenderTarget[i].RenderTargetWriteMask = 1;
-            assert!(feed_subobject(&mut state, 8, blend));
-            check(&state);
-        }
-        let retained = buffers();
-        assert_eq!(retained.len(), RECENT_BLENDS);
-        assert!(retained.contains(&original[0]), "cache misses reuse the oldest string");
-        for i in 8 - RECENT_BLENDS..8 {
-            let mut blend = default;
-            blend.RenderTarget[i].RenderTargetWriteMask = 1;
-            assert!(feed_subobject(&mut state, 8, blend));
-            check(&state);
-            assert_eq!(buffers(), retained, "all retained descriptions hit");
-        }
-        assert!(feed_subobject(&mut state, 8, default));
-        check(&state);
-        for (coverage, independent) in [(1, 0), (1, 1), (-1, 1), (0, 1), (1, 0)] {
-            let mut blend = default;
-            blend.AlphaToCoverageEnable.0 = coverage;
-            blend.IndependentBlendEnable.0 = independent;
-            assert!(feed_subobject(&mut state, 8, blend));
-            check(&state);
-        }
     }
 
     #[test]
