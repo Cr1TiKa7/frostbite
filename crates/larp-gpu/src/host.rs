@@ -16043,6 +16043,9 @@ impl Meter {
                  {dropped:.0} without a host pipeline ({making} being made), {indirect:.0} indirect executions",
                 making = crate::pipeline::making(),
             );
+            if let Some(stages) = crate::submitzones::report(frames) {
+                tracing::info!("submission stages, ms per frame: {stages}");
+            }
             crate::cardzones::report();
             if let Some(report) = ON_EVERY_REPORT.get() {
                 report();
