@@ -44,6 +44,9 @@ fn min_weight() -> u64 {
 /// Boundaries looked at and found not closed, at most, in one call.
 const MAX_TRIES: usize = 4;
 
+/// How many group sends go by for each check of the plan after a send.
+const CHECK_EVERY: u64 = 8;
+
 /// The switch's value, read once.
 fn mode() -> u8 {
     static MODE: OnceLock<u8> = OnceLock::new();
@@ -723,6 +726,14 @@ pub(super) fn sent(sent: &super::Sent, runs: usize) {
         let end = call.bounds[g + 1];
         let rest = &call.summaries[end..];
         if rest.is_empty() {
+            return;
+        }
+        // The check below only verifies the plan (it counts and says; it
+        // changes nothing), and it runs between this group's send and the
+        // next group's preparation. One call in `CHECK_EVERY` is enough to
+        // keep `must be zero` counters honest.
+        static CHECKED: AtomicU64 = AtomicU64::new(0);
+        if CHECKED.fetch_add(1, Relaxed) % CHECK_EVERY != 0 {
             return;
         }
         // Check against this group's actual write ranges, including

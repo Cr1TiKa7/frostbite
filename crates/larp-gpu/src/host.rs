@@ -9566,7 +9566,7 @@ impl Host {
         // name (`None`: one of them is not known). Taken before the order of
         // the queue is held, which the line's lock must not be taken under.
         let air = self
-            .flights(crate::queues::COMPUTE, 0, |flights, waited| {
+            .flights_lite(crate::queues::COMPUTE, 0, |flights, waited| {
                 let live: Vec<_> = flights.iter().filter(|f| f.0 > waited).collect();
                 let latest = live.last()?.0;
                 let mut named: Option<FastSet<usize>> = Some(FastSet::default());
@@ -10815,6 +10815,25 @@ impl Host {
     /// with the value of `of`'s fence the other queue was told to wait for
     /// so far ([`Host::order`]). `None` if there are none.
     fn flights<R>(&self, of: usize, floor: u64, f: impl FnOnce(&[(u64, Option<&Touch>)], u64) -> R) -> Option<R> {
+        self.flights_with(of, floor, true, f)
+    }
+
+    /// As [`Host::flights`], for a caller that only labels a statistic by
+    /// what the flights touch: outside a diagnostics build the touches are
+    /// not worked out (every flight reads as "not known"), which spares a
+    /// pass over all the steps of each flight, under the line's lock, every
+    /// time. The waits made are the same either way.
+    fn flights_lite<R>(&self, of: usize, floor: u64, f: impl FnOnce(&[(u64, Option<&Touch>)], u64) -> R) -> Option<R> {
+        self.flights_with(of, floor, cfg!(feature = "diagnostics"), f)
+    }
+
+    fn flights_with<R>(
+        &self,
+        of: usize,
+        floor: u64,
+        touches: bool,
+        f: impl FnOnce(&[(u64, Option<&Touch>)], u64) -> R,
+    ) -> Option<R> {
         let latest = self.signalled[of].load(Ordering::Acquire);
         let waited = self.waited.lock().unwrap_or_else(|e| e.into_inner())[crate::queues::other(of)];
         // SAFETY: a plain query.
@@ -10828,7 +10847,9 @@ impl Host {
             .line
             .iter()
             .filter_map(|item| match item {
-                Late::Run(flight) if flight.queue == of && flight.fence > floor => Some((flight.fence, flight.touch_ref())),
+                Late::Run(flight) if flight.queue == of && flight.fence > floor => {
+                    Some((flight.fence, if touches { flight.touch_ref() } else { None }))
+                }
                 _ => None,
             })
             .collect();
@@ -10847,7 +10868,7 @@ impl Host {
     /// marked for the compute queue's lists ([`Host::sends_signal`]).
     fn graphics_send(&self, kind: usize, touches: impl Fn(&Touch) -> bool) {
         self.sends_made.store(true, Ordering::Relaxed);
-        let decided = self.flights(crate::queues::COMPUTE, 0, |flights, waited| {
+        let decided = self.flights_lite(crate::queues::COMPUTE, 0, |flights, waited| {
             let live = |fence| fence > waited;
             let latest = flights.iter().rev().find(|f| live(f.0))?.0;
             Some((latest, flights.iter().any(|(fence, t)| live(*fence) && t.is_none_or(&touches))))
@@ -14628,7 +14649,10 @@ struct Batch {
     /// the heap's buffers ready adds some 4,100 copies, and searching them
     /// for every refresh of a submission was tens of millions of
     /// comparisons a frame.
-    index: std::collections::HashMap<usize, usize>,
+    ///
+    /// Keyed by a pointer, so the host's cheap hasher serves (no order of
+    /// iteration is used).
+    index: FastMap<usize, usize>,
 }
 
 /// What a batch has gathered for one copy.
