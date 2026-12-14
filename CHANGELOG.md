@@ -24,6 +24,7 @@ The first start rebuilds the pipelines once.
 ### Launcher
 - New icon and author line in the sidebar, a link to a comparison video against VODKA 0.7.2.
 - The Fluxer and Ko-fi buttons are gone.
+- Links with a query in the address open in the browser instead of the Documents folder (comparison video, bug report).
 - Changing runtime only settings keeps the warm pipeline cache (#2051, #2137).
 
 ## 0.1.0 - Frostbite, first release
