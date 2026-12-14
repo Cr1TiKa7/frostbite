@@ -25,7 +25,7 @@ use windows::core::Interface;
 use crate::host::HostList;
 use crate::object::This;
 use crate::pipeline::host::{HostPipeline, RectMode};
-use crate::shadow::UploadUnavailable;
+use crate::shadow::{UploadUnavailable, joined};
 use crate::tablefill::Described;
 
 mod water;
@@ -3199,19 +3199,6 @@ impl<T> Picks<T> {
             _ => None,
         }
     }
-}
-
-/// `ranges` in order, those that meet joined.
-fn joined(mut ranges: Vec<(u64, u64)>) -> Vec<(u64, u64)> {
-    ranges.sort_unstable();
-    let mut out: Vec<(u64, u64)> = Vec::with_capacity(ranges.len());
-    for (start, end) in ranges {
-        match out.last_mut() {
-            Some(last) if start <= last.1 => last.1 = last.1.max(end),
-            _ => out.push((start, end)),
-        }
-    }
-    out
 }
 
 /// Whether one of the ranges of [`joined`] meets `[start, end)`.
