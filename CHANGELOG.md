@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.1.1 - Upstream fixes and a new sidebar
+
+Based on upstream v0.7.3. The pull requests below are from `skuza-oss/vodka` and are not merged upstream yet. They pass the unit tests but were not measured or played in game.
+
+The first start rebuilds the pipelines once.
+
+### Hitches since upstream v0.7.3
+- Translator threads run above normal priority again (#2352). `LARP_THIN_PRIORITY=demand` brings back the v0.7.3 behaviour.
+- Constant buffer copies are kept across barriers that do not write them (#2469).
+- Smaller submission costs (#2450, #2455, #2440, #2193, #2329, #2215).
+
+### Stability and memory
+- Resource release frees staged views earlier (#2414).
+- A `VirtualFree` of the game that would free the layer's own memory is refused (#2116).
+- Saves import keeps the `Player` profile (#2157).
+- FSR on a removed device (#2192, #2169), a refused descriptor upload (#2453), full native resolution without upscaling (#2451).
+- VRAM budget and driver cache checks (#2311, #2327, #2298).
+
+### Graphics
+- Rectangular local shadows (#2460), black bands on cards with little VRAM without DLSS (#2434).
+
+### Launcher
+- New icon and author line in the sidebar, a link to a comparison video against VODKA 0.7.2.
+- The Fluxer and Ko-fi buttons are gone.
+- Links with a query in the address open in the browser instead of the Documents folder (comparison video, bug report).
+- Changing runtime only settings keeps the warm pipeline cache (#2051, #2137).
+
 ## 0.1.0 - Frostbite, first release
 
 Frostbite is a performance and quality build of VODKA (the `skuza-oss/vodka` D3D12 compatibility layer), based on upstream v0.7.3. Releases and updates come from this repository.
