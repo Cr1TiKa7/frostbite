@@ -51,6 +51,7 @@ export interface LaunchOptions {
   subrenderWorkers: number
   lazyPipelines: boolean
   prepareMode: 'full' | 'balanced' | 'fast'
+  cpuProfile: 'default' | 'eight-core'
   perfOverlay: boolean
   hidePipelineBanner: boolean
   autoMinimize: boolean

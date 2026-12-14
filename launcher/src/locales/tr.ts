@@ -1,4 +1,7 @@
 export default {
+  "CPU tuning": "CPU ayarı",
+  "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "Deneysel. Ryzen 7 3700X gibi yaklaşık 8 çekirdekli işlemciler için: daha az dosya okuma iş parçacığı ve daha temkinli kare gönderimi. Emin değilseniz Varsayılan olarak bırakın.",
+  "8-core CPU": "8 çekirdekli CPU",
   "Apply FSR preset": "FSR ön ayarını uygula",
   "Check setup again after changing the runner or paths.": "Uyumluluk katmanını veya yolları değiştirdikten sonra kurulumu yeniden kontrol edin.",
   "Check the runner in System before playing.": "Oynamadan önce Sistem sekmesinden uyumluluk katmanını kontrol edin.",
@@ -571,7 +574,7 @@ export default {
   "Dynamic Weather Fix (Experimental)": "Dinamik hava durumu düzeltmesi (deneysel)",
   "Dynamic changes color with the game.": "Dinamik modda renk oyuna göre değişir.",
   "Elapsed": "Geçen süre",
-  "Ember": "Kor",
+  "Ember": "Kor",
   "Frostbite": "Frostbite",
   "Dark charcoal & dodger blue": "Koyu kömür grisi ve dodger mavisi",
   "Enable DLSS FG 2×": "DLSS FG 2× özelliğini aç",

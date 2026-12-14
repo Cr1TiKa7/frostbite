@@ -1,6 +1,9 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "CPU tuning": "CPU 최적화",
+  "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "실험적 기능입니다. Ryzen 7 3700X처럼 코어가 8개 정도인 CPU용: 파일 읽기 스레드를 줄이고 프레임 제출을 더 신중하게 처리합니다. 잘 모르겠다면 기본값으로 두세요.",
+  "8-core CPU": "8코어 CPU",
   "Apply FSR preset": "FSR 프리셋 적용",
   "Check setup again after changing the runner or paths.": "호환성 계층이나 경로를 변경한 후 설정을 다시 확인하세요.",
   "Check the runner in System before playing.": "플레이하기 전에 시스템에서 호환성 계층을 확인하세요.",
@@ -606,7 +609,7 @@ export default {
   "Dynamic changes color with the game.": "동적 모드에서는 게임 상황에 따라 색상이 바뀝니다.",
   "Dynamic follows the game (police lights flash red and blue, as on PS5).": "동적 모드는 게임 상황에 연동됩니다 (PS5처럼 경찰 추격 시 빨강/파랑 점멸).",
   "Elapsed": "경과 시간",
-  "Ember": "엠버 (Ember)",
+  "Ember": "엠버 (Ember)",
   "Frostbite": "Frostbite",
   "Dark charcoal & dodger blue": "어두운 숯색과 다저 블루",
   "Enable DLSS FG 2×": "DLSS FG 2× 활성화",

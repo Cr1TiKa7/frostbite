@@ -1,6 +1,9 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "CPU tuning": "Réglage du processeur",
+  "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "Expérimental. Pour les processeurs d'environ 8 cœurs, comme le Ryzen 7 3700X : moins de threads de lecture de fichiers et une soumission des images plus prudente. Laissez sur Par défaut en cas de doute.",
+  "8-core CPU": "Processeur 8 cœurs",
   "Apply FSR preset": "Appliquer le préréglage FSR",
   "Check setup again after changing the runner or paths.": "Vérifiez de nouveau la configuration après avoir changé la couche de compatibilité ou les chemins.",
   "Check the runner in System before playing.": "Vérifiez la couche de compatibilité dans Système avant de jouer.",
@@ -638,7 +641,7 @@ export default {
   "Dynamic changes color with the game.": "En mode « Dynamique », la couleur change au fil du jeu.",
   "Dynamic follows the game (police lights flash red and blue, as on PS5).": "Dynamique suit le jeu (les gyrophares de police clignotent en rouge et bleu, comme sur PS5).",
   "Elapsed": "Écoulé",
-  "Ember": "Braise",
+  "Ember": "Braise",
   "Frostbite": "Frostbite",
   "Dark charcoal & dodger blue": "Charbon sombre et bleu dodger",
   "Enable": "Activez",

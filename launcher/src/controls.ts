@@ -237,6 +237,13 @@ export const launchFields: LaunchFieldMeta[] = [
     choices: [['full', 'Full'], ['balanced', 'Balanced'], ['fast', 'Fast']],
   },
   {
+    key: 'cpuProfile',
+    label: 'CPU tuning',
+    description: 'Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.',
+    control: 'select',
+    choices: [['default', 'Default'], ['eight-core', '8-core CPU']],
+  },
+  {
     key: 'gpuCrashDiagnostics',
     label: 'GPU crash details',
     description: 'Save extra details in launcher.log after a GPU crash. May reduce performance.',
@@ -527,6 +534,7 @@ export const advancedEngineFields: string[] = [
   'upscaler_sharpener',
   'asyncCompute',
   'prepareMode',
+  'cpuProfile',
   'lazyPipelines',
   'gpuCrashDiagnostics',
   'subrenderWorkers',

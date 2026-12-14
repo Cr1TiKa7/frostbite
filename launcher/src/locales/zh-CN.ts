@@ -1,5 +1,8 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "CPU tuning": "CPU 调优",
+  "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "实验性功能。适用于约 8 核的 CPU，例如 Ryzen 7 3700X：减少文件读取线程，并更保守地提交帧。不确定时请保持默认。",
+  "8-core CPU": "8 核 CPU",
   "Apply FSR preset": "应用 FSR 预设",
   "Check setup again after changing the runner or paths.": "更改兼容层或路径后请重新检查配置。",
   "Check the runner in System before playing.": "开始游戏前请在“系统”中检查兼容层。",
@@ -601,7 +604,7 @@ export default {
   "Dynamic changes color with the game.": "选择「动态」后，灯条颜色会随游戏变化。",
   "Dynamic follows the game (police lights flash red and blue, as on PS5).": "「动态」会跟随游戏变化，例如像 PS5 版一样以红蓝交替闪烁模拟警灯。",
   "Elapsed": "耗时",
-  "Ember": "余烬",
+  "Ember": "余烬",
   "Frostbite": "Frostbite",
   "Dark charcoal & dodger blue": "深炭灰与道奇蓝",
   "Enable DLSS FG 2×": "启用 DLSS 2× 帧生成",

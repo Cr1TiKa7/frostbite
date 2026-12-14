@@ -48,6 +48,14 @@ pub(super) fn apply_truekeys_compat(
     true
 }
 
+/// What the `eight-core` CPU tuning sets (see the use in `prepare_command`).
+const EIGHT_CORE_ENV: [(&str, &str); 4] = [
+    ("LARP_DSTORAGE_WORKERS", "4"),
+    ("LARP_SEND_AS_PREPARED_MIN_WEIGHT", "128"),
+    ("LARP_SEND_AS_PREPARED_PARTS", "2"),
+    ("LARP_TITLE_PRIORITY_MAX", "1"),
+];
+
 pub(super) fn overlay_theme_env(theme: &config::Theme) -> String {
     let mut parts = Vec::with_capacity(1 + theme.colors.len());
     parts.push(theme.preset.clone());
@@ -464,6 +472,17 @@ pub(super) fn build(
     }
     if let Some(cap) = launch.dstorage_cache_gb {
         child.env("LARP_DSTORAGE_CACHE_GB", cap.to_string());
+    }
+    // CPU tuning for hosts with about 8 cores (16 threads), where the defaults
+    // that follow the thread count assume more cores than there are: fewer
+    // file-reading threads (the default is up to 12 of them, all at normal
+    // priority, next to the title's own and the list translators'), and the
+    // smaller-CPU frame submission and title priority defaults of 12 threads
+    // and below. Left alone, the host's own defaults apply.
+    if launch.cpu_profile == "eight-core" {
+        for (key, value) in EIGHT_CORE_ENV {
+            child.env(key, value);
+        }
     }
 
     if kind == Kind::Shaders {

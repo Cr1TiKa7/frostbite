@@ -1,4 +1,7 @@
 export default {
+  "CPU tuning": "Optymalizacja CPU",
+  "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "Eksperymentalne. Dla procesorów z około 8 rdzeniami, takich jak Ryzen 7 3700X: mniej wątków czytających pliki i ostrożniejsze przekazywanie klatek. W razie wątpliwości zostaw Domyślne.",
+  "8-core CPU": "Procesor 8-rdzeniowy",
   "Apply FSR preset": "Zastosuj profil FSR",
   "Check setup again after changing the runner or paths.": "Sprawdź konfigurację ponownie po zmianie warstwy zgodności lub ścieżek.",
   "Check the runner in System before playing.": "Sprawdź warstwę zgodności w zakładce System przed rozpoczęciem gry.",
@@ -596,7 +599,7 @@ export default {
   "Dynamic Weather Fix (Experimental)": "Poprawka dynamicznej pogody (eksperymentalna)",
   "Dynamic changes color with the game.": "W trybie dynamicznym kolor zmienia się wraz z wydarzeniami w grze.",
   "Elapsed": "Upłynęło",
-  "Ember": "Żar",
+  "Ember": "Żar",
   "Frostbite": "Frostbite",
   "Dark charcoal & dodger blue": "Ciemny grafit i błękit dodger",
   "Enable DLSS FG 2×": "Włącz DLSS FG 2×",
