@@ -434,3 +434,22 @@ fn webs_that_do_not_all_get_a_pair_keep_none() {
     // (53 even codes named, and each web's six sites alone)
     assert_eq!(instructions(&short, "s_mov_b32").len(), 53 + 2 * 6);
 }
+
+#[test]
+fn members_lists_the_set_registers_in_index_order() {
+    let naive = |set: &RegSet| -> Vec<Reg> {
+        (0..REGS).filter(|&i| set[i / 64] >> (i % 64) & 1 != 0).map(reg_at).collect()
+    };
+    let mut set: RegSet = [0; REGS.div_ceil(64)];
+    assert_eq!(members(&set).count(), 0);
+    for i in (0..REGS).step_by(7).chain([0, 63, 64, 255, 256, REGS - 1]) {
+        insert(&mut set, reg_at(i));
+    }
+    assert_eq!(members(&set).collect::<Vec<_>>(), naive(&set));
+    for word in set.iter_mut() {
+        *word = !0;
+    }
+    // Bits past the last register are never reported.
+    assert_eq!(members(&set).count(), REGS);
+    assert_eq!(members(&set).collect::<Vec<_>>(), naive(&set));
+}

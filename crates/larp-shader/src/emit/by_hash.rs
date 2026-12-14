@@ -137,7 +137,7 @@ const S_NOP: u32 = 0xBF80_0000;
 /// The rules for a program's GFX10 code as stored, on this host, in the table's
 /// order: a program may have several, each a stretch of its own.
 pub(super) fn code_rules(code: &[u8]) -> impl Iterator<Item = &'static Code> {
-    code_rules_for(code.len(), code_key(code))
+    code_rules_for(code.len(), code_key_if_listed(code))
 }
 
 fn code_rules_for(len: usize, fnv: u64) -> impl Iterator<Item = &'static Code> {
@@ -181,6 +181,18 @@ pub fn code_key(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, &b| {
         (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
     })
+}
+
+/// [`code_key`] when some table lists a program of this length, otherwise 0. Every rule is
+/// found by length and key together, so a length no table lists cannot match whatever the key
+/// is, and the FNV pass over a large program is skipped.
+fn code_key_if_listed(code: &[u8]) -> u64 {
+    let len = code.len();
+    let listed = CODE.iter().any(|r| r.len == len)
+        || SUN_TILE_PACK.iter().any(|r| r.len == len)
+        || WATER_TAPS.iter().any(|r| r.len == len)
+        || LDS_BYTES.iter().any(|e| e.0 == len);
+    if listed { code_key(code) } else { 0 }
 }
 
 /// Shared memory required by replacement code on every host, keyed by the same
@@ -821,8 +833,11 @@ fn stripped_gone_of(h: u64) -> bool {
 
 /// The hash `c` is known by, as a number (its 16 hex digits).
 pub(super) fn hash(c: &Container) -> u64 {
-    let h = blake3::hash(c.raw);
-    u64::from_be_bytes(h.as_bytes()[..8].try_into().expect("8 bytes"))
+    // Taken several times per translation, always of the same bytes.
+    *c.hash64.get_or_init(|| {
+        let h = blake3::hash(c.raw);
+        u64::from_be_bytes(h.as_bytes()[..8].try_into().expect("8 bytes"))
+    })
 }
 
 /// The rule for the program in `c`, if it has one.
@@ -913,7 +928,7 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
     let mut f = Feed(blake3::Hasher::new());
     // Hash the stored code once for both the replacements and their LDS allocation.
     let mut any = super::translated_program(&c)
-        .is_ok_and(|p| feed_code(&mut f, p.code.len(), code_key(&p.code)));
+        .is_ok_and(|p| feed_code(&mut f, p.code.len(), code_key_if_listed(&p.code)));
     // [`TABLE`], by the code's key
     let r = rules(&c);
     if r != Rules::default() {
@@ -1148,6 +1163,32 @@ mod water_fallback_tests {
             UsedResource { dwords: 4, ..id },
         ] {
             assert_eq!(water_ray_view(color, 4, &[wrong]), None);
+        }
+    }
+}
+
+#[cfg(test)]
+mod code_key_tests {
+    use super::*;
+
+    #[test]
+    fn a_length_no_table_lists_skips_the_hash_and_matches_no_rule() {
+        let lens: Vec<usize> = CODE.iter().map(|r| r.len).chain(LDS_BYTES.iter().map(|e| e.0)).collect();
+        let len = (1..).find(|n| !lens.contains(n) && *n != 7424 && *n != 78528).unwrap();
+        let code = vec![0x5au8; len];
+        assert_eq!(code_key_if_listed(&code), 0);
+        assert_eq!(code_rules(&code).count(), 0);
+    }
+
+    #[test]
+    fn a_listed_length_gets_the_real_key() {
+        for len in CODE.iter().map(|r| r.len).chain(LDS_BYTES.iter().map(|e| e.0)).take(8) {
+            let code = vec![0xa7u8; len];
+            assert_eq!(code_key_if_listed(&code), code_key(&code));
+        }
+        for rule in SUN_TILE_PACK.iter().chain(WATER_TAPS) {
+            let code = vec![1u8; rule.len];
+            assert_eq!(code_key_if_listed(&code), code_key(&code));
         }
     }
 }

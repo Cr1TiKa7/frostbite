@@ -160,7 +160,21 @@ pub(crate) fn release_boxed_held<T, G>(this: This, hold: impl FnOnce() -> G) -> 
     match refs.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1)) {
         Ok(1) => {
             let held = hold();
-            private_data().retain(|&(object, _), _| object != this as usize);
+            {
+                // Most titles set no private data: skip the walk. Otherwise take only this
+                // object's keys, which sit together in the map's order.
+                let mut map = private_data();
+                if !map.is_empty() {
+                    let object = this as usize;
+                    let keys: Vec<_> = map
+                        .range((object, [0u8; 16])..=(object, [0xFFu8; 16]))
+                        .map(|(key, _)| *key)
+                        .collect();
+                    for key in keys {
+                        map.remove(&key);
+                    }
+                }
+            }
             // SAFETY: that was the last reference to a `Box<T>`.
             drop(unsafe { Box::from_raw(this.cast_mut().cast::<T>()) });
             drop(held);
