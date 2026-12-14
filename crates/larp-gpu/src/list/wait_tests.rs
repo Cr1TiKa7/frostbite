@@ -68,6 +68,9 @@ fn waits_block_repeats_of_their_list_and_of_earlier_groups() {
 fn recycling_matches_full_membership_search_for_reordered_and_missing_lists() {
     for ran in [&[][..], &[0, 1, 2, 3], &[0, 0, 1, 2], &[3, 1, 0], &[2, 2, 2]] {
         for i in 0..5 {
+            if ran.get(i) == Some(&i) {
+                assert!(super::ran_list_or(ran, i, || panic!("ordered list must skip the scan")));
+            }
             assert_eq!(super::ran_list(ran, i), ran.contains(&i), "{ran:?} index {i}");
         }
     }
