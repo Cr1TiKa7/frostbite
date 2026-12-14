@@ -1,6 +1,9 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "CPU tuning": "CPU 최적화",
+  "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "실험적 기능입니다. Ryzen 7 3700X처럼 코어가 8개 정도인 CPU용: 파일 읽기 스레드를 줄이고 프레임 제출을 더 신중하게 처리합니다. 잘 모르겠다면 기본값으로 두세요.",
+  "8-core CPU": "8코어 CPU",
   "Frostbite": "Frostbite",
   "Dark charcoal & dodger blue": "어두운 숯색과 다저 블루",
   "Apply FSR preset": "FSR 프리셋 적용",

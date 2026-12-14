@@ -1,6 +1,9 @@
 // Traditional Chinese launcher translations.
 // Adapted from the Simplified Chinese catalog with OpenCC and Taiwan-specific wording.
 export default {
+  "CPU tuning": "CPU 調校",
+  "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "實驗性功能。適用於約 8 核心的 CPU，例如 Ryzen 7 3700X：減少檔案讀取執行緒，並更保守地提交畫格。不確定時請保持預設。",
+  "8-core CPU": "8 核心 CPU",
   "Frostbite": "Frostbite",
   "Dark charcoal & dodger blue": "深炭灰與道奇藍",
   "Apply FSR preset": "套用 FSR 預設",

@@ -93,6 +93,8 @@ pub struct LaunchOptions {
     pub subrender_workers: u8,
     pub lazy_pipelines: bool,
     pub prepare_mode: String,
+    /// `default`, or `eight-core` for CPUs with about 8 cores (Ryzen 7 3700X).
+    pub cpu_profile: String,
     pub perf_overlay: bool,
     pub hide_pipeline_banner: bool,
     pub auto_minimize: bool,
@@ -133,6 +135,7 @@ impl Default for LaunchOptions {
             subrender_workers: 8,
             lazy_pipelines: false,
             prepare_mode: "full".into(),
+            cpu_profile: "default".into(),
             perf_overlay: false,
             hide_pipeline_banner: false,
             auto_minimize: true,
@@ -343,6 +346,10 @@ impl Config {
         ensure!(
             matches!(options.prepare_mode.as_str(), "full" | "balanced" | "fast"),
             "Choose a supported shader preparation mode"
+        );
+        ensure!(
+            matches!(options.cpu_profile.as_str(), "default" | "eight-core"),
+            "Choose a supported CPU tuning profile"
         );
         ensure!(
             (5..=8).contains(&options.subrender_workers),

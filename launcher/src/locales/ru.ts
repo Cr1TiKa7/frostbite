@@ -1,5 +1,8 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "CPU tuning": "Настройка процессора",
+  "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "Экспериментально. Для процессоров примерно с 8 ядрами, например Ryzen 7 3700X: меньше потоков чтения файлов и более осторожная передача кадров. Если не уверены, оставьте значение по умолчанию.",
+  "8-core CPU": "Процессор с 8 ядрами",
   "Frostbite": "Frostbite",
   "Dark charcoal & dodger blue": "Тёмный уголь и синий dodger",
   "Apply FSR preset": "Применить профиль FSR",

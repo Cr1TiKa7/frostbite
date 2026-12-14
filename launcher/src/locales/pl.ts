@@ -1,4 +1,7 @@
 export default {
+  "CPU tuning": "Optymalizacja CPU",
+  "Experimental. For CPUs with about 8 cores, such as the Ryzen 7 3700X: fewer file reading threads and a more cautious frame submission. Leave on Default if unsure.": "Eksperymentalne. Dla procesorów z około 8 rdzeniami, takich jak Ryzen 7 3700X: mniej wątków czytających pliki i ostrożniejsze przekazywanie klatek. W razie wątpliwości zostaw Domyślne.",
+  "8-core CPU": "Procesor 8-rdzeniowy",
   "Frostbite": "Frostbite",
   "Dark charcoal & dodger blue": "Ciemny grafit i błękit dodger",
   "Apply FSR preset": "Zastosuj profil FSR",
