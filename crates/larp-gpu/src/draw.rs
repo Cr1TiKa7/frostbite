@@ -4965,13 +4965,7 @@ impl State {
         }
         // Hoist per-draw invariant view-heap and live-serial setup once across
         // all stages (VS/MS + PS) instead of repeating it 2–3× per draw.
-        let list_ctx = if p.stages.iter().any(|s| {
-            s.plan.lists
-                || !s.promoted_table_srvs.is_empty()
-                || s.promoted_bundle.is_some()
-                || !s.promoted_table_uavs.is_empty()
-                || s.promoted_uav_bundle.is_some()
-        }) {
+        let list_ctx = if p.uses_lists {
             match self.heaps[0] {
                 0 => None,
                 h => {
