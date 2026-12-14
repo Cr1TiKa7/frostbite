@@ -38,11 +38,11 @@ test('theme defaults keep descriptions and warnings readable on their actual sur
   }
 })
 
-test('both support links use opaque official brand ink on readable resting and hover backgrounds', () => {
+test('the video link uses opaque ink on readable resting and hover backgrounds', () => {
   const shell = css('shell.css')
   const link = shell.split('\n.rail-link {')[1].split('}')[0]
   assert.match(link, /color: var\(--link-fg\);/)
-  for (const selector of ['.rail-link', '.rail-link.kofi']) {
+  for (const selector of ['.rail-link']) {
     const rules = shell.split('\n' + selector + ' {')[1].split('}')[0]
     const fg = rules.split('--link-fg: ')[1].split(';')[0]
     for (const key of ['--link-bg', '--link-hi']) {

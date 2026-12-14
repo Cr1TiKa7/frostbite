@@ -2,7 +2,6 @@
 
 > **Frostbite** is a performance fork of VODKA (upstream: [skuza-oss/vodka](https://github.com/skuza-oss/vodka)), released at [Cr1TiKa7/frostbite-releases](https://github.com/Cr1TiKa7/frostbite-releases). It is based on upstream v0.7.3, keeps the upstream license (see below) and gets its releases and launcher updates from this repository. The rest of this document is the upstream project's and still describes how everything works.
 
-**[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**
 
 VODKA (by **skuza**) is a high-performance standalone Windows x64 fork of `larp`, an Xbox Series compatibility layer. It runs the title from a copy you supply and focuses on pushing rendered frame rates, VRAM stability, and effortless PC setup.
 
@@ -10,8 +9,6 @@ VODKA (by **skuza**) is a high-performance standalone Windows x64 fork of `larp`
 
 ## Community & support
 
-- Chat, help and news: [VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)
-- Support development: [Ko-fi](https://ko-fi.com/skuza)
 - Mirror (code and releases, used by the launcher when GitHub is down): [git.gtahub.st/skuza/vodka](https://git.gtahub.st/skuza/vodka)
 
 ## Requirements
