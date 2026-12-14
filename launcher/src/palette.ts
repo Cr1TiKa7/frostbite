@@ -38,8 +38,8 @@ export const PALETTE_PRESETS: PalettePreset[] = [
   {
     id: 'ember',
     backendPreset: 'ember',
-    name: 'Ember',
-    tagline: 'Dark volcanic charcoal & orange',
+    name: 'Frostbite',
+    tagline: 'Dark charcoal & dodger blue',
     scheme: 'dark',
     tokens: {
       bg: '#0c0b0a',
@@ -51,8 +51,8 @@ export const PALETTE_PRESETS: PalettePreset[] = [
       fg: '#f5f2ee',
       'fg-muted': '#a89f96',
       'fg-subtle': '#736a62',
-      accent: '#f97316',
-      'accent-fg': '#140900',
+      accent: '#1e90ff',
+      'accent-fg': '#00101f',
       ok: '#4ade80',
       warn: '#fbbf24',
       danger: '#f87171',
