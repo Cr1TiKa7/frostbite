@@ -330,6 +330,11 @@ fn run(schedule: Schedule, mut adaptive: bool) {
             tracing::info!(look, "driver shader cache: advancing check under sustained startup RAM pressure");
         }
         inspect(Some(look), early);
+        if proactive {
+            // A scheduled scan can outlast an armed debounce. Keep PENDING
+            // for mappings created during the scan, but space the next walk.
+            bursts.completed(Instant::now());
+        }
         adaptive &= schedule.keep_waiting(look, early);
         PRESSURE_CHECK.store(adaptive, Ordering::Relaxed);
     }
@@ -644,6 +649,21 @@ mod tests {
         // during a slow scan can still request another pass.
         pending.store(false, Ordering::Relaxed);
         assert!(request_check(&pending, false));
+    }
+
+    #[test]
+    fn scheduled_scan_restarts_cooldown_for_a_pending_burst() {
+        let mut timer = BurstTimer::default();
+        let start = Instant::now();
+        timer.completed(start);
+        assert_eq!(timer.delay(start, true), Some(BurstTimer::COOLDOWN));
+        // A scheduled inspection finishes just before the old deadline.
+        let old_due = start + BurstTimer::COOLDOWN;
+        let finish = old_due - Duration::from_millis(10);
+        timer.completed(finish);
+        let due = finish + BurstTimer::COOLDOWN;
+        assert_eq!(timer.delay(old_due, true), Some(due - old_due));
+        assert_eq!(timer.delay(due, true), Some(Duration::ZERO));
     }
 
     #[test]
