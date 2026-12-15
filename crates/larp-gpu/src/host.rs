@@ -324,6 +324,23 @@ static SMALL_COMPUTE_LISTS: Mutex<Vec<SmallList>> = Mutex::new(Vec::new());
 type CopyList = (u64, Option<crate::allocators::Lease>, ID3D12GraphicsCommandList);
 static COPY_LISTS: Mutex<Vec<CopyList>> = Mutex::new(Vec::new());
 
+fn copy_batch_on() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("VODKA_COPY_BATCH").is_some_and(|v| v == "1"))
+}
+
+// Only the submitting thread records and drains this list. In particular,
+// the relay can call order() concurrently and must never take our recording.
+thread_local! {
+    static OPEN_COPIES: std::cell::Cell<Option<OpenCopies>> = const { std::cell::Cell::new(None) };
+}
+
+struct OpenCopies {
+    group: CopyGroup,
+    recording: Small,
+    counts: [u64; 2 * COPY_CLASSES],
+}
+
 /// Keeps `small`, closed and sent ahead of submission `number`, with the
 /// copies it names ([`SMALL_LISTS`]).
 fn keep_small(number: u64, small: Small, held: Vec<std::sync::Arc<crate::shadow::Shadow>>) {
@@ -396,7 +413,7 @@ static COPY_COUNTS: [std::sync::atomic::AtomicU64; 2 * COPY_CLASSES + 2] =
 const COPY_LIST_COUNT: usize = 2 * COPY_CLASSES;
 const COPY_SIGNAL_COUNT: usize = 2 * COPY_CLASSES + 1;
 
-/// What a copy on the copy queue carries (for the counts only).
+/// What a copy on the copy queue carries.
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(usize)]
 pub(crate) enum CopyClass {
@@ -412,6 +429,48 @@ pub(crate) enum CopyClass {
 
 /// How many [`CopyClass`]es there are.
 const COPY_CLASSES: usize = 4;
+
+// Each producer drains one family of destinations. The fed heap and
+// geometry have their own backing. Keep all owned buffers together since
+// distinct resources can alias in the pool. Repeating a family needs a
+// separate Execute for ordering and decay to COMMON between sends.
+struct CopyGroup {
+    number: u64,
+    targets: u8,
+}
+
+impl CopyGroup {
+    fn new(number: u64, class: CopyClass) -> Self {
+        let targets = match class {
+            CopyClass::Heap => 1,
+            CopyClass::Pieces => 2,
+            CopyClass::Object | CopyClass::Taken => 4,
+        };
+        Self { number, targets }
+    }
+
+    fn append(&mut self, next: &Self) -> bool {
+        if self.number != next.number || self.targets & next.targets != 0 {
+            return false;
+        }
+        self.targets |= next.targets;
+        true
+    }
+}
+
+#[test]
+fn copy_batches_join_independent_drains_only_within_one_submission() {
+    use CopyClass::*;
+    for [first, second, third] in [[Heap, Pieces, Object], [Pieces, Taken, Heap]] {
+        let mut group = CopyGroup::new(1, first);
+        assert!(!group.append(&CopyGroup::new(2, second)));
+        assert!(group.append(&CopyGroup::new(1, second)));
+        assert!(group.append(&CopyGroup::new(1, third)));
+        for class in [Heap, Pieces, Object, Taken] {
+            assert!(!group.append(&CopyGroup::new(1, class)));
+        }
+    }
+}
 
 /// A copy the copy queue makes ([`Host::copy_send`]): `len` bytes from
 /// `offset` of upload buffer `from` to offset `at` of buffer `to` in the
@@ -4231,11 +4290,12 @@ impl HeapScatter {
         if value <= self.waited.load(Ordering::Relaxed) {
             return;
         }
-        // SAFETY: the signal is already on graphics before this wait.
-        if unsafe { self.fence.GetCompletedValue() } < value
-            && let Err(e) = unsafe { host.copy_queue.Wait(&self.fence, value) }
-        {
-            fail(format_args!("the copy queue could not wait for heap scatter ({e})"));
+        if unsafe { self.fence.GetCompletedValue() } < value {
+            host.flush_copy_batch();
+            // SAFETY: the signal is already on graphics before this wait.
+            if let Err(e) = unsafe { host.copy_queue.Wait(&self.fence, value) } {
+                fail(format_args!("the copy queue could not wait for heap scatter ({e})"));
+            }
         }
         self.waited.store(value, Ordering::Relaxed);
     }
@@ -8624,7 +8684,8 @@ impl Host {
     /// Ahead of submission `number`'s lists, under the submission lock:
     /// `copies` go to the copy queue in one list. For each destination byte
     /// only the last upload wins ([`copy_spans`]), so the list has disjoint
-    /// writes. Separate sends keep their execution boundaries and order.
+    /// writes. Plan each send separately and append only independent sends
+    /// in their original order. Never sort uploads across send boundaries.
     /// Submission preparation signals the copy queue's fence once behind
     /// uploads of all classes ([`Host::signal_copies`]). The lists
     /// are used again once submission `number` has finished; what they read
@@ -8640,30 +8701,72 @@ impl Host {
         if plan.is_empty() {
             return;
         }
-        let Some((lease, list)) = self.copy_list() else {
-            fail(format_args!("no list for the copy queue"));
-        };
-        let mut counts = [0; 2 * COPY_CLASSES];
-        // SAFETY: the list's last submission finished; the caller keeps the
-        // source and destination buffers alive until this one finishes.
-        let sent = unsafe {
-            crate::submitzones::host(|| -> windows::core::Result<()> {
-                plan.emit(upload, |index, at, offset, len| {
-                    let copy = &copies[index];
-                    list.CopyBufferRegion(copy.to.borrow(), at, copy.from.borrow(), offset, len);
-                    counts[2 * copy.class as usize] += 1;
-                    counts[2 * copy.class as usize + 1] += len;
-                });
-                list.Close()?;
-                crate::residency::execute(&self.copy_queue, &[Some((*list).clone())]);
-                Ok(())
-            })
-        };
-        if let Err(e) = sent {
-            fail(format_args!("copies could not be sent on the copy queue ({e})"));
+        let batching = copy_batch_on();
+        let mut group = CopyGroup { number, targets: 0 };
+        let mut pending = None;
+        if batching {
+            group = CopyGroup::new(number, copies[0].class);
+            debug_assert!(copies.iter().all(|c| CopyGroup::new(number, c.class).targets == group.targets));
+            if let Some(mut open) = OPEN_COPIES.take() {
+                if open.group.append(&group) {
+                    pending = Some(open);
+                } else {
+                    self.execute_copies(open);
+                }
+            }
         }
-        keep_copy(number, (lease, list));
-        for (counter, count) in COPY_COUNTS.iter().zip(counts) {
+        let mut open = pending.unwrap_or_else(|| OpenCopies {
+            group,
+            recording: self.copy_list().unwrap_or_else(|| fail(format_args!("no list for the copy queue"))),
+            counts: [0; 2 * COPY_CLASSES],
+        });
+        // Record while the caller still lends us its slice. Never retain
+        // borrowed resources or sort uploads across sends.
+        crate::submitzones::host(|| {
+            let (_, list) = &open.recording;
+            plan.emit(upload, |index, at, offset, len| {
+                let copy = &copies[index];
+                // SAFETY: the caller keeps both buffers until submission completion.
+                unsafe { list.CopyBufferRegion(copy.to.borrow(), at, copy.from.borrow(), offset, len) };
+                open.counts[2 * copy.class as usize] += 1;
+                open.counts[2 * copy.class as usize + 1] += len;
+            });
+            if !batching {
+                self.close_copy_list(list);
+            }
+        });
+        if batching {
+            OPEN_COPIES.set(Some(open));
+        } else {
+            self.copies_executed(open);
+        }
+    }
+
+    fn flush_copy_batch(&self) {
+        if copy_batch_on() && let Some(open) = OPEN_COPIES.take() {
+            self.execute_copies(open);
+        }
+    }
+
+    fn execute_copies(&self, open: OpenCopies) {
+        crate::submitzones::host(|| self.close_copy_list(&open.recording.1));
+        self.copies_executed(open);
+    }
+
+    fn close_copy_list(&self, list: &ID3D12GraphicsCommandList) {
+        // SAFETY: the list's last submission finished. Its caller retains
+        // the resources until this submission finishes behind the copy fence.
+        unsafe {
+            if let Err(e) = list.Close() {
+                fail(format_args!("copies could not be sent on the copy queue ({e})"));
+            }
+            crate::residency::execute(&self.copy_queue, &[Some((**list).clone())]);
+        }
+    }
+
+    fn copies_executed(&self, open: OpenCopies) {
+        keep_copy(open.group.number, open.recording);
+        for (counter, count) in COPY_COUNTS.iter().zip(open.counts) {
             if count != 0 {
                 counter.fetch_add(count, Ordering::Relaxed);
             }
@@ -8677,6 +8780,7 @@ impl Host {
     /// CPU submission preparation. Called under the submission lock, as
     /// [`Host::copy_send`] is.
     fn signal_copies(&self) {
+        self.flush_copy_batch();
         if COPIES_UNSIGNALLED.swap(false, Ordering::Relaxed) {
             let value = self.copy_sent.load(Ordering::Acquire) + 1;
             // SAFETY: our queue and its fence.
@@ -10660,6 +10764,7 @@ impl Host {
         if value <= waited[queue] || unsafe { self.fences[crate::queues::other(queue)].GetCompletedValue() } >= value {
             return false;
         }
+        self.flush_copy_batch();
         // SAFETY: our queue and the other queue's fence, at a value whose
         // signal is on that queue.
         if let Err(e) = unsafe { self.queues[queue].Wait(&self.fences[crate::queues::other(queue)], value) } {
@@ -10873,6 +10978,9 @@ impl Host {
     /// wait. Only after the mapping can a later copy wait on its tile fence.
     /// Every compute submission goes behind the send ([`Host::sends_signal`]).
     pub(crate) fn tiles_send(&self, unmaps: bool, send: impl FnOnce(&ID3D12CommandQueue)) {
+        // Both sparse and poolheap come here only for actual mapping work.
+        // Preserve the Execute boundary even for unordered new mappings.
+        self.flush_copy_batch();
         if unmaps || self.tiles_after_copies() {
             self.behind_copies(crate::queues::GRAPHICS);
         }
@@ -10917,6 +11025,7 @@ impl Host {
         if unsafe { self.tiles_fence.GetCompletedValue() } >= value {
             return;
         }
+        self.flush_copy_batch();
         // SAFETY: our queue and a fence of ours, at a value whose signal is
         // on the graphics queue.
         if let Err(e) = unsafe { self.copy_queue.Wait(&self.tiles_fence, value) } {
@@ -11462,6 +11571,10 @@ impl Host {
                 self.small_send(this_submission, prelude_sends.as_mut());
             }
             self.signal_copies();
+        } else {
+            // Present skips the early signal, but its heap DMA must also
+            // start before CPU preparation and any relay waits or settles.
+            self.flush_copy_batch();
         }
         crate::submitzones::to(crate::submitzones::Place::AskOnce);
         crate::vmcalls::set(crate::vmcalls::Phase::AskOnce);
@@ -11748,6 +11861,7 @@ impl Host {
         if crate::heapfeed::queued() {
             self.heap_send(this_submission, prelude_sends.as_mut());
         }
+        self.flush_copy_batch();
         // `LARP_HEAP_DIRECT` / `LARP_OBJECT_DIRECT`: past the last take of
         // queued heap copies and object uploads, cut this submission so writes
         // in place decided before it land before the GPU sees it.
