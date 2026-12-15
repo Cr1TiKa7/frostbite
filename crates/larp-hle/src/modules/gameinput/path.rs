@@ -1,0 +1,439 @@
+//! A camera path: points set in the running game, and an autopilot that
+//! steers the character along them with the sticks. Nothing is written into
+//! the title; the autopilot reads the camera and sets the pad.
+//!
+//! Everything here is pure (poses and times are passed in), so it is tested
+//! without the game. The session that reads the camera, listens to the keys
+//! and measures lives further down.
+
+use std::time::{Duration, Instant};
+
+type V3 = [f32; 3];
+
+/// Where the camera is and which way it looks, from the title's camera
+/// matrix (rows right, up, back, position).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Pose {
+    pub pos: V3,
+    pub right: V3,
+    pub up: V3,
+    pub forward: V3,
+}
+
+/// A point of the path: the camera's position and the way it looks there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Point {
+    pub pos: V3,
+    pub forward: V3,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Path {
+    pub name: String,
+    pub start_point: String,
+    pub points: Vec<Point>,
+}
+
+/// How hard the sticks follow the view's error (stick per radian). A
+/// negative number turns the direction round.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Gains {
+    pub yaw: f32,
+    pub pitch: f32,
+}
+
+impl Default for Gains {
+    fn default() -> Self {
+        Self { yaw: 1.5, pitch: 1.5 }
+    }
+}
+
+/// The sticks the autopilot asks for and how far the next point is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Steer {
+    pub left: (f32, f32),
+    pub right: (f32, f32),
+    /// On the ground, in world units.
+    pub distance: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Drive {
+    Steer { steer: Steer, at: usize, of: usize, meters_left: f32 },
+    Done,
+    Blocked,
+}
+
+/// A point counts as reached within this distance on the ground.
+pub(super) const REACH: f32 = 3.0;
+/// The run may start within this distance of the first point.
+pub(super) const START_RADIUS: f32 = 15.0;
+/// No progress of `PROGRESS` in `STUCK` ends the run as blocked.
+const PROGRESS: f32 = 1.0;
+const STUCK: Duration = Duration::from_secs(8);
+
+fn dot(a: V3, b: V3) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn sub(a: V3, b: V3) -> V3 {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn scale(a: V3, k: f32) -> V3 {
+    [a[0] * k, a[1] * k, a[2] * k]
+}
+
+fn length(a: V3) -> f32 {
+    dot(a, a).sqrt()
+}
+
+/// `a` with the part along `up` taken out: what lies on the ground.
+fn ground(a: V3, up: V3) -> V3 {
+    sub(a, scale(up, dot(a, up)))
+}
+
+/// `a` with length 1, or `None` for a vector too short to give a direction.
+fn unit(a: V3) -> Option<V3> {
+    let n = length(a);
+    (n > 1e-3).then(|| scale(a, 1.0 / n))
+}
+
+impl Pose {
+    /// The camera matrix's rows: right, up, back (looking along minus back)
+    /// and position. Unit rows only; anything else is not a camera.
+    pub(super) fn from_matrix(m: &[[f32; 4]; 4]) -> Option<Pose> {
+        let row = |i: usize| [m[i][0], m[i][1], m[i][2]];
+        let [right, up, back, pos] = [row(0), row(1), row(2), row(3)];
+        let finite = [right, up, back, pos].iter().all(|r| r.iter().all(|v| v.is_finite()));
+        let unit_rows = [right, up, back].iter().all(|r| (dot(*r, *r) - 1.0).abs() < 0.05);
+        (finite && unit_rows).then(|| Pose { pos, right, up, forward: scale(back, -1.0) })
+    }
+}
+
+pub(super) fn format_path(path: &Path) -> String {
+    let mut text = format!("# bench path: {}\n# bench start: {}\n", path.name, path.start_point);
+    for p in &path.points {
+        text.push_str(&format!(
+            "{} {} {} {} {} {}\n",
+            p.pos[0], p.pos[1], p.pos[2], p.forward[0], p.forward[1], p.forward[2]
+        ));
+    }
+    text
+}
+
+/// A path file. A bad line is refused with its number, a file with fewer than
+/// two points with number 1.
+pub(super) fn parse_path(text: &str) -> Result<Path, (usize, String)> {
+    let mut path = Path { name: String::new(), start_point: String::new(), points: Vec::new() };
+    for (index, line) in text.lines().enumerate() {
+        let number = index + 1;
+        let line = line.trim_start_matches('\u{feff}').trim();
+        if let Some(rest) = line.strip_prefix("# bench path:") {
+            path.name = rest.trim().to_owned();
+        } else if let Some(rest) = line.strip_prefix("# bench start:") {
+            path.start_point = rest.trim().to_owned();
+        } else if line.is_empty() || line.starts_with('#') {
+            continue;
+        } else {
+            let numbers: Vec<f32> = line
+                .split_whitespace()
+                .map(|w| w.parse::<f32>().ok().filter(|v| v.is_finite()))
+                .collect::<Option<_>>()
+                .ok_or((number, format!("a number is wrong: {line}")))?;
+            let [x, y, z, fx, fy, fz] = numbers[..] else {
+                return Err((number, format!("a point has six numbers: {line}")));
+            };
+            if length([fx, fy, fz]) < 1e-3 {
+                return Err((number, "the view direction is empty".to_owned()));
+            }
+            path.points.push(Point { pos: [x, y, z], forward: [fx, fy, fz] });
+        }
+    }
+    if path.points.len() < 2 {
+        return Err((1, "a path needs at least two points".to_owned()));
+    }
+    Ok(path)
+}
+
+/// The world's up axis as a unit vector: the strongest axis of the camera's
+/// up row (a level camera's up is the world's).
+pub(super) fn world_up(pose: &Pose) -> V3 {
+    let (axis, value) = (0..3)
+        .map(|i| (i, pose.up[i]))
+        .max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()))
+        .unwrap_or((2, 1.0));
+    let mut up = [0.0; 3];
+    up[axis] = value.signum();
+    up
+}
+
+/// The dead zone of the view's error, in radians.
+const DEAD: f32 = 0.03;
+
+fn dead(error: f32) -> f32 {
+    if error.abs() < DEAD { 0.0 } else { error }
+}
+
+/// The sticks that take the camera toward `target` and turn its view to the
+/// target's. The title moves the character relative to the camera, so the left
+/// stick is the direction to the point in the camera's right and forward on
+/// the ground.
+pub(super) fn steer(pose: &Pose, up: V3, target: &Point, last: bool, gains: Gains) -> Steer {
+    let to = ground(sub(target.pos, pose.pos), up);
+    let distance = length(to);
+    let forward = unit(ground(pose.forward, up)).or_else(|| unit(ground(pose.up, up)));
+    let right = unit(ground(pose.right, up));
+    let mut left = (0.0, 0.0);
+    let mut yaw = 0.0;
+    if let (Some(forward), Some(right)) = (forward, right) {
+        if let Some(dir) = unit(to) {
+            let speed = if last { (distance / 5.0).clamp(0.3, 1.0) } else { 1.0 };
+            left = (dot(dir, right) * speed, dot(dir, forward) * speed);
+        }
+        if let Some(view) = unit(ground(target.forward, up)) {
+            yaw = dead(dot(view, right).atan2(dot(view, forward)));
+        }
+    }
+    let pitch_of = |f: V3| unit(f).map_or(0.0, |f| dot(f, up).clamp(-1.0, 1.0).asin());
+    let pitch = dead(pitch_of(target.forward) - pitch_of(pose.forward));
+    Steer {
+        left,
+        right: ((gains.yaw * yaw).clamp(-1.0, 1.0), (gains.pitch * pitch).clamp(-1.0, 1.0)),
+        distance,
+    }
+}
+
+/// `Some(distance)` when the camera is too far from the path's first point to
+/// start (on the ground), `None` when it may start.
+pub(super) fn near_start(pose: &Pose, path: &Path) -> Option<f32> {
+    let up = world_up(pose);
+    let first = path.points.first()?;
+    let d = length(ground(sub(first.pos, pose.pos), up));
+    (d > START_RADIUS).then_some(d)
+}
+
+pub(super) struct Autopilot {
+    points: Vec<Point>,
+    next: usize,
+    gains: Gains,
+    up: Option<V3>,
+    best: f32,
+    since: Instant,
+}
+
+impl Autopilot {
+    /// The walk starts at the first point (the character stands there) and
+    /// goes to the second.
+    pub(super) fn new(points: Vec<Point>, gains: Gains, now: Instant) -> Self {
+        Self { points, next: 1, gains, up: None, best: f32::MAX, since: now }
+    }
+
+    pub(super) fn tick(&mut self, now: Instant, pose: &Pose) -> Drive {
+        let up = *self.up.get_or_insert_with(|| world_up(pose));
+        let on_ground = |p: &Point| length(ground(sub(p.pos, pose.pos), up));
+        while self.next < self.points.len() && on_ground(&self.points[self.next]) < REACH {
+            self.next += 1;
+            self.best = f32::MAX;
+            self.since = now;
+        }
+        if self.next >= self.points.len() {
+            return Drive::Done;
+        }
+        let d = on_ground(&self.points[self.next]);
+        if d < self.best - PROGRESS {
+            self.best = d;
+            self.since = now;
+        } else if now.saturating_duration_since(self.since) >= STUCK {
+            return Drive::Blocked;
+        }
+        let last = self.next == self.points.len() - 1;
+        let steer = steer(pose, up, &self.points[self.next], last, self.gains);
+        let rest: f32 = self.points[self.next..]
+            .windows(2)
+            .map(|w| length(ground(sub(w[1].pos, w[0].pos), up)))
+            .sum();
+        Drive::Steer { steer, at: self.next, of: self.points.len(), meters_left: d + rest }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(s: f32) -> Instant {
+        static T0: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+        *T0.get_or_init(Instant::now) + Duration::from_secs_f32(s)
+    }
+
+    /// A pose in a world whose up axis is `up`, looking along `forward`
+    /// with `right` to its right.
+    fn pose(pos: V3, right: V3, up: V3, forward: V3) -> Pose {
+        Pose { pos, right, up, forward }
+    }
+
+    /// Z up, looking along +Y.
+    fn zup(pos: V3) -> Pose {
+        pose(pos, [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0])
+    }
+
+    fn point(pos: V3, forward: V3) -> Point {
+        Point { pos, forward }
+    }
+
+    const AHEAD: V3 = [0.0, 1.0, 0.0];
+
+    #[test]
+    fn a_pose_comes_from_the_camera_matrix_rows() {
+        let m = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, -1.0, 0.0, 0.0],
+            [5.0, 6.0, 7.0, 1.0],
+        ];
+        let p = Pose::from_matrix(&m).unwrap();
+        assert_eq!((p.pos, p.right, p.up, p.forward), ([5.0, 6.0, 7.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]));
+        let mut nan = m;
+        nan[3][0] = f32::NAN;
+        assert!(Pose::from_matrix(&nan).is_none());
+        let mut flat = m;
+        flat[2] = [0.0; 4];
+        assert!(Pose::from_matrix(&flat).is_none(), "rows must be unit length");
+    }
+
+    fn sample() -> Path {
+        Path {
+            name: "quarry".into(),
+            start_point: "At the motel".into(),
+            points: vec![point([0.0, 0.0, 1.0], AHEAD), point([10.5, 20.25, 1.0], [1.0, 0.0, 0.0])],
+        }
+    }
+
+    #[test]
+    fn a_path_round_trips() {
+        let text = format_path(&sample());
+        assert_eq!(parse_path(&text).unwrap(), sample());
+    }
+
+    #[test]
+    fn a_path_needs_two_points_and_good_lines() {
+        let one = "# bench path: a\n0 0 0 0 1 0\n";
+        assert!(parse_path(one).unwrap_err().1.contains("two points"));
+        let bad = "# bench path: a\n0 0 0 0 1 0\n1 2 three 0 1 0\n";
+        assert_eq!(parse_path(bad).unwrap_err().0, 3);
+        let nan = "# bench path: a\n0 0 0 0 1 0\nNaN 2 3 0 1 0\n";
+        assert_eq!(parse_path(nan).unwrap_err().0, 3);
+        let short = "# bench path: a\n0 0 0 0 1 0\n1 2 3\n";
+        assert_eq!(parse_path(short).unwrap_err().0, 3);
+    }
+
+    #[test]
+    fn the_up_axis_is_found_in_a_z_up_and_a_y_up_world() {
+        assert_eq!(world_up(&zup([0.0; 3])), [0.0, 0.0, 1.0]);
+        let yup = pose([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]);
+        assert_eq!(world_up(&yup), [0.0, 1.0, 0.0]);
+    }
+
+    fn steered(p: Pose, target: Point, last: bool) -> Steer {
+        steer(&p, world_up(&p), &target, last, Gains::default())
+    }
+
+    #[test]
+    fn the_left_stick_goes_to_the_point_relative_to_the_camera() {
+        let s = steered(zup([0.0; 3]), point([0.0, 10.0, 0.0], AHEAD), false);
+        assert!((s.left.0).abs() < 1e-5 && (s.left.1 - 1.0).abs() < 1e-5, "{s:?}");
+        assert!((s.distance - 10.0).abs() < 1e-4);
+        let back = steered(zup([0.0; 3]), point([0.0, -10.0, 0.0], AHEAD), false);
+        assert!((back.left.1 + 1.0).abs() < 1e-5);
+        let right = steered(zup([0.0; 3]), point([10.0, 0.0, 0.0], AHEAD), false);
+        assert!((right.left.0 - 1.0).abs() < 1e-5 && right.left.1.abs() < 1e-5);
+        // Height does not count: a point above is as far as one on the ground.
+        let above = steered(zup([0.0; 3]), point([0.0, 10.0, 50.0], AHEAD), false);
+        assert!((above.distance - 10.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn the_right_stick_turns_the_view_to_the_point_s_view() {
+        let same = steered(zup([0.0; 3]), point([0.0, 10.0, 0.0], AHEAD), false);
+        assert!(same.right.0.abs() < 1e-5 && same.right.1.abs() < 1e-5);
+        let to_right = steered(zup([0.0; 3]), point([0.0, 10.0, 0.0], [0.5, 1.0, 0.0]), false);
+        assert!(to_right.right.0 > 0.2, "{to_right:?}");
+        let to_left = steered(zup([0.0; 3]), point([0.0, 10.0, 0.0], [-0.5, 1.0, 0.0]), false);
+        assert!(to_left.right.0 < -0.2);
+        let up = steered(zup([0.0; 3]), point([0.0, 10.0, 0.0], [0.0, 1.0, 0.5]), false);
+        assert!(up.right.1 > 0.2 && up.right.0.abs() < 1e-5, "{up:?}");
+        let down = steered(zup([0.0; 3]), point([0.0, 10.0, 0.0], [0.0, 1.0, -0.5]), false);
+        assert!(down.right.1 < -0.2);
+        // A turn of 180 degrees still picks a side and saturates.
+        let round = steered(zup([0.0; 3]), point([0.0, 10.0, 0.0], [0.0, -1.0, 0.0]), false);
+        assert!(round.right.0.abs() > 0.99);
+    }
+
+    #[test]
+    fn a_negative_gain_turns_the_stick_round() {
+        let p = zup([0.0; 3]);
+        let t = point([0.0, 10.0, 0.0], [0.0, 1.0, 0.5]);
+        let s = steer(&p, world_up(&p), &t, false, Gains { yaw: 1.5, pitch: -1.5 });
+        assert!(s.right.1 < -0.2);
+    }
+
+    #[test]
+    fn the_last_point_slows_the_walk() {
+        let near = steered(zup([0.0; 3]), point([0.0, 1.5, 0.0], AHEAD), true);
+        let len = (near.left.0.powi(2) + near.left.1.powi(2)).sqrt();
+        assert!((0.3..0.9).contains(&len), "{len}");
+        let not_last = steered(zup([0.0; 3]), point([0.0, 1.5, 0.0], AHEAD), false);
+        assert!((not_last.left.1 - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn it_works_in_a_y_up_world_too() {
+        let p = pose([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]);
+        let s = steered(p, point([0.0, 3.0, -10.0], [0.0, 0.0, -1.0]), false);
+        assert!(s.left.0.abs() < 1e-5 && (s.left.1 - 1.0).abs() < 1e-5, "{s:?}");
+        assert!((s.distance - 10.0).abs() < 1e-4);
+    }
+
+    fn three() -> Vec<Point> {
+        vec![point([0.0, 0.0, 0.0], AHEAD), point([0.0, 20.0, 0.0], AHEAD), point([0.0, 40.0, 0.0], AHEAD)]
+    }
+
+    #[test]
+    fn the_autopilot_walks_the_points_and_is_done_at_the_last() {
+        let mut a = Autopilot::new(three(), Gains::default(), at(0.0));
+        match a.tick(at(0.1), &zup([0.0, 1.0, 0.0])) {
+            Drive::Steer { at, of, meters_left, .. } => {
+                assert_eq!((at, of), (1, 3));
+                assert!((meters_left - 39.0).abs() < 0.01, "{meters_left}");
+            }
+            other => panic!("{other:?}"),
+        }
+        // Close to the second point: on to the third.
+        match a.tick(at(5.0), &zup([0.0, 18.0, 0.0])) {
+            Drive::Steer { at, .. } => assert_eq!(at, 2),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(a.tick(at(9.0), &zup([0.0, 39.0, 0.0])), Drive::Done);
+    }
+
+    #[test]
+    fn no_progress_for_eight_seconds_is_blocked_but_progress_resets_it() {
+        let mut a = Autopilot::new(three(), Gains::default(), at(0.0));
+        assert!(matches!(a.tick(at(0.0), &zup([0.0, 0.0, 0.0])), Drive::Steer { .. }));
+        assert!(matches!(a.tick(at(7.0), &zup([0.0, 0.2, 0.0])), Drive::Steer { .. }));
+        assert_eq!(a.tick(at(8.5), &zup([0.0, 0.3, 0.0])), Drive::Blocked);
+
+        let mut b = Autopilot::new(three(), Gains::default(), at(0.0));
+        for (t, y) in [(0.0, 0.0), (6.0, 2.0), (12.0, 4.0), (18.0, 6.0)] {
+            assert!(matches!(b.tick(at(t), &zup([0.0, y, 0.0])), Drive::Steer { .. }), "t={t}");
+        }
+    }
+
+    #[test]
+    fn a_start_is_allowed_only_near_the_first_point() {
+        let path = sample();
+        assert!(near_start(&zup([5.0, 5.0, 1.0]), &path).is_none());
+        let far = near_start(&zup([100.0, 0.0, 1.0]), &path).unwrap();
+        assert!((far - 100.0).abs() < 0.01);
+    }
+}

@@ -47,6 +47,7 @@ pub(crate) use mnk::aim_settings;
 pub(crate) fn f10_open() -> bool {
     mnk::MENU_OPEN.load(Ordering::Relaxed)
 }
+mod path;
 mod route;
 mod script;
 mod sdl;
