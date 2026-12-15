@@ -449,6 +449,7 @@ pub(crate) fn map(resource: &ID3D12Resource, heap: &ID3D12Heap, tiles: &[u32]) -
 /// queue ahead of this one's lists (`Host::submit`, as `crate::sparse`'s):
 /// new mappings, which nothing sent before reaches.
 pub(crate) fn send(host: &crate::host::Host) {
+    let _part = crate::submitzones::part(crate::submitzones::Part::PoolHeap);
     if !MAPPINGS_DUE.swap(false, Acquire) {
         return;
     }

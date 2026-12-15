@@ -110,6 +110,58 @@ fn profiling() -> bool {
     })
 }
 
+/// A part inside a stage that is timed on its own (`LARP_SUBMIT_STAGES=1`),
+/// to tell where a big stage goes. Parts may sit inside one another and
+/// inside several stages, and a part is counted wherever it runs, so the sum
+/// of the parts is not the stage's time.
+#[derive(Clone, Copy)]
+pub(crate) enum Part {
+    /// `Host::small_send`, as a whole.
+    SmallSend,
+    /// In it: the waits and the record of `graphics_send(SEND_READBACK)`.
+    ReadbackWait,
+    /// In it: the copies up on the copy queue and what they wait for.
+    UpCopies,
+    /// `Host::copy_send`, wherever it is called from.
+    CopySend,
+    /// `Host::heap_send`, as a whole.
+    HeapSend,
+    /// `heapfeed::cut`.
+    HeapCut,
+    /// `Host::signal_copies`.
+    SignalCopies,
+    /// `sparse::send`.
+    Sparse,
+    /// `poolheap::send`, wherever it is called from.
+    PoolHeap,
+}
+
+const PARTS: usize = Part::PoolHeap as usize + 1;
+
+const PART_NAMES: [&str; PARTS] = [
+    "small_send", "readback_wait", "up_copies", "copy_send", "heap_send", "heap_cut", "signal_copies", "sparse",
+    "poolheap",
+];
+
+static PART_US: [AtomicU64; PARTS] = [const { AtomicU64::new(0) }; PARTS];
+
+/// Times a part until the guard goes; nothing is read unless
+/// `LARP_SUBMIT_STAGES=1`.
+#[must_use]
+pub(crate) struct Timed(Option<(usize, Instant)>);
+
+pub(crate) fn part(part: Part) -> Timed {
+    Timed(profiling().then(|| (part as usize, Instant::now())))
+}
+
+impl Drop for Timed {
+    fn drop(&mut self) {
+        if let Some((part, since)) = self.0 {
+            PART_US[part].fetch_add(since.elapsed().as_micros() as u64, Ordering::Relaxed);
+        }
+    }
+}
+
 thread_local! {
     /// The stage of a submission this thread is timing, and since when.
     static TIMED: Cell<Option<(usize, Instant)>> = const { Cell::new(None) };
@@ -138,6 +190,19 @@ pub(crate) fn report(frames: f64) -> Option<String> {
             }
             out.push_str(&format!("{} {:.2}", NAMES[i], ms));
         }
+    }
+    let mut parts = String::new();
+    for (i, us) in PART_US.iter().enumerate() {
+        let ms = us.swap(0, Ordering::Relaxed) as f64 / 1000.0 / frames.max(1.0);
+        if ms >= 0.05 {
+            if !parts.is_empty() {
+                parts.push_str(", ");
+            }
+            parts.push_str(&format!("{} {:.2}", PART_NAMES[i], ms));
+        }
+    }
+    if !parts.is_empty() {
+        out.push_str(&format!("; parts (nested, not additive): {parts}"));
     }
     (!out.is_empty()).then_some(out)
 }
@@ -262,4 +327,28 @@ pub(crate) fn within(kind: Kind) -> Zone {
 pub(crate) fn host<R>(f: impl FnOnce() -> R) -> R {
     let _host = within(Kind::Host);
     f()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn part_names_are_distinct_and_cover_every_part() {
+        assert_eq!(PART_NAMES.len(), Part::PoolHeap as usize + 1);
+        for (i, name) in PART_NAMES.iter().enumerate() {
+            assert!(!name.is_empty());
+            assert!(PART_NAMES[i + 1..].iter().all(|other| other != name), "{name} twice");
+        }
+    }
+
+    #[test]
+    fn a_part_reads_no_clock_and_counts_nothing_unless_profiling() {
+        if profiling() {
+            return;
+        }
+        drop(part(Part::HeapSend));
+        assert_eq!(PART_US[Part::HeapSend as usize].load(Ordering::Relaxed), 0);
+        assert!(report(1.0).is_none());
+    }
 }

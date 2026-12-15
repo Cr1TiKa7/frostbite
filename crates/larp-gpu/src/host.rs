@@ -8347,6 +8347,7 @@ impl Host {
     /// orders a CPU write into it against that.
     fn small_send(&self, number: u64, coalesce: Option<&mut PreludeSends>) {
         let _zone = larp_tracy::zone!("small_send");
+        let _part = crate::submitzones::part(crate::submitzones::Part::SmallSend);
         let owned = if crate::shadow::owned_sends_waiting() { crate::shadow::owned_sends(number) } else { Vec::new() };
         if owned.is_empty() {
             return;
@@ -8358,6 +8359,7 @@ impl Host {
         // so it never writes into unmapped or still-in-flight aliased tiles.
         crate::poolheap::send(self);
         if !up.is_empty() {
+            let _part = crate::submitzones::part(crate::submitzones::Part::UpCopies);
             let copies: Vec<_> = up
                 .iter()
                 .map(|send| CopyUp {
@@ -8389,11 +8391,13 @@ impl Host {
         if owned.is_empty() {
             return;
         }
+        let waited = crate::submitzones::part(crate::submitzones::Part::ReadbackWait);
         self.graphics_send(crate::queues::SEND_READBACK, |t| {
             owned
                 .iter()
                 .any(|send| t.names(std::sync::Arc::as_ptr(&send.copy) as usize))
         });
+        drop(waited);
         let Some((lease, list)) = self.small_list() else {
             fail(format_args!("no host list to send readback objects' bytes up"));
         };
@@ -8462,6 +8466,7 @@ impl Host {
     /// queue dependencies. Keep the ordering of the two drains even when one
     /// scatters on graphics and the other uploads on the copy queue.
     fn heap_send(&self, number: u64, mut prelude: Option<&mut PreludeSends>) {
+        let _part = crate::submitzones::part(crate::submitzones::Part::HeapSend);
         crate::heapfeed::send(number, |copies| {
             if self.heap_scatter_send(number, copies, prelude.as_deref_mut()) {
                 return;
@@ -8650,6 +8655,7 @@ impl Host {
     /// and write (the upload buffers and the destinations) is the caller's
     /// to keep until then.
     pub(crate) fn copy_send<R: std::borrow::Borrow<ID3D12Resource>>(&self, number: u64, copies: &[CopyUp<R>]) {
+        let _part = crate::submitzones::part(crate::submitzones::Part::CopySend);
         let _zone = larp_tracy::zone!("copy_send");
         if copies.is_empty() {
             return;
@@ -8696,6 +8702,7 @@ impl Host {
     /// CPU submission preparation. Called under the submission lock, as
     /// [`Host::copy_send`] is.
     fn signal_copies(&self) {
+        let _part = crate::submitzones::part(crate::submitzones::Part::SignalCopies);
         if COPIES_UNSIGNALLED.swap(false, Ordering::Relaxed) {
             let value = self.copy_sent.load(Ordering::Acquire) + 1;
             // SAFETY: our queue and its fence.
@@ -11770,7 +11777,10 @@ impl Host {
         // `LARP_HEAP_DIRECT` / `LARP_OBJECT_DIRECT`: past the last take of
         // queued heap copies and object uploads, cut this submission so writes
         // in place decided before it land before the GPU sees it.
-        crate::heapfeed::cut(this_submission);
+        {
+            let _part = crate::submitzones::part(crate::submitzones::Part::HeapCut);
+            crate::heapfeed::cut(this_submission);
+        }
         // P0: `EXECUTED` must reach this cut on every path past it; fired
         // after the execute below, with the drop as backstop.
         let mut cut_executed = CutExecuted::executed(this_submission);
@@ -11780,7 +11790,10 @@ impl Host {
         // Tile mappings of reserved buffers (`crate::sparse`): the memory of
         // what the lists of this submission and later ones use, on the
         // graphics queue ahead of them.
-        crate::sparse::send(self);
+        {
+            let _part = crate::submitzones::part(crate::submitzones::Part::Sparse);
+            crate::sparse::send(self);
+        }
         // Tile mappings of the alias pool's reserved copies (`crate::poolheap`),
         // likewise ahead of the lists (larpcity/larp#5693).
         crate::poolheap::send(self);
