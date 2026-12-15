@@ -60,3 +60,27 @@ Ships in the release ZIP as `benchmark/capital.route`, `benchmark/save.zip` and
 (for a maintainer: copy `...\larp\data\7952987A\saves\0009000000000001` into a zip with that
 folder as its root). It holds a story slot, an autosave slot, the profile and its settings, no
 names.
+
+## Camera path
+
+A path of points that an autopilot walks with the sticks, instead of a recorded route. It writes nothing
+into the game: it reads the camera each frame and sets the left stick (walk to the next point, relative to the
+camera) and the right stick (turn the view to the point's view). On foot only.
+
+Start the game with `LARP_BENCH_PATH` set to a file (not together with `LARP_BENCH_RECORD`, `LARP_BENCH_RUN` or
+`LARP_INPUT_SCRIPT`), best through the launcher started from that shell, as for recording.
+
+- **F12** sets a point at the camera (position and view). **Shift+F12** removes the last point. The file is written
+  after every change. A banner at the top shows the number of points.
+- **F11** starts the walk: the file is read again, so a change counts at once. The camera must be within 15 m of the
+  first point, else the banner says how far away it is. F11 again stops the walk.
+- During the walk the banner shows the point and the meters left. A point counts as reached within 3 m. A walk that
+  gains less than 1 m in 8 s ends as "Stuck" and does not count. The last point ends the run, which writes
+  `benchmark-results/bench-<time>.json` and `.csv` like a route run.
+- Tuning if the view turns too slowly, too fast or the wrong way: `LARP_BENCH_PATH_YAW` and `LARP_BENCH_PATH_PITCH`
+  (stick per radian, default 1.5, a negative number turns the direction round).
+- The path file is text: `# bench path: <name>`, `# bench start: <text>`, then one point per line,
+  `x y z forward_x forward_y forward_z`.
+
+The camera is read from the game's viewport record on the input thread. If the banner says "The camera is not
+readable in this build", this build has no viewport record and the path cannot be used.

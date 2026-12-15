@@ -345,6 +345,16 @@ pub enum Status {
     Finished { complete: bool },
     /// A recording ended; whether a route was written.
     Saved { written: bool },
+    /// Camera path points being set.
+    Points { count: u32 },
+    /// The autopilot walks to point `point` (1 based) of `of`.
+    Walking { point: u32, of: u32, meters: u32 },
+    /// A path start was refused: the camera is too far from the first point.
+    FarFromStart { meters: u32 },
+    /// The autopilot got stuck.
+    Blocked,
+    /// The title's camera cannot be read in this build.
+    NoCamera,
 }
 
 /// The banner's panel for a status.
@@ -364,6 +374,23 @@ pub fn status_panel(status: Status) -> crate::overlay::Panel {
         Status::Finished { complete: false } => ("BENCHMARK".to_owned(), Tone::Rgb([235, 64, 52]), "Cut short. The run does not count."),
         Status::Saved { written: true } => ("REC".to_owned(), Tone::Heading, "Route saved."),
         Status::Saved { written: false } => ("REC".to_owned(), Tone::Rgb([235, 64, 52]), "Too short. Nothing saved."),
+        Status::Points { count } => (
+            format!("PATH  {count} point{}", if count == 1 { "" } else { "s" }),
+            Tone::Heading,
+            "F12 adds a point here. F11 starts the walk.",
+        ),
+        Status::Walking { point, of, meters } => (
+            format!("PATH  point {point} of {of}"),
+            Tone::Heading,
+            &*format!("{meters} m left. F11 stops."),
+        ),
+        Status::FarFromStart { meters } => (
+            "PATH".to_owned(),
+            Tone::Rgb([235, 64, 52]),
+            &*format!("Walk to the first point ({meters} m away)."),
+        ),
+        Status::Blocked => ("PATH".to_owned(), Tone::Rgb([235, 64, 52]), "Stuck. The run does not count."),
+        Status::NoCamera => ("PATH".to_owned(), Tone::Rgb([235, 64, 52]), "The camera is not readable in this build."),
     };
     let row = |text: String, tone| Row { band: Band::Plain, spans: vec![Span { column: 0, text, tone }] };
     Panel { columns: COLUMNS, rows: vec![row(head, tone), row(detail.to_owned(), Tone::Text)] }
@@ -590,5 +617,11 @@ mod tests {
         assert!(text(Status::Refused).contains("Not at the start point"));
         assert!(text(Status::Finished { complete: false }).contains("does not count"));
         assert!(text(Status::Saved { written: false }).contains("Nothing saved"));
+        assert!(text(Status::Points { count: 3 }).starts_with("PATH  3 points | "));
+        assert!(text(Status::Points { count: 1 }).starts_with("PATH  1 point | "));
+        assert!(text(Status::Walking { point: 3, of: 7, meters: 142 }).starts_with("PATH  point 3 of 7 | 142 m left"));
+        assert!(text(Status::FarFromStart { meters: 123 }).contains("Walk to the first point (123 m away)"));
+        assert!(text(Status::Blocked).contains("Stuck"));
+        assert!(text(Status::NoCamera).contains("not readable"));
     }
 }

@@ -55,6 +55,32 @@ static IS_ARMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::
 /// Set by `disarm`: the next poll lets go of everything the script holds.
 static RESET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Sticks an autopilot sets (left, right), on top of the host's.
+static DRIVE: std::sync::Mutex<Option<[(f32, f32); 2]>> = std::sync::Mutex::new(None);
+static IS_DRIVEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The autopilot's sticks from the next pad reading on; `None` hands both
+/// sticks back to the host.
+pub(super) fn drive(sticks: Option<[(f32, f32); 2]>) {
+    *DRIVE.lock().unwrap_or_else(|e| e.into_inner()) = sticks;
+    IS_DRIVEN.store(sticks.is_some(), std::sync::atomic::Ordering::Release);
+}
+
+fn driven() -> Option<[(f32, f32); 2]> {
+    if !IS_DRIVEN.load(std::sync::atomic::Ordering::Acquire) {
+        return None;
+    }
+    *DRIVE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// `pad` with both sticks replaced by the autopilot's, when it has any.
+fn with_drive(mut pad: PadState, sticks: Option<[(f32, f32); 2]>) -> PadState {
+    if let Some([(left_x, left_y), (right_x, right_y)]) = sticks {
+        (pad.left_x, pad.left_y, pad.right_x, pad.right_y) = (left_x, left_y, right_x, right_y);
+    }
+    pad
+}
+
 /// Ends a route: pending steps are dropped and every button, stick and
 /// trigger the script holds is let go, so a finished run leaves no input
 /// behind.
@@ -272,15 +298,18 @@ impl Scripted {
             self.sticks[0].unwrap_or((pad.left_x, pad.left_y)),
             self.sticks[1].unwrap_or((pad.right_x, pad.right_y)),
         ];
-        PadState {
-            buttons: pad.buttons | self.buttons,
-            left_trigger: self.triggers[0].unwrap_or(pad.left_trigger),
-            right_trigger: self.triggers[1].unwrap_or(pad.right_trigger),
-            left_x,
-            left_y,
-            right_x,
-            right_y,
-        }
+        with_drive(
+            PadState {
+                buttons: pad.buttons | self.buttons,
+                left_trigger: self.triggers[0].unwrap_or(pad.left_trigger),
+                right_trigger: self.triggers[1].unwrap_or(pad.right_trigger),
+                left_x,
+                left_y,
+                right_x,
+                right_y,
+            },
+            driven(),
+        )
     }
 }
 
@@ -349,7 +378,7 @@ fn process_start() -> Instant {
 /// slot 0; the host's alone when it is unset, unreadable or has a bad line.
 pub(super) fn wrap(host: Box<dyn Source>) -> Box<dyn Source> {
     let Some(path) = std::env::var_os("LARP_INPUT_SCRIPT").filter(|p| !p.is_empty()) else {
-        if std::env::var_os("LARP_BENCH_RUN").is_some_and(|p| !p.is_empty()) {
+        if ["LARP_BENCH_RUN", "LARP_BENCH_PATH"].iter().any(|k| std::env::var_os(k).is_some_and(|p| !p.is_empty())) {
             tracing::info!("benchmark: the input engine is ready for a route, pad slot 0 is connected");
             return Box::new(Scripted {
                 host,
@@ -416,6 +445,9 @@ mod tests {
         }
     }
 
+    /// The tests that arm, disarm or drive share statics; they run one at a time.
+    static STATICS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     fn scripted() -> Scripted {
         Scripted {
             host: Box::new(NoHost),
@@ -429,7 +461,17 @@ mod tests {
     }
 
     #[test]
+    fn a_drive_replaces_both_sticks_and_nothing_else() {
+        let pad = PadState { buttons: A, left_trigger: 0.4, left_x: 0.9, left_y: 0.9, right_x: -0.9, right_y: 0.1, ..PadState::default() };
+        assert_eq!(with_drive(pad, None), pad);
+        let driven = with_drive(pad, Some([(0.0, 1.0), (0.0, 0.0)]));
+        assert_eq!((driven.left_x, driven.left_y, driven.right_x, driven.right_y), (0.0, 1.0, 0.0, 0.0));
+        assert_eq!((driven.buttons, driven.left_trigger), (A, 0.4));
+    }
+
+    #[test]
     fn disarm_releases_everything_the_script_holds() {
+        let _serial = STATICS.lock().unwrap_or_else(|e| e.into_inner());
         let mut s = scripted();
         s.pending = vec![Step { when: When::Seconds(Duration::from_secs(60)), what: What::Down(B) }];
         s.buttons = A;
@@ -445,6 +487,7 @@ mod tests {
 
     #[test]
     fn arming_a_route_starts_from_a_clean_state() {
+        let _serial = STATICS.lock().unwrap_or_else(|e| e.into_inner());
         let mut s = scripted();
         s.buttons = A;
         s.sticks[0] = Some((0.0, 1.0));
@@ -456,6 +499,7 @@ mod tests {
 
     #[test]
     fn armed_steps_count_from_the_arm_moment_not_process_start() {
+        let _serial = STATICS.lock().unwrap_or_else(|e| e.into_inner());
         let long_ago = Instant::now().checked_sub(Duration::from_secs(60)).unwrap_or_else(Instant::now);
         let mut scripted = Scripted {
             host: Box::new(NoHost),

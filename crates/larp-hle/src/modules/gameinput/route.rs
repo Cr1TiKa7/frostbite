@@ -193,13 +193,13 @@ static BANNER_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
 static BANNER_SECOND: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
 
 /// Shows a closing message that goes away by itself.
-fn flash(status: Status) {
+pub(super) fn flash(status: Status) {
     larp_gpu::benchrun::show_status(status);
     *BANNER_UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now() + BANNER_HOLD);
 }
 
 /// Takes a closing message away once its time is up.
-fn banner_tick(now: Instant) {
+pub(super) fn banner_tick(now: Instant) {
     let mut until = BANNER_UNTIL.lock().unwrap_or_else(|e| e.into_inner());
     if until.is_some_and(|t| now >= t) {
         *until = None;
@@ -248,7 +248,7 @@ pub(super) fn observe(pad: &PadState, now: Instant) {
 pub(super) fn bench_key(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     static HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if record_path().is_none() && run_route().is_none() {
-        return keys;
+        return super::path::keys(keys);
     }
     let held = keys.iter().any(|k| k.virtual_key == BENCH_KEY);
     if HELD.swap(held, std::sync::atomic::Ordering::Relaxed) != held && held {
@@ -436,7 +436,7 @@ fn results_dir() -> Option<PathBuf> {
     Some(std::env::current_exe().ok()?.parent()?.join("benchmark-results"))
 }
 
-fn focused() -> bool {
+pub(super) fn focused() -> bool {
     use windows_sys::Win32::System::Threading::GetCurrentProcessId;
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
     let mut process = 0;
@@ -474,32 +474,38 @@ fn perform(action: Action, name: &str) {
         }
         Action::Finish { complete } => {
             script::disarm();
-            let settings = settings_from(
-                std::env::vars(),
-                crate::settings::output_size(),
-                larp_gpu::frame::configured_fps(),
-            );
-            READING.store(false, std::sync::atomic::Ordering::Relaxed);
-            let read = read_log().take();
-            match results_dir().map(|dir| larp_gpu::benchrun::finish(complete, &settings, &dir)) {
-                Some(Ok(path)) => {
-                    tracing::info!(path = %path.display(), complete, "benchmark: result written");
-                    if let Some(recorder) = read {
-                        let text = recorder.finish(name, "what the title read during the replay", "unknown", Vec::new());
-                        match std::fs::write(read_path(&path), text) {
-                            Ok(()) => tracing::info!(path = %read_path(&path).display(), "benchmark: pad read-back written"),
-                            Err(e) => tracing::warn!(%e, "benchmark: pad read-back not written"),
-                        }
-                    }
+            write_result(complete, name);
+        }
+    }
+}
+
+/// Ends a measured run: writes its files, shows the closing message and,
+/// if asked to, ends the game.
+pub(super) fn write_result(complete: bool, name: &str) {
+    let settings = settings_from(
+        std::env::vars(),
+        crate::settings::output_size(),
+        larp_gpu::frame::configured_fps(),
+    );
+    READING.store(false, std::sync::atomic::Ordering::Relaxed);
+    let read = read_log().take();
+    match results_dir().map(|dir| larp_gpu::benchrun::finish(complete, &settings, &dir)) {
+        Some(Ok(path)) => {
+            tracing::info!(path = %path.display(), complete, "benchmark: result written");
+            if let Some(recorder) = read {
+                let text = recorder.finish(name, "what the title read during the replay", "unknown", Vec::new());
+                match std::fs::write(read_path(&path), text) {
+                    Ok(()) => tracing::info!(path = %read_path(&path).display(), "benchmark: pad read-back written"),
+                    Err(e) => tracing::warn!(%e, "benchmark: pad read-back not written"),
                 }
-                Some(Err(e)) => tracing::warn!(%e, "benchmark: result not written"),
-                None => tracing::warn!("benchmark: no folder for the result"),
-            }
-            flash(Status::Finished { complete });
-            if complete && exit_wanted() {
-                crate::modules::lifecycle::end_title("benchmark finished", Box::new(|| {}));
             }
         }
+        Some(Err(e)) => tracing::warn!(%e, "benchmark: result not written"),
+        None => tracing::warn!("benchmark: no folder for the result"),
+    }
+    flash(Status::Finished { complete });
+    if complete && exit_wanted() {
+        crate::modules::lifecycle::end_title("benchmark finished", Box::new(|| {}));
     }
 }
 

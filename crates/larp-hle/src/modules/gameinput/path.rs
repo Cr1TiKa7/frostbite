@@ -8,6 +8,8 @@
 
 use std::time::{Duration, Instant};
 
+use super::KeyState;
+
 type V3 = [f32; 3];
 
 /// Where the camera is and which way it looks, from the title's camera
@@ -125,6 +127,11 @@ pub(super) fn format_path(path: &Path) -> String {
 /// A path file. A bad line is refused with its number, a file with fewer than
 /// two points with number 1.
 pub(super) fn parse_path(text: &str) -> Result<Path, (usize, String)> {
+    parse(text, 2)
+}
+
+/// [`parse_path`] with the fewest points a file may hold.
+fn parse(text: &str, fewest: usize) -> Result<Path, (usize, String)> {
     let mut path = Path { name: String::new(), start_point: String::new(), points: Vec::new() };
     for (index, line) in text.lines().enumerate() {
         let number = index + 1;
@@ -150,7 +157,7 @@ pub(super) fn parse_path(text: &str) -> Result<Path, (usize, String)> {
             path.points.push(Point { pos: [x, y, z], forward: [fx, fy, fz] });
         }
     }
-    if path.points.len() < 2 {
+    if path.points.len() < fewest {
         return Err((1, "a path needs at least two points".to_owned()));
     }
     Ok(path)
@@ -213,6 +220,50 @@ pub(super) fn near_start(pose: &Pose, path: &Path) -> Option<f32> {
     (d > START_RADIUS).then_some(d)
 }
 
+/// What a press of a path key asks for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Event {
+    Add,
+    Remove,
+    Toggle,
+}
+
+/// Which path keys were down at the last poll.
+#[derive(Default)]
+pub(super) struct Held {
+    f11: bool,
+    f12: bool,
+}
+
+const F11: u8 = 0x7A;
+const F12: u8 = 0x7B;
+
+fn shift(keys: &[KeyState]) -> bool {
+    keys.iter().any(|k| matches!(k.virtual_key, 0x10 | 0xA0 | 0xA1))
+}
+
+/// The presses since the last poll: F11 starts or stops, F12 adds a point,
+/// Shift+F12 removes the last one.
+pub(super) fn events(keys: &[KeyState], held: &mut Held) -> Vec<Event> {
+    let down = |vk: u8| keys.iter().any(|k| k.virtual_key == vk);
+    let (f11, f12) = (down(F11), down(F12));
+    let mut out = Vec::new();
+    if f11 && !held.f11 {
+        out.push(Event::Toggle);
+    }
+    if f12 && !held.f12 {
+        out.push(if shift(keys) { Event::Remove } else { Event::Add });
+    }
+    (held.f11, held.f12) = (f11, f12);
+    out
+}
+
+/// The path keys are the layer's, the title is not given them.
+pub(super) fn without_path_keys(mut keys: Vec<KeyState>) -> Vec<KeyState> {
+    keys.retain(|k| k.virtual_key != F11 && k.virtual_key != F12);
+    keys
+}
+
 pub(super) struct Autopilot {
     points: Vec<Point>,
     next: usize,
@@ -254,6 +305,220 @@ impl Autopilot {
             .map(|w| length(ground(sub(w[1].pos, w[0].pos), up)))
             .sum();
         Drive::Steer { steer, at: self.next, of: self.points.len(), meters_left: d + rest }
+    }
+}
+
+// ---- the session: the camera, the keys, the file and the measurement ----
+
+use std::path::PathBuf;
+use std::sync::{LazyLock, Mutex};
+
+use larp_gpu::benchrun::Status;
+
+use super::{route, script};
+
+/// The path file, when `LARP_BENCH_PATH` names one (and no input script plays).
+static FILE: LazyLock<Option<PathBuf>> = LazyLock::new(|| {
+    if std::env::var_os("LARP_INPUT_SCRIPT").is_some_and(|p| !p.is_empty()) {
+        return None;
+    }
+    std::env::var_os("LARP_BENCH_PATH").filter(|p| !p.is_empty()).map(PathBuf::from)
+});
+
+/// A walk in progress.
+struct Walk {
+    pilot: Autopilot,
+    name: String,
+    /// The second of the walk the banner shows.
+    shown: u64,
+    started: Instant,
+    /// Since when the camera cannot be read.
+    blind_since: Option<Instant>,
+}
+
+#[derive(Default)]
+struct Session {
+    held: Held,
+    walk: Option<Walk>,
+}
+
+static SESSION: Mutex<Option<Session>> = Mutex::new(None);
+
+fn session() -> std::sync::MutexGuard<'static, Option<Session>> {
+    SESSION.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn gains() -> Gains {
+    let read = |key: &str, default: f32| {
+        std::env::var(key).ok().and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(default)
+    };
+    let d = Gains::default();
+    Gains { yaw: read("LARP_BENCH_PATH_YAW", d.yaw), pitch: read("LARP_BENCH_PATH_PITCH", d.pitch) }
+}
+
+fn camera_pose() -> Option<Pose> {
+    larp_gpu::dlssfg::camera_now().and_then(|c| Pose::from_matrix(&c.matrix))
+}
+
+fn load_for_editing(file: &std::path::Path) -> Path {
+    let name = file.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+    let fresh = Path { name, start_point: "describe the start point here".to_owned(), points: Vec::new() };
+    match std::fs::read_to_string(file) {
+        Ok(text) => parse(&text, 0).unwrap_or_else(|(line, why)| {
+            tracing::warn!(line, why, "camera path: the file is not readable, a new path is started");
+            fresh
+        }),
+        Err(_) => fresh,
+    }
+}
+
+fn save(file: &std::path::Path, path: &Path) {
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Err(e) = std::fs::write(file, format_path(path)) {
+        tracing::warn!(path = %file.display(), %e, "camera path: not written");
+    }
+}
+
+fn edit(file: &std::path::Path, change: impl FnOnce(&mut Path, Pose)) {
+    let Some(pose) = camera_pose() else {
+        tracing::warn!("camera path: the title's camera cannot be read, no point is set");
+        route::flash(Status::NoCamera);
+        return;
+    };
+    let mut path = load_for_editing(file);
+    change(&mut path, pose);
+    save(file, &path);
+    tracing::info!(points = path.points.len(), "camera path: points");
+    route::flash(Status::Points { count: path.points.len() as u32 });
+}
+
+/// What the path keys do, and the keys the title keeps.
+pub(super) fn keys(keys: Vec<KeyState>) -> Vec<KeyState> {
+    let Some(file) = FILE.as_deref() else { return keys };
+    let mut slot = session();
+    let session = slot.get_or_insert_with(Session::default);
+    for event in events(&keys, &mut session.held) {
+        match event {
+            Event::Add if session.walk.is_none() => {
+                edit(file, |path, pose| path.points.push(Point { pos: pose.pos, forward: pose.forward }));
+            }
+            Event::Remove if session.walk.is_none() => edit(file, |path, _| {
+                path.points.pop();
+            }),
+            Event::Toggle => {
+                if session.walk.take().is_some() {
+                    script::drive(None);
+                    larp_gpu::benchrun::abort();
+                    route::flash(Status::Points { count: load_for_editing(file).points.len() as u32 });
+                    tracing::info!("camera path: stopped");
+                } else {
+                    session.walk = start(file);
+                }
+            }
+            _ => {}
+        }
+    }
+    drop(slot);
+    without_path_keys(keys)
+}
+
+/// F11 with no walk: reads the file again and starts, if the path is good, the
+/// camera is readable and it is near the first point.
+fn start(file: &std::path::Path) -> Option<Walk> {
+    let path = match std::fs::read_to_string(file).map_err(|e| (0, e.to_string())).and_then(|t| parse_path(&t)) {
+        Ok(path) => path,
+        Err((line, why)) => {
+            tracing::warn!(line, why, "camera path: not started");
+            route::flash(Status::Points { count: load_for_editing(file).points.len() as u32 });
+            return None;
+        }
+    };
+    let Some(pose) = camera_pose() else {
+        tracing::warn!("camera path: the title's camera cannot be read, not started");
+        route::flash(Status::NoCamera);
+        return None;
+    };
+    if let Some(meters) = near_start(&pose, &path) {
+        tracing::warn!(meters, "camera path: too far from the first point, not started");
+        route::flash(Status::FarFromStart { meters: meters.round() as u32 });
+        return None;
+    }
+    larp_gpu::benchrun::begin(&path.name);
+    let now = Instant::now();
+    tracing::info!(points = path.points.len(), name = %path.name, "camera path: the walk starts");
+    Some(Walk { pilot: Autopilot::new(path.points, gains(), now), name: path.name, shown: u64::MAX, started: now, blind_since: None })
+}
+
+/// Ends a walk: the sticks go back to the host, the result is written.
+fn finish(walk: Walk, complete: bool, why: Option<Status>) {
+    let name = walk.name.clone();
+    drop(walk);
+    script::drive(None);
+    route::write_result(complete, &name);
+    if let Some(why) = why {
+        route::flash(why);
+    }
+}
+
+/// Every poll: steers while a walk is going.
+pub(super) fn tick(now: Instant) {
+    if FILE.is_none() {
+        return;
+    }
+    route::banner_tick(now);
+    let mut slot = session();
+    let Some(state) = slot.as_mut() else { return };
+    let Some(mut walk) = state.walk.take() else { return };
+    drop(slot);
+    let ended = if !route::focused() {
+        tracing::warn!("camera path: the window lost the focus, the run is cut short");
+        Some((false, None))
+    } else if let Some(pose) = camera_pose() {
+        walk.blind_since = None;
+        match walk.pilot.tick(now, &pose) {
+            Drive::Steer { steer, at, of, meters_left } => {
+                script::drive(Some([steer.left, steer.right]));
+                let second = now.saturating_duration_since(walk.started).as_secs();
+                if walk.shown != second {
+                    walk.shown = second;
+                    larp_gpu::benchrun::show_status(Status::Walking {
+                        point: at as u32 + 1,
+                        of: of as u32,
+                        meters: meters_left.round() as u32,
+                    });
+                }
+                None
+            }
+            Drive::Done => Some((true, None)),
+            Drive::Blocked => {
+                tracing::warn!("camera path: no progress, the run is cut short");
+                Some((false, Some(Status::Blocked)))
+            }
+        }
+    } else {
+        let since = *walk.blind_since.get_or_insert(now);
+        (now.saturating_duration_since(since) > Duration::from_secs(5)).then(|| {
+            tracing::warn!("camera path: the camera was not readable for 5 s, the run is cut short");
+            (false, Some(Status::NoCamera))
+        })
+    };
+    match ended {
+        Some((complete, why)) => finish(walk, complete, why),
+        None => {
+            if let Some(state) = session().as_mut() {
+                state.walk = Some(walk);
+            }
+        }
+    }
+}
+
+/// The process is ending: a walk in progress is written as cut short.
+pub(super) fn on_exit() {
+    let walk = session().as_mut().and_then(|s| s.walk.take());
+    if let Some(walk) = walk {
+        finish(walk, false, None);
     }
 }
 
@@ -427,6 +692,41 @@ mod tests {
         for (t, y) in [(0.0, 0.0), (6.0, 2.0), (12.0, 4.0), (18.0, 6.0)] {
             assert!(matches!(b.tick(at(t), &zup([0.0, y, 0.0])), Drive::Steer { .. }), "t={t}");
         }
+    }
+
+    #[test]
+    fn a_path_with_fewer_than_two_points_loads_for_editing() {
+        assert_eq!(parse(&format_path(&Path { points: vec![point([1.0; 3], AHEAD)], ..sample() }), 0).unwrap().points.len(), 1);
+        assert_eq!(parse("", 0).unwrap().points.len(), 0);
+        assert!(parse("1 2 x 0 1 0\n", 0).is_err());
+    }
+
+    fn key(vk: u8) -> KeyState {
+        KeyState { virtual_key: vk, ..KeyState::default() }
+    }
+
+    const F11: u8 = 0x7A;
+    const F12: u8 = 0x7B;
+    const SHIFT: u8 = 0x10;
+
+    #[test]
+    fn the_path_keys_act_once_per_press_and_shift_f12_removes() {
+        let mut held = Held::default();
+        assert_eq!(events(&[], &mut held), vec![]);
+        assert_eq!(events(&[key(F12)], &mut held), vec![Event::Add]);
+        assert_eq!(events(&[key(F12)], &mut held), vec![], "a hold is one press");
+        assert_eq!(events(&[], &mut held), vec![]);
+        assert_eq!(events(&[key(SHIFT), key(F12)], &mut held), vec![Event::Remove]);
+        assert_eq!(events(&[], &mut held), vec![]);
+        assert_eq!(events(&[key(F11)], &mut held), vec![Event::Toggle]);
+        assert_eq!(events(&[key(F11), key(F12)], &mut held), vec![Event::Add], "F11 is still held");
+    }
+
+    #[test]
+    fn the_path_keys_are_taken_from_the_title() {
+        let keys = [key(F11), key(F12), key(0x41), key(SHIFT)];
+        let left: Vec<u8> = without_path_keys(keys.to_vec()).iter().map(|k| k.virtual_key).collect();
+        assert_eq!(left, vec![0x41, SHIFT]);
     }
 
     #[test]
