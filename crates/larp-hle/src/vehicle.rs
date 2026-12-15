@@ -130,6 +130,11 @@ pub enum Seat {
 }
 
 static BASE: AtomicUsize = AtomicUsize::new(0);
+
+/// The title's base address when it is the supported build, else 0.
+pub(crate) fn base() -> usize {
+    BASE.load(Ordering::Acquire)
+}
 static AC_AFTER: AtomicUsize = AtomicUsize::new(0);
 static AC_HOOKED: AtomicBool = AtomicBool::new(false);
 static KEYBOARD_DRIVING: AtomicBool = AtomicBool::new(false);
