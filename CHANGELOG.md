@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.4 - Benchmark route
 
 ### Benchmark route
-- A recorded route through the capital that plays by itself, with a Benchmark card on the System page, result files per run and `scripts/bench_compare.py` to compare two builds. See `docs/benchmark.md`.
+- A recorded route from the motel to the quarry plays by itself. The System page has a Benchmark card, each run writes result files, and `scripts/bench_compare.py` compares two builds. See `docs/benchmark.md`.
 - The benchmark ships its own saved game (`benchmark/save.zip`) and plays a fresh copy of it for every run in a separate data folder; the player's own saves are not touched.
-- `LARP_BENCH_RECORD` records a route (F11 starts and stops), `LARP_BENCH_RUN` plays one.
+- A banner at the top of the screen shows the recording (REC with the time) and the phases of a run.
+- `LARP_BENCH_RECORD` records a route (F11 starts and stops; start the launcher with it set and press Play), `LARP_BENCH_RUN` plays one.
 
 ## 0.1.3 - Rebased on upstream v0.7.5
 
