@@ -77,8 +77,9 @@ Chosen: A with a fingerprint. Pascal picked A on 2026-12-15.
 - Start is a hotkey press at the saved start point (semi automatic). The same
   hotkey press also starts the measured window; a short warm-up after it is
   excluded from the numbers.
-- The replay sets the diagnostics it needs itself (`LARP_SUBMIT_STAGES`,
-  `LARP_CARD_TIMES`, hitch threshold) so a run needs one switch.
+- The launcher sets the diagnostics a run needs (`LARP_SUBMIT_STAGES`,
+  `LARP_CARD_TIMES`, hitch threshold) together with `LARP_BENCH_RUN`, because the
+  layer reads those variables once at start. Started by hand, a run needs them set.
 - At route end the layer writes the files and, if `LARP_BENCH_EXIT=1`, closes the
   game.
 
