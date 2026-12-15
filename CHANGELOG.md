@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 - Shader check after an update
+
+- The System page no longer reports that files differ from the bundled shader pack after installing 0.1.1. The build now records the checksum of the shader pack it ships.
+- No other changes to the game.
+
 ## 0.1.1 - Upstream fixes and a new sidebar
 
 Based on upstream v0.7.3. The pull requests below are from `skuza-oss/vodka` and are not merged upstream yet. They pass the unit tests but were not measured or played in game.
