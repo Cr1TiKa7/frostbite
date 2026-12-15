@@ -270,6 +270,18 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_LIGHTING_PROF",
     "LARP_P11_SPLIT",
     "LARP_RT_PHASE_BOOST",
+    // The benchmark (`gameinput::route`, read by the input code only) and its
+    // stage timer (`submitzones`): a recording, a replay and a test run each
+    // set them, and each got a manifest of its own, so its first start made
+    // every pipeline's blob check again.
+    "LARP_BENCH_RUN",
+    "LARP_BENCH_EXIT",
+    "LARP_BENCH_RECORD",
+    "LARP_SUBMIT_STAGES",
+    // Submission grouping and DirectStorage threads: runtime layout.
+    "LARP_SEND_AS_PREPARED_MIN_WEIGHT",
+    "LARP_SEND_AS_PREPARED_PARTS",
+    "LARP_DSTORAGE_WORKERS",
 ];
 /// Nor do those with these prefixes.
 const RUNTIME_ONLY_PREFIXES: [&str; 3] = ["LARP_PRELOAD_", "LARP_LOG_", "LARP_FRAME_WARP"];
@@ -1042,6 +1054,25 @@ mod tests {
         ] {
             assert!(with(key).is_none(), "{key} must stay in the identity");
         }
+    }
+
+    #[test]
+    fn the_benchmark_and_its_timers_reuse_the_warm_manifest() {
+        let with = |vars: &[&str]| {
+            let mut p = parts();
+            p.env.extend(blob_env(vars.iter().map(|k| (OsString::from(k), OsString::from("1")))));
+            p.identity()
+        };
+        let plain = parts().identity();
+        for vars in [
+            &["LARP_BENCH_RUN"][..],
+            &["LARP_BENCH_RECORD"],
+            &["LARP_BENCH_RUN", "LARP_BENCH_EXIT", "LARP_SUBMIT_STAGES"],
+            &["LARP_SEND_AS_PREPARED_PARTS", "LARP_SEND_AS_PREPARED_MIN_WEIGHT", "LARP_DSTORAGE_WORKERS"],
+        ] {
+            assert_eq!(plain, with(vars), "{vars:?} must not start a manifest of its own");
+        }
+        assert_ne!(plain, with(&["LARP_RT"]), "LARP_RT still changes pipelines");
     }
 
     #[test]
