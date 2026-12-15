@@ -8,6 +8,20 @@
 - A banner at the top of the screen shows the recording (REC with the time) and the phases of a run.
 - `LARP_BENCH_RECORD` records a route (F11 starts and stops; start the launcher with it set and press Play), `LARP_BENCH_RUN` plays one.
 
+### Memory while shaders build
+- The shader and pipeline build now slows down only when about 340 MiB of memory are left (it was 2 GiB): to two workers below that, to one below about 170 MiB, and back to full above 512 MiB. There is less room for Windows and other programs while it builds, so close heavy programs before the first start after an update.
+- The benchmark's variables, the stage timer and the DirectStorage thread counts no longer give the warm pipeline manifest a new identity, so a benchmark run does not check every pipeline blob again.
+
+### Community pull requests (they pass the unit tests, not measured in game)
+- Upstream #2793 (warm manifest across DirectStorage tuning), #2796 (texture event stalls, pager decommit storms), #2784 (lighting and P11 split race), #2886, #2892, #2800, #2817 and #2855 (memory held by descriptor snapshots, ray tracing tables, read buffers, idle command lists and descriptor slots).
+- Upstream #2882: submit thread fast paths for copy batching, `small_send` and preludes. Off unless `VODKA_SMALL_FAST=1`.
+
+### Diagnostics
+- `LARP_SUBMIT_STAGES=1` also reports the parts of the `small_send` stage (readback wait, copies up, heap send, tile mappings).
+- `LARP_POSE_PROBE=1` logs where the player and the camera are, a first step towards a camera path benchmark.
+- A benchmark replay writes `bench-<time>.read.route`, what the title read, and `scripts/bench_inputcheck.py` compares it with the route.
+- The release notes say whether the shader cache of the last release survives (`vodka.exe config` prints a translator id).
+
 ## 0.1.3 - Rebased on upstream v0.7.5
 
 Frostbite now sits on upstream v0.7.5 (`skuza-oss/vodka` main of 15 December) instead of the older `gpu-experimental` code. Frostbite's own work and the community pull requests that upstream does not have yet were put on top. They pass the unit tests but were not measured or played in game.
