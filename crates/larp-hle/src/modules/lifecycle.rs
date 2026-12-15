@@ -345,11 +345,34 @@ pub fn wait_for_previous() {
     }
 }
 
+/// Training build for profile-guided optimization (`scripts/pgo.ps1`, rustc cfg
+/// `vodka_pgo_generate`): writes the profile counters, which `TerminateProcess`
+/// would skip, since it runs no `atexit` handler. Once only; waits at most five
+/// seconds for the disk.
+#[cfg(vodka_pgo_generate)]
+pub(super) fn flush_training_profile() {
+    unsafe extern "C" {
+        fn __llvm_profile_write_file() -> std::ffi::c_int;
+    }
+    static FLUSH: std::sync::Once = std::sync::Once::new();
+    FLUSH.call_once(|| {
+        let (send, receive) = std::sync::mpsc::channel();
+        let writer = std::thread::Builder::new().spawn(move || {
+            // SAFETY: only the training build links LLVM's profile runtime.
+            let _ = send.send(unsafe { __llvm_profile_write_file() });
+        });
+        let written = writer.is_ok() && receive.recv_timeout(Duration::from_secs(5)) == Ok(0);
+        tracing::info!(written, "pgo: training profile");
+    });
+}
+
 fn end() {
     // Release stiff DualSense triggers and stop pad rumble before ending.
     super::gameinput::shutdown();
     // Compiled host pipelines kept for the next run.
     larp_gpu::pipeline::save_pipeline_cache();
+    #[cfg(vodka_pgo_generate)]
+    flush_training_profile();
     // SAFETY: ends this process, as the console ends a suspended title.
     unsafe { TerminateProcess(GetCurrentProcess(), 0) };
 }

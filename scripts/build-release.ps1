@@ -26,6 +26,9 @@ SHA-256 supplied by that build, verified before and after packing.
 .PARAMETER BuildId
 Shared <commit12>-<yyyyMMddHHmmss> identity. Required for a fresh -WithLinux build.
 With -SkipBuild the staged Windows executables provide the identity.
+.PARAMETER PgoProfile
+A merged LLVM profile (.profdata from scripts/pgo.ps1) that vodka.exe is optimized with. The build is only
+faster for code the profile was recorded from, so record it again after larger changes.
 .PARAMETER TargetCpu
 Value of rustc's -C target-cpu for vodka.exe. Defaults to x86-64-v3 (any AVX2 CPU). A build for one
 known machine can name its core, for example znver3 for Ryzen 5000.
@@ -45,6 +48,7 @@ param(
     [string]$BuildId,
     [switch]$AllowDirty,
     [string]$TargetCpu = 'x86-64-v3',
+    [string]$PgoProfile,
     [switch]$Help
 )
 
@@ -252,6 +256,12 @@ function Get-ShaderPackHash($files) {
 }
 
 $repo = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
+if ($PgoProfile) {
+    $PgoProfile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($PgoProfile)
+    if ($PgoProfile -match '\s' -or -not (Test-Path -LiteralPath $PgoProfile -PathType Leaf) -or (Get-Item -LiteralPath $PgoProfile).Length -lt 1MB) {
+        throw "PgoProfile '$PgoProfile' is missing, under 1 MB or has a space in its path."
+    }
+}
 if (-not $TargetDir) { $TargetDir = Join-Path $repo 'target' }
 $TargetDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($TargetDir)
 $launcherTargetDir = Join-Path $TargetDir 'launcher'
@@ -368,7 +378,7 @@ if ($SkipBuild) {
     # vodka.exe: fat LTO and one codegen unit, as the published builds are.
     Invoke-Build $repo @{
         DXC = $dxc
-        RUSTFLAGS = "-C target-cpu=$TargetCpu"
+        RUSTFLAGS = "-C target-cpu=$TargetCpu" + $(if ($PgoProfile) { " -C profile-use=$PgoProfile" })
         CARGO_ENCODED_RUSTFLAGS = $null
         CARGO_TARGET_DIR = $TargetDir
         CARGO_PROFILE_RELEASE_LTO = 'fat'
