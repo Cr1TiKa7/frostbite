@@ -1787,7 +1787,8 @@ impl Hub {
             Default::default()
         };
         let chord = host_pad.buttons & (VIEW | MENU) == (VIEW | MENU) && menu_chord(&pads, hid_ps_pad);
-        let (pad, keys) = menu_input(host_pad, perf_key(keys), back, chord);
+        let (pad, keys) = menu_input(host_pad, perf_key(route::bench_key(keys)), back, chord);
+        route::observe(&pad, Instant::now());
         let events = self.state().poll(&self.devices, pad, keys);
         stats::polled();
         self.deliver(events);

@@ -205,6 +205,11 @@ impl Engine {
         }
     }
 
+    /// Drops a run or a check without writing anything.
+    pub fn abort(&mut self) {
+        self.state = State::Idle;
+    }
+
     pub fn feed(&mut self, sample: Sample) {
         match &mut self.state {
             State::Idle => {}
@@ -301,6 +306,15 @@ pub fn gate_result() -> Option<bool> {
 
 pub fn begin(label: &str) {
     with(|e| e.begin(label));
+}
+
+pub fn abort() {
+    with(Engine::abort);
+}
+
+/// Draws per second of the first `seconds` seconds of the run so far.
+pub fn take_fingerprint(seconds: u32) -> Vec<u32> {
+    with(|e| e.take_fingerprint(seconds))
 }
 
 /// Called for every presented frame. Costs one atomic load while idle.
@@ -480,5 +494,26 @@ mod tests {
         let json = e.finish(false, &[], &dir).unwrap();
         assert!(std::fs::read_to_string(json).unwrap().contains("\"complete\": false"));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn abort_ends_the_run_without_files() {
+        let dir = temp("abort");
+        let mut e = Engine::new();
+        e.begin("capital");
+        run_of(&mut e, 60);
+        e.abort();
+        assert!(!e.is_active());
+        assert!(e.finish(true, &[], &dir).is_err());
+        assert!(!dir.exists());
+    }
+
+    #[test]
+    fn the_fingerprint_is_read_from_the_run_so_far() {
+        let mut e = Engine::new();
+        e.begin("capital");
+        run_of(&mut e, 120); // 2 s
+        assert_eq!(e.take_fingerprint(10), vec![4000, 4000]);
+        assert!(Engine::new().take_fingerprint(10).is_empty());
     }
 }
