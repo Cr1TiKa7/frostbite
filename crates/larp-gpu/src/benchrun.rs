@@ -150,6 +150,170 @@ pub fn scene_matches(reference: &[u32], live_draws_median: u32) -> bool {
     live >= median * (100 - GATE_TOLERANCE_PERCENT) && live <= median * (100 + GATE_TOLERANCE_PERCENT)
 }
 
+enum State {
+    Idle,
+    /// Watching the scene before the route starts.
+    Gate { reference: Vec<u32>, collector: Collector },
+    Run { label: String, collector: Collector },
+}
+
+/// The measuring state machine. The process-wide one is behind the free
+/// functions below; tests drive their own.
+pub struct Engine {
+    state: State,
+}
+
+fn escape(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+impl Engine {
+    pub const fn new() -> Self {
+        Self { state: State::Idle }
+    }
+
+    pub fn is_active(&self) -> bool {
+        !matches!(self.state, State::Idle)
+    }
+
+    /// Begins the scene check; ignored while a check or a run is going.
+    pub fn start_gate(&mut self, reference: Vec<u32>) {
+        if matches!(self.state, State::Idle) {
+            self.state = State::Gate { reference, collector: Collector::default() };
+        }
+    }
+
+    /// `None` while the check collects, then once `Some(match)`, after which
+    /// the engine is idle again.
+    pub fn gate_result(&mut self) -> Option<bool> {
+        let State::Gate { reference, collector } = &self.state else { return None };
+        let micros: u64 = collector.samples.iter().map(|s| u64::from(s.dt_us)).sum();
+        if micros < u64::from(GATE_SECONDS) * 1_000_000 {
+            return None;
+        }
+        let mut draws: Vec<u32> = collector.samples.iter().map(|s| s.draws).collect();
+        let live = median(&mut draws).unwrap_or(0);
+        let matches = scene_matches(reference, live);
+        self.state = State::Idle;
+        Some(matches)
+    }
+
+    /// Starts a measured run; ignored while a check or a run is going.
+    pub fn begin(&mut self, label: &str) {
+        if matches!(self.state, State::Idle) {
+            self.state = State::Run { label: label.to_owned(), collector: Collector::default() };
+        }
+    }
+
+    pub fn feed(&mut self, sample: Sample) {
+        match &mut self.state {
+            State::Idle => {}
+            State::Gate { collector, .. } | State::Run { collector, .. } => collector.push(sample),
+        }
+    }
+
+    /// Draws per second of the first `seconds` seconds of the run so far.
+    pub fn take_fingerprint(&self, seconds: u32) -> Vec<u32> {
+        match &self.state {
+            State::Run { collector, .. } => collector.fingerprint(seconds),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Ends the run and writes `bench-<unix seconds>.csv` and `.json` into
+    /// `dir`; returns the json's path.
+    pub fn finish(
+        &mut self,
+        complete: bool,
+        settings: &[(String, String)],
+        dir: &std::path::Path,
+    ) -> std::io::Result<std::path::PathBuf> {
+        let State::Run { label, collector } = std::mem::replace(&mut self.state, State::Idle) else {
+            return Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no benchmark run is going"));
+        };
+        std::fs::create_dir_all(dir)?;
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let mut csv = String::from("second,frames,avg_ms,worst_ms,prep_ms,draws,hitches\n");
+        for r in collector.rows() {
+            csv += &format!(
+                "{},{},{:.3},{:.3},{:.3},{},{}\n",
+                r.second, r.frames, r.avg_ms, r.worst_ms, r.prep_ms, r.draws, r.hitches
+            );
+        }
+        let s = collector.summary(WARMUP_SECONDS);
+        let pairs: Vec<String> = settings
+            .iter()
+            .map(|(k, v)| format!("    \"{}\": \"{}\"", escape(k), escape(v)))
+            .collect();
+        let json = format!(
+            "{{\n  \"label\": \"{}\",\n  \"complete\": {complete},\n  \"frames\": {},\n  \"seconds\": {:.3},\n  \
+             \"avg_fps\": {:.3},\n  \"low1_fps\": {:.3},\n  \"low01_fps\": {:.3},\n  \"prep_ms\": {:.3},\n  \
+             \"hitches\": {},\n  \"making_frames\": {},\n  \"warmup_seconds\": {WARMUP_SECONDS},\n  \
+             \"settings\": {{\n{}\n  }}\n}}\n",
+            escape(&label),
+            s.frames,
+            s.seconds,
+            s.avg_fps,
+            s.low1_fps,
+            s.low01_fps,
+            s.prep_ms,
+            s.hitches,
+            s.making_frames,
+            pairs.join(",\n"),
+        );
+        let path = dir.join(format!("bench-{stamp}.json"));
+        std::fs::write(path.with_extension("csv"), csv)?;
+        std::fs::write(&path, json)?;
+        Ok(path)
+    }
+}
+
+impl Default for Engine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+static ENGINE: std::sync::Mutex<Engine> = std::sync::Mutex::new(Engine::new());
+static ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn with<R>(f: impl FnOnce(&mut Engine) -> R) -> R {
+    let mut engine = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
+    let r = f(&mut engine);
+    ACTIVE.store(engine.is_active(), std::sync::atomic::Ordering::Relaxed);
+    r
+}
+
+/// Whether a scene check or a run is going.
+pub fn active() -> bool {
+    ACTIVE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn start_gate(reference: Vec<u32>) {
+    with(|e| e.start_gate(reference));
+}
+
+pub fn gate_result() -> Option<bool> {
+    with(Engine::gate_result)
+}
+
+pub fn begin(label: &str) {
+    with(|e| e.begin(label));
+}
+
+/// Called for every presented frame. Costs one atomic load while idle.
+pub fn feed(dt_us: u32, draws: u32, prep_us: u32, making: bool) {
+    if active() {
+        with(|e| e.feed(Sample { dt_us, draws, prep_us, making }));
+    }
+}
+
+pub fn finish(complete: bool, settings: &[(String, String)], dir: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    with(|e| e.finish(complete, settings, dir))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,5 +391,94 @@ mod tests {
         assert!(scene_matches(&reference, 5880));
         assert!(!scene_matches(&reference, 5900));
         assert!(!scene_matches(&[], 4000));
+    }
+
+    fn temp(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("benchrun-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn run_of(engine: &mut Engine, seconds_of_frames: usize) {
+        for _ in 0..seconds_of_frames {
+            engine.feed(Sample { dt_us: 16_667, draws: 4000, prep_us: 8000, making: false });
+        }
+    }
+
+    #[test]
+    fn json_has_the_summary_and_the_settings() {
+        let dir = temp("json");
+        let mut e = Engine::new();
+        e.begin("capital");
+        run_of(&mut e, 600);
+        let json = e.finish(true, &[("frame_rate_cap".into(), "40".into())], &dir).unwrap();
+        let text = std::fs::read_to_string(json).unwrap();
+        assert!(text.contains("\"complete\": true"), "{text}");
+        assert!(text.contains("\"label\": \"capital\""), "{text}");
+        assert!(text.contains("\"frame_rate_cap\": \"40\""), "{text}");
+        assert!(text.contains("\"warmup_seconds\": 5"), "{text}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn csv_has_one_row_per_second_and_the_header() {
+        let dir = temp("csv");
+        let mut e = Engine::new();
+        e.begin("capital");
+        run_of(&mut e, 600);
+        let json = e.finish(true, &[], &dir).unwrap();
+        let text = std::fs::read_to_string(json.with_extension("csv")).unwrap();
+        let mut lines = text.lines();
+        assert_eq!(lines.next(), Some("second,frames,avg_ms,worst_ms,prep_ms,draws,hitches"));
+        assert_eq!(lines.count(), 10);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn feed_is_ignored_while_idle() {
+        let dir = temp("idle");
+        let mut e = Engine::new();
+        run_of(&mut e, 10);
+        assert!(!e.is_active());
+        assert!(e.finish(true, &[], &dir).is_err());
+    }
+
+    #[test]
+    fn begin_twice_keeps_the_first_run() {
+        let dir = temp("twice");
+        let mut e = Engine::new();
+        e.begin("first");
+        run_of(&mut e, 60);
+        e.begin("second");
+        let json = e.finish(true, &[], &dir).unwrap();
+        let text = std::fs::read_to_string(json).unwrap();
+        assert!(text.contains("\"label\": \"first\""), "{text}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn gate_waits_three_seconds_then_decides() {
+        let mut e = Engine::new();
+        e.start_gate(vec![4000; 5]);
+        run_of(&mut e, 120); // 2 s
+        assert_eq!(e.gate_result(), None);
+        run_of(&mut e, 60); // past 3 s
+        assert_eq!(e.gate_result(), Some(true));
+        assert_eq!(e.gate_result(), None, "decided once, then idle");
+        assert!(!e.is_active());
+        e.start_gate(vec![100; 5]);
+        run_of(&mut e, 200);
+        assert_eq!(e.gate_result(), Some(false));
+    }
+
+    #[test]
+    fn incomplete_run_is_marked_complete_false() {
+        let dir = temp("incomplete");
+        let mut e = Engine::new();
+        e.begin("capital");
+        run_of(&mut e, 120);
+        let json = e.finish(false, &[], &dir).unwrap();
+        assert!(std::fs::read_to_string(json).unwrap().contains("\"complete\": false"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
