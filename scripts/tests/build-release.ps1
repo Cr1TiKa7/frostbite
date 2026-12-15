@@ -55,6 +55,7 @@ try {
     Set-FixtureFile 'CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"
     $linux = @('linux/setup.sh', 'linux/run.sh', 'linux/common.sh', 'linux/README.md')
     foreach ($file in $linux) { Set-FixtureFile $file 'fixture' }
+    Set-FixtureFile 'benchmark/README.txt' 'fixture'
     Set-FixtureFile 'linux/build.sh' 'source only'
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\..\linux\package.py') -Destination (Join-Path $fixture 'linux\package.py')
     $rust = 'crates/larp-gpu/src/retired_shaders.rs'
@@ -157,6 +158,8 @@ try {
     try {
         $scripts = @($archive.Entries.FullName -like 'linux/*')
         if (Compare-Object $linux $scripts) { throw "Unexpected Linux files: $scripts" }
+        $bench = @($archive.Entries.FullName -like 'benchmark/*')
+        if (Compare-Object @('benchmark/README.txt') $bench) { throw "Unexpected benchmark files: $bench" }
         $shaders = @($archive.Entries.FullName -like 'shader-replace/*')
         $expected = @('shader-replace/bbbbbbbbbbbbbbbb.compute.dxil', "shader-replace/$shadow.dxil", $odName) + $sidecars
         if (Compare-Object $expected $shaders) {
