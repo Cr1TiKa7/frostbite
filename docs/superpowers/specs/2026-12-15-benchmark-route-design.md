@@ -1,6 +1,7 @@
 # Benchmark route: a recorded drive through the capital, replayed for A/B tests
 
 Status: proposed, waiting for approval. Written 2026-12-15 for Frostbite 0.1.x.
+Updated the same day: the route ships with the release (see Shipping).
 
 ## Intent and why
 
@@ -105,6 +106,33 @@ compare when settings differ, naming the setting.
 
 Second phase, after the layer and tool work: a section on the Test page with
 Record and Run N times, and a result view. Not needed to use the benchmark.
+
+## Shipping with the release
+
+Pascal wants the route to come with the release, so end users only press Play.
+
+- The route file (button and stick lines, no game data) lives in the release ZIP
+  under `benchmark/`, with a text file next to it that names the start point and
+  shows how to reach it (for example a screenshot and the way there).
+- The launcher shows a "Benchmark" button that starts the game with
+  `LARP_BENCH_RUN` pointing at the shipped route.
+- No save game is shipped. The project promises that its release contains no saves,
+  and a save is the game's user data. Pascal may hand a save out himself; the release
+  does not carry it.
+- The title has no way to reach a fixed point in the capital from any save, as far
+  as Pascal knows; "teleporting" would mean writing the player position in game
+  memory. That is approach B and stays out of the first version. Players walk to the
+  described start point once and press the start key.
+- The reference fingerprint (draws per frame of the first seconds, recorded with the
+  route) ships in the route file. Before the route starts, the layer compares the
+  live scene against it. If it does not match, the run is refused with the message
+  "not at the start point" and nothing is written. No false numbers.
+- Results of different machines are only comparable with equal settings, which the
+  result file lists. The benchmark does not change player settings.
+
+Spike afterwards, not part of the first version: find the player position in memory
+and teleport to the start point. Only worth it if walking to the start proves too
+unreliable for players.
 
 ## Constraints
 
