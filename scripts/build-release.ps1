@@ -436,6 +436,10 @@ $copies = [ordered]@{
     'licenses/D3D12MA-NOTICES.txt' = 'crates\larp-gpu\d3d12ma\NOTICES.txt'
     'licenses/VI-Ultrawide-CREDITS.txt' = 'crates\larp-ultrawide\CREDITS.txt'
 }
+# The recorded benchmark route ships once it exists in the checkout.
+if (Test-Path -LiteralPath (Join-Path $repo 'benchmark\capital.route') -PathType Leaf) {
+    $copies['benchmark/capital.route'] = 'benchmark\capital.route'
+}
 
 # A release folder where someone installed runtimes or copied personal data is in use.
 if (Test-Path -LiteralPath $release) {

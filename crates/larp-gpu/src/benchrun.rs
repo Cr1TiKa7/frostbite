@@ -248,6 +248,8 @@ impl Engine {
             );
         }
         let s = collector.summary(WARMUP_SECONDS);
+        // A run that never left the warm-up measured nothing.
+        let complete = complete && collector.rows().last().is_some_and(|r| r.second > WARMUP_SECONDS);
         let pairs: Vec<String> = settings
             .iter()
             .map(|(k, v)| format!("    \"{}\": \"{}\"", escape(k), escape(v)))
@@ -483,6 +485,17 @@ mod tests {
         e.start_gate(vec![100; 5]);
         run_of(&mut e, 200);
         assert_eq!(e.gate_result(), Some(false));
+    }
+
+    #[test]
+    fn a_run_shorter_than_the_warmup_is_marked_incomplete() {
+        let dir = temp("short");
+        let mut e = Engine::new();
+        e.begin("capital");
+        run_of(&mut e, 120); // 2 s, all of it warm-up
+        let json = e.finish(true, &[], &dir).unwrap();
+        assert!(std::fs::read_to_string(json).unwrap().contains("\"complete\": false"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

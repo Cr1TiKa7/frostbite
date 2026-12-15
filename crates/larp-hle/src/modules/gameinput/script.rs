@@ -52,6 +52,17 @@ const PRESS: Duration = Duration::from_millis(150);
 /// Steps handed over by a benchmark route (`arm`), taken by the next poll.
 static ARMED: std::sync::Mutex<Option<Vec<Step>>> = std::sync::Mutex::new(None);
 static IS_ARMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Set by `disarm`: the next poll lets go of everything the script holds.
+static RESET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Ends a route: pending steps are dropped and every button, stick and
+/// trigger the script holds is let go, so a finished run leaves no input
+/// behind.
+pub(super) fn disarm() {
+    *ARMED.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    IS_ARMED.store(false, std::sync::atomic::Ordering::Release);
+    RESET.store(true, std::sync::atomic::Ordering::Release);
+}
 
 /// Hands the script engine steps whose seconds count from now, not from the
 /// process start. Needs the engine, which `wrap` builds when `LARP_BENCH_RUN`
@@ -193,12 +204,25 @@ struct Scripted {
 }
 
 impl Scripted {
+    /// Drops the steps to come and lets go of everything held.
+    fn clear(&mut self) {
+        self.pending.clear();
+        self.buttons = 0;
+        self.releases.clear();
+        self.sticks = [None; 2];
+        self.triggers = [None; 2];
+    }
+
     /// Brings the script up to now: releases first, so a press made in this
     /// poll is seen down by at least one reading.
     fn advance(&mut self) {
         let now = Instant::now();
+        if RESET.swap(false, std::sync::atomic::Ordering::Acquire) {
+            self.clear();
+        }
         if IS_ARMED.swap(false, std::sync::atomic::Ordering::Acquire) {
             if let Some(steps) = ARMED.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                self.clear();
                 self.started = now;
                 self.pending = steps;
             }
@@ -376,7 +400,7 @@ pub(super) fn wrap(host: Box<dyn Source>) -> Box<dyn Source> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::gameinput::{KeyState, Rumbler};
+    use crate::modules::gameinput::{A, B, KeyState, Rumbler, X};
 
     struct NoHost;
 
@@ -390,6 +414,44 @@ mod tests {
         fn rumbler(&self) -> Rumbler {
             Box::new(|_, _| {})
         }
+    }
+
+    fn scripted() -> Scripted {
+        Scripted {
+            host: Box::new(NoHost),
+            started: Instant::now(),
+            pending: Vec::new(),
+            buttons: 0,
+            releases: Vec::new(),
+            sticks: [None; 2],
+            triggers: [None; 2],
+        }
+    }
+
+    #[test]
+    fn disarm_releases_everything_the_script_holds() {
+        let mut s = scripted();
+        s.pending = vec![Step { when: When::Seconds(Duration::from_secs(60)), what: What::Down(B) }];
+        s.buttons = A;
+        s.sticks[0] = Some((0.0, 1.0));
+        s.triggers[1] = Some(0.8);
+        s.releases.push((Instant::now() + Duration::from_secs(5), X));
+        disarm();
+        s.advance();
+        assert!(s.pending.is_empty());
+        assert_eq!((s.buttons, s.sticks, s.triggers), (0, [None; 2], [None; 2]));
+        assert!(s.releases.is_empty());
+    }
+
+    #[test]
+    fn arming_a_route_starts_from_a_clean_state() {
+        let mut s = scripted();
+        s.buttons = A;
+        s.sticks[0] = Some((0.0, 1.0));
+        arm(vec![Step { when: When::Seconds(Duration::from_secs(10)), what: What::Down(B) }]);
+        s.advance();
+        assert_eq!((s.buttons, s.sticks), (0, [None; 2]), "nothing left over from before");
+        assert_eq!(s.pending.len(), 1);
     }
 
     #[test]

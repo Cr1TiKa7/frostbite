@@ -80,6 +80,7 @@ pub(super) fn parse_route(text: &str) -> Result<Route, (usize, String)> {
         }
     }
     match fingerprint {
+        Some(_) if steps.is_empty() => Err((1, "the route has no steps".to_owned())),
         Some(fingerprint) if !fingerprint.is_empty() => Ok(Route { name, start_point, fingerprint, steps }),
         _ => Err((1, "no `# bench fingerprint:` line with draws per second".to_owned())),
     }
@@ -92,6 +93,8 @@ const MOVE: f32 = 0.02;
 /// Turns the pad state the title reads, sampled every poll, into steps.
 pub(super) struct Recorder {
     start: Instant,
+    /// When the last sample was taken, since the start.
+    last: Duration,
     /// What the steps so far add up to.
     written: PadState,
     steps: Vec<Step>,
@@ -99,11 +102,12 @@ pub(super) struct Recorder {
 
 impl Recorder {
     pub(super) fn new(start: Instant) -> Self {
-        Self { start, written: PadState::default(), steps: Vec::new() }
+        Self { start, last: Duration::ZERO, written: PadState::default(), steps: Vec::new() }
     }
 
     pub(super) fn observe(&mut self, pad: &PadState, now: Instant) {
-        let when = When::Seconds(now.saturating_duration_since(self.start));
+        self.last = now.saturating_duration_since(self.start);
+        let when = When::Seconds(self.last);
         let mut push = |what| self.steps.push(Step { when, what });
         let changed = pad.buttons ^ self.written.buttons;
         for bit in (0..32).map(|i| 1u32 << i).filter(|bit| changed & bit != 0) {
@@ -131,7 +135,27 @@ impl Recorder {
     }
 
     /// The route file's text.
-    pub(super) fn finish(self, name: &str, start_point: &str, build: &str, fingerprint: Vec<u32>) -> String {
+    /// What is still held when recording stops is let go at the last sample,
+    /// so the replay does not hold it on for ever.
+    pub(super) fn finish(mut self, name: &str, start_point: &str, build: &str, fingerprint: Vec<u32>) -> String {
+        let when = When::Seconds(self.last);
+        let w = self.written;
+        let mut release = |what| self.steps.push(Step { when, what });
+        for bit in (0..32).map(|i| 1u32 << i).filter(|bit| w.buttons & bit != 0) {
+            release(What::Up(bit));
+        }
+        if w.left_x != 0.0 || w.left_y != 0.0 {
+            release(What::Stick(0, 0.0, 0.0));
+        }
+        if w.right_x != 0.0 || w.right_y != 0.0 {
+            release(What::Stick(1, 0.0, 0.0));
+        }
+        if w.left_trigger != 0.0 {
+            release(What::Trigger(0, 0.0));
+        }
+        if w.right_trigger != 0.0 {
+            release(What::Trigger(1, 0.0));
+        }
         let route = Route { name: name.to_owned(), start_point: start_point.to_owned(), fingerprint, steps: self.steps };
         format_route(&route, build)
     }
@@ -306,12 +330,12 @@ fn settings_from(
     cap: Option<u32>,
 ) -> Vec<(String, String)> {
     let mut pairs: Vec<(String, String)> = env
-        .filter(|(k, v)| {
-            k.starts_with("LARP_")
-                && !k.starts_with("LARP_BENCH_")
-                && k != "LARP_INPUT_SCRIPT"
-                && !v.contains('\\')
-                && !v.contains('/')
+        .filter(|(k, _)| k.starts_with("LARP_") && !k.starts_with("LARP_BENCH_") && k != "LARP_INPUT_SCRIPT")
+        .map(|(k, v)| {
+            // A path counts by its file name: two different files differ,
+            // and no folder of the user's ends up in a shared result.
+            let name = v.rsplit(['\\', '/']).find(|part| !part.is_empty()).unwrap_or("");
+            (k, if v.contains(['\\', '/']) { name.to_owned() } else { v })
         })
         .collect();
     pairs.sort();
@@ -387,6 +411,7 @@ fn perform(action: Action, name: &str) {
             tracing::info!("benchmark: the route runs");
         }
         Action::Finish { complete } => {
+            script::disarm();
             let settings = settings_from(
                 std::env::vars(),
                 crate::settings::output_size(),
@@ -479,6 +504,13 @@ mod tests {
     }
 
     #[test]
+    fn a_route_without_steps_is_refused() {
+        let err = parse_route("# bench fingerprint: 4800\n").unwrap_err();
+        assert_eq!(err.0, 1);
+        assert!(err.1.contains("no steps"), "{}", err.1);
+    }
+
+    #[test]
     fn missing_fingerprint_is_refused_with_line_one() {
         let err = parse_route("0.500s down A\n").unwrap_err();
         assert_eq!(err.0, 1);
@@ -551,7 +583,7 @@ mod tests {
             r.observe(&pad(0, (0.5, 0.0), (0.0, 0.0)), at(200));
             r.observe(&pad(0, (0.51, 0.0), (0.0, 0.0)), at(300));
             r.observe(&pad(0, (0.53, 0.0), (0.0, 0.0)), at(400));
-            assert_eq!(lines(r), ["0.200s stick l 0.5 0", "0.400s stick l 0.53 0"]);
+            assert_eq!(lines(r), ["0.200s stick l 0.5 0", "0.400s stick l 0.53 0", "0.400s stick l 0 0"]);
         }
 
         #[test]
@@ -564,12 +596,34 @@ mod tests {
         }
 
         #[test]
+        fn finish_releases_what_is_still_held() {
+            let t0 = Instant::now();
+            let mut r = Recorder::new(t0);
+            let mut held = pad(A, (0.0, 1.0), (0.0, 0.8));
+            held.right_x = 0.5;
+            r.observe(&held, t0 + Duration::from_millis(100));
+            assert_eq!(
+                lines(r),
+                [
+                    "0.100s down A",
+                    "0.100s stick l 0 1",
+                    "0.100s stick r 0.5 0",
+                    "0.100s trigger r 0.8",
+                    "0.100s up A",
+                    "0.100s stick l 0 0",
+                    "0.100s stick r 0 0",
+                    "0.100s trigger r 0",
+                ]
+            );
+        }
+
+        #[test]
         fn trigger_changes_follow_the_same_step_rule() {
             let t0 = Instant::now();
             let mut r = Recorder::new(t0);
             r.observe(&pad(0, (0.0, 0.0), (0.0, 0.015)), t0 + Duration::from_millis(100));
             r.observe(&pad(0, (0.0, 0.0), (0.0, 0.8)), t0 + Duration::from_millis(200));
-            assert_eq!(lines(r), ["0.200s trigger r 0.8"]);
+            assert_eq!(lines(r), ["0.200s trigger r 0.8", "0.200s trigger r 0"]);
         }
     }
 
@@ -648,15 +702,22 @@ mod tests {
                     ("LARP_THIN_THREADS", "6"),
                     ("LARP_BENCH_RUN", "C:\\Users\\me\\capital.route"),
                     ("LARP_SHADER_REPLACE", "C:\\game\\shader-replace"),
+                    ("LARP_DLSS_PATH", "C:/game/dlss/nvngx_dlss.dll"),
                     ("LARP_CARD_TIMES", "1"),
                 ]),
                 Some((1920, 1080)),
                 Some(40),
             );
             let keys: Vec<&str> = got.iter().map(|(k, _)| k.as_str()).collect();
-            assert_eq!(keys, ["LARP_CARD_TIMES", "LARP_THIN_THREADS", "frame_rate_cap", "output_resolution"]);
-            assert_eq!(got[2].1, "40");
-            assert_eq!(got[3].1, "1920x1080");
+            assert_eq!(
+                keys,
+                ["LARP_CARD_TIMES", "LARP_DLSS_PATH", "LARP_SHADER_REPLACE", "LARP_THIN_THREADS", "frame_rate_cap", "output_resolution"]
+            );
+            let value = |key: &str| got.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str());
+            assert_eq!(value("LARP_DLSS_PATH"), Some("nvngx_dlss.dll"), "a path counts by its file name");
+            assert_eq!(value("LARP_SHADER_REPLACE"), Some("shader-replace"));
+            assert_eq!(value("frame_rate_cap"), Some("40"));
+            assert_eq!(value("output_resolution"), Some("1920x1080"));
         }
 
         #[test]

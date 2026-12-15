@@ -1789,7 +1789,6 @@ impl Hub {
         };
         let chord = host_pad.buttons & (VIEW | MENU) == (VIEW | MENU) && menu_chord(&pads, hid_ps_pad);
         let (pad, keys) = menu_input(host_pad, perf_key(route::bench_key(keys)), back, chord);
-        route::observe(&pad, Instant::now());
         route::play_tick(Instant::now());
         let events = self.state().poll(&self.devices, pad, keys);
         stats::polled();
@@ -1856,7 +1855,9 @@ impl State {
             note_input(LastInput::KeyboardMouse);
         }
         let typed = self.taps.poll(typed, retain_taps, now);
-        self.update(devices, PAD, Some(Value::Pad(with_keys(pad, &typed))), now, &mut events);
+        let merged = with_keys(pad, &typed);
+        route::observe(&merged, Instant::now());
+        self.update(devices, PAD, Some(Value::Pad(merged)), now, &mut events);
         self.update(devices, KEYBOARD, Some(Value::Keys(keys)), now, &mut events);
         events
     }
