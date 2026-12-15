@@ -72,8 +72,9 @@ Start the game with `LARP_BENCH_PATH` set to a file (not together with `LARP_BEN
 
 - **F12** sets a point at the camera (position and view). **Shift+F12** removes the last point. The file is written
   after every change. A banner at the top shows the number of points.
-- **F11** starts the walk: the file is read again, so a change counts at once. The camera must be within 15 m of the
-  first point, else the banner says how far away it is. F11 again stops the walk.
+- **F11** starts the run from wherever you stand: the file is read again, so a change counts at once. The autopilot
+  first walks to the first point (banner "Going to the first point", nothing is measured yet); within 3 m of it the
+  measured run starts. F11 again stops, in either part.
 - During the walk the banner shows the point and the meters left. A point counts as reached within 3 m. A walk that
   gains less than 1 m in 8 s ends as "Stuck" and does not count. The last point ends the run, which writes
   `benchmark-results/bench-<time>.json` and `.csv` like a route run.

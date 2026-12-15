@@ -68,8 +68,6 @@ pub(super) enum Drive {
 
 /// A point counts as reached within this distance on the ground.
 pub(super) const REACH: f32 = 3.0;
-/// The run may start within this distance of the first point.
-pub(super) const START_RADIUS: f32 = 15.0;
 /// No progress of `PROGRESS` in `STUCK` ends the run as blocked.
 const PROGRESS: f32 = 1.0;
 const STUCK: Duration = Duration::from_secs(8);
@@ -211,15 +209,6 @@ pub(super) fn steer(pose: &Pose, up: V3, target: &Point, last: bool, gains: Gain
     }
 }
 
-/// `Some(distance)` when the camera is too far from the path's first point to
-/// start (on the ground), `None` when it may start.
-pub(super) fn near_start(pose: &Pose, path: &Path) -> Option<f32> {
-    let up = world_up(pose);
-    let first = path.points.first()?;
-    let d = length(ground(sub(first.pos, pose.pos), up));
-    (d > START_RADIUS).then_some(d)
-}
-
 /// What a press of a path key asks for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Event {
@@ -280,6 +269,12 @@ impl Autopilot {
         Self { points, next: 1, gains, up: None, best: f32::MAX, since: now }
     }
 
+    /// A walk to one point, from wherever the camera is: the way to a path's
+    /// first point before the measured run starts.
+    pub(super) fn to_point(point: Point, gains: Gains, now: Instant) -> Self {
+        Self { points: vec![point], next: 0, gains, up: None, best: f32::MAX, since: now }
+    }
+
     pub(super) fn tick(&mut self, now: Instant, pose: &Pose) -> Drive {
         let up = *self.up.get_or_insert_with(|| world_up(pose));
         let on_ground = |p: &Point| length(ground(sub(p.pos, pose.pos), up));
@@ -328,6 +323,10 @@ static FILE: LazyLock<Option<PathBuf>> = LazyLock::new(|| {
 /// A walk in progress.
 struct Walk {
     pilot: Autopilot,
+    /// The path; while `approach` is set the pilot walks to its first point
+    /// and nothing is measured yet.
+    path: Path,
+    approach: bool,
     name: String,
     /// The second of the walk the banner shows.
     shown: u64,
@@ -424,8 +423,9 @@ pub(super) fn keys(keys: Vec<KeyState>) -> Vec<KeyState> {
     without_path_keys(keys)
 }
 
-/// F11 with no walk: reads the file again and starts, if the path is good, the
-/// camera is readable and it is near the first point.
+/// F11 with no walk: reads the file again and starts, if the path is good and
+/// the camera is readable. The autopilot first goes to the first point, from
+/// wherever the camera is; the measured run starts there.
 fn start(file: &std::path::Path) -> Option<Walk> {
     let path = match std::fs::read_to_string(file).map_err(|e| (0, e.to_string())).and_then(|t| parse_path(&t)) {
         Ok(path) => path,
@@ -435,28 +435,25 @@ fn start(file: &std::path::Path) -> Option<Walk> {
             return None;
         }
     };
-    let Some(pose) = camera_pose() else {
+    if camera_pose().is_none() {
         tracing::warn!("camera path: the title's camera cannot be read, not started");
         route::flash(Status::NoCamera);
         return None;
-    };
-    if let Some(meters) = near_start(&pose, &path) {
-        tracing::warn!(meters, "camera path: too far from the first point, not started");
-        route::flash(Status::FarFromStart { meters: meters.round() as u32 });
-        return None;
     }
-    larp_gpu::benchrun::begin(&path.name);
     let now = Instant::now();
-    tracing::info!(points = path.points.len(), name = %path.name, "camera path: the walk starts");
-    Some(Walk { pilot: Autopilot::new(path.points, gains(), now), name: path.name, shown: u64::MAX, started: now, blind_since: None })
+    tracing::info!(points = path.points.len(), name = %path.name, "camera path: going to the first point");
+    let pilot = Autopilot::to_point(path.points[0], gains(), now);
+    Some(Walk { pilot, name: path.name.clone(), path, approach: true, shown: u64::MAX, started: now, blind_since: None })
 }
 
 /// Ends a walk: the sticks go back to the host, the result is written.
 fn finish(walk: Walk, complete: bool, why: Option<Status>) {
-    let name = walk.name.clone();
+    let (name, measured) = (walk.name.clone(), !walk.approach);
     drop(walk);
     script::drive(None);
-    route::write_result(complete, &name);
+    if measured {
+        route::write_result(complete, &name);
+    }
     if let Some(why) = why {
         route::flash(why);
     }
@@ -483,12 +480,21 @@ pub(super) fn tick(now: Instant) {
                 let second = now.saturating_duration_since(walk.started).as_secs();
                 if walk.shown != second {
                     walk.shown = second;
-                    larp_gpu::benchrun::show_status(Status::Walking {
-                        point: at as u32 + 1,
-                        of: of as u32,
-                        meters: meters_left.round() as u32,
+                    let meters = meters_left.round() as u32;
+                    larp_gpu::benchrun::show_status(if walk.approach {
+                        Status::Approaching { meters }
+                    } else {
+                        Status::Walking { point: at as u32 + 1, of: of as u32, meters }
                     });
                 }
+                None
+            }
+            Drive::Done if walk.approach => {
+                // At the first point: the measured run starts here.
+                tracing::info!(name = %walk.name, "camera path: at the first point, the run starts");
+                larp_gpu::benchrun::begin(&walk.name);
+                walk.pilot = Autopilot::new(walk.path.points.clone(), gains(), now);
+                (walk.approach, walk.started, walk.shown) = (false, now, u64::MAX);
                 None
             }
             Drive::Done => Some((true, None)),
@@ -730,10 +736,24 @@ mod tests {
     }
 
     #[test]
-    fn a_start_is_allowed_only_near_the_first_point() {
-        let path = sample();
-        assert!(near_start(&zup([5.0, 5.0, 1.0]), &path).is_none());
-        let far = near_start(&zup([100.0, 0.0, 1.0]), &path).unwrap();
-        assert!((far - 100.0).abs() < 0.01);
+    fn the_approach_walks_to_the_first_point_from_anywhere_and_is_done_there() {
+        let first = point([0.0, 0.0, 0.0], AHEAD);
+        let mut a = Autopilot::to_point(first, Gains::default(), at(0.0));
+        match a.tick(at(0.1), &zup([0.0, -120.0, 0.0])) {
+            Drive::Steer { steer, at, of, meters_left } => {
+                assert_eq!((at, of), (0, 1));
+                assert!((meters_left - 120.0).abs() < 0.01, "{meters_left}");
+                assert!(steer.left.1 > 0.99, "{steer:?}");
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(a.tick(at(30.0), &zup([0.0, -2.0, 0.0])), Drive::Done);
+        // Already standing there: done at once.
+        let mut b = Autopilot::to_point(first, Gains::default(), at(0.0));
+        assert_eq!(b.tick(at(0.1), &zup([1.0, 1.0, 0.0])), Drive::Done);
+        // Stuck on the way is blocked like on the path.
+        let mut c = Autopilot::to_point(first, Gains::default(), at(0.0));
+        assert!(matches!(c.tick(at(0.0), &zup([0.0, -50.0, 0.0])), Drive::Steer { .. }));
+        assert_eq!(c.tick(at(9.0), &zup([0.0, -50.0, 0.0])), Drive::Blocked);
     }
 }

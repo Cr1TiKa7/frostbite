@@ -349,8 +349,8 @@ pub enum Status {
     Points { count: u32 },
     /// The autopilot walks to point `point` (1 based) of `of`.
     Walking { point: u32, of: u32, meters: u32 },
-    /// A path start was refused: the camera is too far from the first point.
-    FarFromStart { meters: u32 },
+    /// The autopilot goes to the path's first point before the run starts.
+    Approaching { meters: u32 },
     /// The autopilot got stuck.
     Blocked,
     /// The title's camera cannot be read in this build.
@@ -384,10 +384,10 @@ pub fn status_panel(status: Status) -> crate::overlay::Panel {
             Tone::Heading,
             &*format!("{meters} m left. F11 stops."),
         ),
-        Status::FarFromStart { meters } => (
+        Status::Approaching { meters } => (
             "PATH".to_owned(),
-            Tone::Rgb([235, 64, 52]),
-            &*format!("Walk to the first point ({meters} m away)."),
+            Tone::Heading,
+            &*format!("Going to the first point, {meters} m. F11 stops."),
         ),
         Status::Blocked => ("PATH".to_owned(), Tone::Rgb([235, 64, 52]), "Stuck. The run does not count."),
         Status::NoCamera => ("PATH".to_owned(), Tone::Rgb([235, 64, 52]), "The camera is not readable in this build."),
@@ -620,7 +620,7 @@ mod tests {
         assert!(text(Status::Points { count: 3 }).starts_with("PATH  3 points | "));
         assert!(text(Status::Points { count: 1 }).starts_with("PATH  1 point | "));
         assert!(text(Status::Walking { point: 3, of: 7, meters: 142 }).starts_with("PATH  point 3 of 7 | 142 m left"));
-        assert!(text(Status::FarFromStart { meters: 123 }).contains("Walk to the first point (123 m away)"));
+        assert!(text(Status::Approaching { meters: 123 }).contains("Going to the first point, 123 m"));
         assert!(text(Status::Blocked).contains("Stuck"));
         assert!(text(Status::NoCamera).contains("not readable"));
     }

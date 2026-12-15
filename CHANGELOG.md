@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Camera path
-- With `LARP_BENCH_PATH=<file>` set (no route variable), F12 sets a camera point where the camera stands, Shift+F12 removes the last one and F11 walks the character along the points with the sticks, measured like a route run. The file is read again at each start, so a path can be changed and tried without restarting the game. See `docs/benchmark.md`.
+- With `LARP_BENCH_PATH=<file>` set (no route variable), F12 sets a camera point where the camera stands, Shift+F12 removes the last one and F11 walks the character to the first point from wherever it stands, then along the points with the sticks, measured like a route run from the first point on. The file is read again at each start, so a path can be changed and tried without restarting the game. See `docs/benchmark.md`.
 
 ## 0.1.4 - Benchmark route
 
