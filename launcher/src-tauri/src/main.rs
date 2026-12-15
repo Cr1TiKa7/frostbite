@@ -362,8 +362,8 @@ async fn benchmark_start(app: AppHandle, state: State<'_, Launcher>, config: Con
         let mut config = config;
         // With a pinned save every run plays its own copy of it, in a data
         // folder beside the real one; the real saves stay as they are.
-        if let Some(pinned) = benchrun::pinned_save(&state.base) {
-            config.paths.data_dir = reply(benchrun::prepare_data(&config.paths.data_dir, &pinned))?;
+        if let Some(dir) = reply(benchrun::pinned_data_dir(&state.base, &config.paths.data_dir))? {
+            config.paths.data_dir = dir;
         }
         reply(benchrun::arm(&state.base))?;
         let result = launch_process(app, &state, Some(config), process::Kind::Play, Values::default());
@@ -429,8 +429,20 @@ async fn start_process(
     changes: Values,
 ) -> Reply<()> {
     let state = state.inner().clone();
-    async_runtime::spawn_blocking(move || launch_process(app, &state, Some(config), kind, changes))
-        .await.map_err(|e| e.to_string())?
+    async_runtime::spawn_blocking(move || {
+        let mut config = config;
+        // Recording the benchmark route (the launcher was started with
+        // LARP_BENCH_RECORD set): Play starts from the same pinned save the
+        // benchmark uses, so the route's start is the same place.
+        if kind == process::Kind::Play && std::env::var_os("LARP_BENCH_RECORD").is_some() {
+            if let Some(dir) = reply(benchrun::pinned_data_dir(&state.base, &config.paths.data_dir))? {
+                config.paths.data_dir = dir;
+            }
+        }
+        launch_process(app, &state, Some(config), kind, changes)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn launch_process(

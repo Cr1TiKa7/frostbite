@@ -104,6 +104,13 @@ pub(crate) fn prepare_data(real: &Path, pinned: &Path) -> Result<PathBuf> {
     Ok(dir)
 }
 
+/// The data folder a benchmark (or a recording of its route) plays with: a
+/// fresh copy of the pinned save beside the real one, or `None` without a
+/// pinned save (the real data folder is then used as it is).
+pub(crate) fn pinned_data_dir(base: &Path, real: &Path) -> Result<Option<PathBuf>> {
+    pinned_save(base).map(|pinned| prepare_data(real, &pinned)).transpose()
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Info {
@@ -306,6 +313,20 @@ mod tests {
         // The real data is untouched.
         assert_eq!(fs::read_to_string(real.join("7952987A/saves/0009000000000001/live/state")).unwrap(), "live");
         assert!(!real.join("7952987A/saves/0009000000000001/p").exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_data_folder_is_swapped_only_when_a_save_is_pinned() {
+        let root = temp("swap");
+        let base = root.join("game");
+        let real = root.join("data");
+        fs::create_dir_all(&real).unwrap();
+        assert_eq!(pinned_data_dir(&base, &real).unwrap(), None);
+        save_zip(&base.join("benchmark/save.zip"), &[("0009000000000001/p/f", "pinned")]);
+        let dir = pinned_data_dir(&base, &real).unwrap().unwrap();
+        assert_eq!(dir, root.join("data-benchmark"));
+        assert!(dir.join("7952987A/saves/0009000000000001/p/f").is_file());
         let _ = fs::remove_dir_all(root);
     }
 
