@@ -330,6 +330,55 @@ pub fn finish(complete: bool, settings: &[(String, String)], dir: &std::path::Pa
     with(|e| e.finish(complete, settings, dir))
 }
 
+/// What the on-screen banner says about the benchmark.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    /// A route is being recorded; the seconds so far.
+    Recording { seconds: u64 },
+    /// The scene is being compared with the route's start.
+    Checking,
+    /// The route plays and is measured.
+    Running,
+    /// The scene did not match the route's start.
+    Refused,
+    /// A run ended, whole or cut short.
+    Finished { complete: bool },
+    /// A recording ended; whether a route was written.
+    Saved { written: bool },
+}
+
+/// The banner's panel for a status.
+pub fn status_panel(status: Status) -> crate::overlay::Panel {
+    use crate::overlay::{Band, Panel, Row, Span, Tone};
+    const COLUMNS: u16 = 44;
+    let (head, tone, detail) = match status {
+        Status::Recording { seconds } => (
+            format!("REC  {}:{:02}", seconds / 60, seconds % 60),
+            Tone::Rgb([235, 64, 52]),
+            "Recording the benchmark route. F11 stops.",
+        ),
+        Status::Checking => ("BENCHMARK".to_owned(), Tone::Heading, "Checking the start point. Stand still."),
+        Status::Running => ("BENCHMARK".to_owned(), Tone::Heading, "The route is running. Do not switch windows."),
+        Status::Refused => ("BENCHMARK".to_owned(), Tone::Rgb([235, 64, 52]), "Not at the start point. Nothing is measured."),
+        Status::Finished { complete: true } => ("BENCHMARK".to_owned(), Tone::Heading, "Done. The result is written."),
+        Status::Finished { complete: false } => ("BENCHMARK".to_owned(), Tone::Rgb([235, 64, 52]), "Cut short. The run does not count."),
+        Status::Saved { written: true } => ("REC".to_owned(), Tone::Heading, "Route saved."),
+        Status::Saved { written: false } => ("REC".to_owned(), Tone::Rgb([235, 64, 52]), "Too short. Nothing saved."),
+    };
+    let row = |text: String, tone| Row { band: Band::Plain, spans: vec![Span { column: 0, text, tone }] };
+    Panel { columns: COLUMNS, rows: vec![row(head, tone), row(detail.to_owned(), Tone::Text)] }
+}
+
+/// Shows the banner at the top of the output from the next present on.
+pub fn show_status(status: Status) {
+    crate::overlay::show_at_top(status_panel(status));
+}
+
+/// Takes the banner away.
+pub fn hide_status() {
+    crate::overlay::hide_top();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -528,5 +577,18 @@ mod tests {
         run_of(&mut e, 120); // 2 s
         assert_eq!(e.take_fingerprint(10), vec![4000, 4000]);
         assert!(Engine::new().take_fingerprint(10).is_empty());
+    }
+
+    #[test]
+    fn the_banner_names_what_the_benchmark_is_doing() {
+        let text = |status| -> String {
+            status_panel(status).rows.iter().flat_map(|r| r.spans.iter().map(|s| s.text.clone())).collect::<Vec<_>>().join(" | ")
+        };
+        assert!(text(Status::Recording { seconds: 125 }).starts_with("REC  2:05 | "));
+        assert!(text(Status::Recording { seconds: 7 }).starts_with("REC  0:07"));
+        assert!(text(Status::Checking).contains("Stand still"));
+        assert!(text(Status::Refused).contains("Not at the start point"));
+        assert!(text(Status::Finished { complete: false }).contains("does not count"));
+        assert!(text(Status::Saved { written: false }).contains("Nothing saved"));
     }
 }

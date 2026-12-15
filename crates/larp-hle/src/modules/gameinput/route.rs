@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use super::script::{self, Step, What, When};
 use super::{KeyState, PadState};
+use larp_gpu::benchrun::Status;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Route {
@@ -185,13 +186,41 @@ fn recording() -> MutexGuard<'static, Option<Recorder>> {
     RECORDING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// How long a closing message stays on the screen.
+const BANNER_HOLD: Duration = Duration::from_secs(6);
+static BANNER_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
+/// The recording second the banner shows (`u64::MAX`: none yet).
+static BANNER_SECOND: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
+
+/// Shows a closing message that goes away by itself.
+fn flash(status: Status) {
+    larp_gpu::benchrun::show_status(status);
+    *BANNER_UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now() + BANNER_HOLD);
+}
+
+/// Takes a closing message away once its time is up.
+fn banner_tick(now: Instant) {
+    let mut until = BANNER_UNTIL.lock().unwrap_or_else(|e| e.into_inner());
+    if until.is_some_and(|t| now >= t) {
+        *until = None;
+        larp_gpu::benchrun::hide_status();
+    }
+}
+
 /// Every poll, with the pad state the title is about to read.
 pub(super) fn observe(pad: &PadState, now: Instant) {
     if record_path().is_none() {
         return;
     }
+    banner_tick(now);
     if let Some(recorder) = recording().as_mut() {
         recorder.observe(pad, now);
+        // Once a second, which also puts the banner back if the pipelines'
+        // progress took its place.
+        let seconds = now.saturating_duration_since(recorder.start).as_secs();
+        if BANNER_SECOND.swap(seconds, std::sync::atomic::Ordering::Relaxed) != seconds {
+            larp_gpu::benchrun::show_status(Status::Recording { seconds });
+        }
     }
 }
 
@@ -220,6 +249,8 @@ fn toggle_recording() {
     let Some(recorder) = slot.take() else {
         larp_gpu::benchrun::begin("record");
         *slot = Some(Recorder::new(Instant::now()));
+        BANNER_SECOND.store(0, std::sync::atomic::Ordering::Relaxed);
+        larp_gpu::benchrun::show_status(Status::Recording { seconds: 0 });
         tracing::info!("benchmark: recording started, press the key again to stop");
         return;
     };
@@ -228,13 +259,20 @@ fn toggle_recording() {
     larp_gpu::benchrun::abort();
     if fingerprint.is_empty() {
         tracing::warn!("benchmark: the recording is shorter than a second, nothing written");
+        flash(Status::Saved { written: false });
         return;
     }
     let name = path.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
     let text = recorder.finish(&name, "describe the start point here", "unknown", fingerprint);
     match std::fs::write(path, text) {
-        Ok(()) => tracing::info!(path = %path.display(), "benchmark: route written"),
-        Err(e) => tracing::warn!(path = %path.display(), %e, "benchmark: route not written"),
+        Ok(()) => {
+            tracing::info!(path = %path.display(), "benchmark: route written");
+            flash(Status::Saved { written: true });
+        }
+        Err(e) => {
+            tracing::warn!(path = %path.display(), %e, "benchmark: route not written");
+            flash(Status::Saved { written: false });
+        }
     }
 }
 
@@ -401,13 +439,16 @@ fn perform(action: Action, name: &str) {
         Action::StartGate(reference) => {
             tracing::info!("benchmark: checking the scene for a few seconds, stand still");
             larp_gpu::benchrun::start_gate(reference);
+            larp_gpu::benchrun::show_status(Status::Checking);
         }
         Action::Refused => {
             tracing::warn!("benchmark: not at the start point, the scene does not match the route's start; nothing is measured");
+            flash(Status::Refused);
         }
         Action::Begin(steps) => {
             larp_gpu::benchrun::begin(name);
             script::arm(steps);
+            larp_gpu::benchrun::show_status(Status::Running);
             tracing::info!("benchmark: the route runs");
         }
         Action::Finish { complete } => {
@@ -422,6 +463,7 @@ fn perform(action: Action, name: &str) {
                 Some(Err(e)) => tracing::warn!(%e, "benchmark: result not written"),
                 None => tracing::warn!("benchmark: no folder for the result"),
             }
+            flash(Status::Finished { complete });
             if complete && exit_wanted() {
                 crate::modules::lifecycle::end_title("benchmark finished", Box::new(|| {}));
             }
@@ -441,6 +483,7 @@ fn play_key() {
 /// Every poll.
 pub(super) fn play_tick(now: Instant) {
     let Some(player) = run_route() else { return };
+    banner_tick(now);
     let (action, name) = {
         let mut p = player.lock().unwrap_or_else(|e| e.into_inner());
         let gate = if p.gating() { larp_gpu::benchrun::gate_result() } else { None };
