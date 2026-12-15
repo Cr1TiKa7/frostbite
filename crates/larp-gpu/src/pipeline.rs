@@ -1413,9 +1413,9 @@ fn budget_for(max: usize, sample: Option<(u64, u64)>) -> (usize, Option<MemoryLi
 
 #[test]
 fn offline_limit_only_reports_reduced_parallelism() {
-    let low = Some((1917 << 20, 6527 << 20));
+    let low = Some((300 << 20, 6527 << 20));
     assert_eq!(budget_for(8, low), (2, Some(MemoryLimit::Commit)));
-    assert_eq!(budget_for(8, Some((8192 << 20, 800 << 20))), (1, Some(MemoryLimit::Ram)));
+    assert_eq!(budget_for(8, Some((8192 << 20, 100 << 20))), (1, Some(MemoryLimit::Ram)));
     assert_eq!(budget_for(2, low), (2, None));
     assert_eq!(budget_for(8, None), (8, None));
 }

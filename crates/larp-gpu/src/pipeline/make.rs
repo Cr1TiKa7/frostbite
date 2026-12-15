@@ -3019,9 +3019,15 @@ pub(crate) fn avail_memory_headroom() -> Option<(u64, u64)> {
     memory_status().map(|m| (m.ull_avail_page_file, m.ull_avail_phys))
 }
 
-const CRITICAL_BYTES: u64 = 1 << 30;
-const COMMIT_LOW_BYTES: u64 = 2 << 30;
-const RESUME_BYTES: u64 = 3 << 30;
+// The bulk compile is cut to `THROTTLED_WORKERS` below `COMMIT_LOW_BYTES` of
+// free memory (the tighter of physical RAM and commit), to one worker below
+// `CRITICAL_BYTES`, and comes back above `RESUME_BYTES`. Upstream had 2, 1
+// and 3 GiB; a third of a GiB lets the build run on until about 340 MiB are
+// left, at the price of less room for the title and the system beside it
+// (#244 was a PC that ran out of physical RAM under 8 workers).
+const CRITICAL_BYTES: u64 = (1 << 30) / 6;
+const COMMIT_LOW_BYTES: u64 = (1 << 30) / 3;
+const RESUME_BYTES: u64 = 1 << 29;
 const THROTTLED_WORKERS: usize = 2;
 
 struct StartupRecovery {
@@ -4255,9 +4261,9 @@ mod tests {
         assert!(!queue.pause_for_memory(2, || Some((needed, needed))));
         assert!(queue.recovery.as_ref().unwrap().healthy.is_some());
         assert_eq!(queue.pressure(8), None);
-        assert!(queue.pause_for_memory(2, || Some((GIB, needed))));
+        assert!(queue.pause_for_memory(2, || Some((CRITICAL_BYTES, needed))));
         assert_eq!(queue.pressure(8).unwrap().slots, 2);
-        assert!(queue.pause_for_memory(1, || Some((needed, GIB - 1))));
+        assert!(queue.pause_for_memory(1, || Some((needed, CRITICAL_BYTES - 1))));
         assert_eq!(queue.pressure(8).unwrap().slots, 1);
         assert!(!queue.pause_for_memory(0, || panic!("worker zero must drain requests")));
         assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &requested));
@@ -4292,10 +4298,10 @@ mod tests {
         let p = Arc::new(Pending::new(Vec::new(), None));
         assert_eq!(queue.push(&p, QUEUED), Some(true));
         for (commit, phys, message) in [
-            (1917, 6527, "Low Windows commit - up to 2 workers"),
-            (6527, 1917, "Low available RAM - up to 2 workers"),
-            (6527, 900, "Low available RAM - up to 1 worker"),
-            (6527, 2500, "Low available RAM - up to 2 workers"),
+            (300, 6527, "Low Windows commit - up to 2 workers"),
+            (6527, 300, "Low available RAM - up to 2 workers"),
+            (6527, 100, "Low available RAM - up to 1 worker"),
+            (6527, 400, "Low available RAM - up to 2 workers"),
         ] {
             assert!(queue.pause_for_memory(2, || Some((commit << 20, phys << 20))));
             let panel = progress_panel(17, 42, queue.pressure(8));
@@ -4306,14 +4312,14 @@ mod tests {
         assert_eq!(queue.pressure(2), None);
         assert!(!queue.pause_for_memory(2, || Some((3 * GIB, 3 * GIB))));
         assert_eq!(progress_panel(17, 42, queue.pressure(8)).rows.len(), 2);
-        assert!(queue.pause_for_memory(2, || Some((GIB, GIB))));
+        assert!(queue.pause_for_memory(2, || Some((COMMIT_LOW_BYTES - 1, COMMIT_LOW_BYTES - 1))));
         assert!(queue.pop(0).is_some());
         assert_eq!(queue.pressure(8), None);
     }
 
     #[test]
     fn bulk_workers_recheck_headroom_before_claiming_the_only_job() {
-        for (commit, phys) in [(8 * GIB, 842 << 20), (296 << 20, 8 * GIB)] {
+        for (commit, phys) in [(8 * GIB, 100 << 20), (96 << 20, 8 * GIB)] {
             let mut queue = Queue::new();
             let p = Arc::new(Pending::new(Vec::new(), None));
             assert!(!queue.pause_for_memory(2, || panic!("empty queue")));
