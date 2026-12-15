@@ -1,4 +1,5 @@
 export default {
+  "Every run starts from the saved game that comes with the benchmark. Your own saves are not touched.": "Jeder Lauf beginnt mit dem Spielstand, der dem Benchmark beiliegt. Deine eigenen Spielstände bleiben unberührt.",
   "{0} fps average, {1} fps 1 % low, {2} hitches": "{0} FPS im Schnitt, {1} FPS bei den schlechtesten 1 %, {2} Ruckler",
   "Not counted: the run was cut short or shaders were still being built.": "Nicht gezählt: Der Lauf wurde abgebrochen oder Shader wurden noch gebaut.",
   "Start point: {0}": "Startpunkt: {0}",

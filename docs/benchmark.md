@@ -9,9 +9,11 @@ of several runs and read the spread.
 ## Play it
 
 1. Start the launcher, open System, press **Start benchmark** (the card is shown when
-   `benchmark/capital.route` exists).
-2. Load your save, walk to the start point named on the card, stand still and press
-   **F11**. The layer watches the scene for three seconds. If it does not look like the
+   `benchmark/capital.route` exists). Every run plays a fresh copy of the shipped saved
+   game (`benchmark/save.zip`) in a separate data folder, so your own saves are never
+   read for the run, changed or removed, and every run starts from the same state.
+2. Choose **Continue** in the game's menu, walk to the start point named on the card if
+   the save does not put you there, stand still and press **F11**. The layer watches the scene for three seconds. If it does not look like the
    route's start, the run is refused (see the log: `benchmark: not at the start point`)
    and nothing is written.
 3. The route plays by itself. When it ends the game closes and writes
@@ -53,5 +55,8 @@ button, stick and trigger lines and a header. Edit `# bench start:` to describe 
 start point in words. The recorder takes the pad state the title reads; if keyboard
 and mouse input is missing from the file, record with a pad.
 
-Ships in the release ZIP as `benchmark/capital.route` with `benchmark/README.txt`.
-No save game is shipped.
+Ships in the release ZIP as `benchmark/capital.route`, `benchmark/save.zip` and
+`benchmark/README.txt`. The save is a zip of the `0009000000000001` folder of a save
+(for a maintainer: copy `...\larp\data\7952987A\saves\0009000000000001` into a zip with that
+folder as its root). It holds a story slot, an autosave slot, the profile and its settings, no
+names.

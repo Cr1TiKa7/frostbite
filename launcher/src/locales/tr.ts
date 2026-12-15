@@ -1,4 +1,5 @@
 export default {
+  "Every run starts from the saved game that comes with the benchmark. Your own saves are not touched.": "Her çalıştırma, testle birlikte gelen kayıttan başlar. Kendi kayıtlarına dokunulmaz.",
   "{0} fps average, {1} fps 1 % low, {2} hitches": "Ortalama {0} FPS, en kötü %1: {1} FPS, {2} takılma",
   "Not counted: the run was cut short or shaders were still being built.": "Sayılmadı: çalıştırma yarıda kesildi veya gölgelendiriciler hâlâ derleniyordu.",
   "Start point: {0}": "Başlangıç noktası: {0}",

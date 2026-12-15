@@ -1,5 +1,6 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "Every run starts from the saved game that comes with the benchmark. Your own saves are not touched.": "每次运行都从基准测试附带的存档开始。你自己的存档不会被改动。",
   "{0} fps average, {1} fps 1 % low, {2} hitches": "平均 {0} FPS，最低 1% 为 {1} FPS，卡顿 {2} 次",
   "Not counted: the run was cut short or shaders were still being built.": "不计入：运行被中断，或着色器仍在构建。",
   "Start point: {0}": "起点：{0}",

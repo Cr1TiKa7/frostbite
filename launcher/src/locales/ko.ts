@@ -1,6 +1,7 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Every run starts from the saved game that comes with the benchmark. Your own saves are not touched.": "매 실행은 벤치마크에 포함된 저장 데이터에서 시작합니다. 내 저장 데이터는 건드리지 않습니다.",
   "{0} fps average, {1} fps 1 % low, {2} hitches": "평균 {0} fps, 하위 1 % {1} fps, 끊김 {2}회",
   "Not counted: the run was cut short or shaders were still being built.": "집계 제외: 실행이 중단되었거나 셰이더가 아직 빌드 중이었습니다.",
   "Start point: {0}": "시작 지점: {0}",

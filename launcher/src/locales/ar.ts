@@ -1,4 +1,5 @@
 export default {
+  "Every run starts from the saved game that comes with the benchmark. Your own saves are not touched.": "يبدأ كل تشغيل من اللعبة المحفوظة المرفقة مع الاختبار. لا يتم المساس بملفات الحفظ الخاصة بك.",
   "{0} fps average, {1} fps 1 % low, {2} hitches": "متوسط {0} إطار/ث، أدنى 1٪: {1} إطار/ث، {2} تقطّعات",
   "Not counted: the run was cut short or shaders were still being built.": "غير محتسب: توقفت التجربة مبكرًا أو كانت المظلِّلات لا تزال قيد البناء.",
   "Start point: {0}": "نقطة البداية: {0}",

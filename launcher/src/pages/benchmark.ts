@@ -8,7 +8,7 @@ import { esc } from '../ui'
 import { views } from '../views'
 
 type Row = { file: string; avgFps: number; low1Fps: number; hitches: number; counts: boolean }
-type BenchmarkView = { route: boolean; startPoint: string | null; results: Row[] }
+type BenchmarkView = { save: boolean; route: boolean; startPoint: string | null; results: Row[] }
 
 let view: BenchmarkView | undefined
 
@@ -37,9 +37,12 @@ export function renderBenchmark(): string {
   if (!view?.route) return ''
   const start = view.startPoint
     ? `<p class="runtime-detail">${esc(t('Start point: {0}', view.startPoint))}</p>` : ''
+  const save = view.save
+    ? `<p class="runtime-detail">${esc(t('Every run starts from the saved game that comes with the benchmark. Your own saves are not touched.'))}</p>` : ''
   return `<section id="benchmark" aria-labelledby="benchmark-heading">
     <div class="card-head"><h2 class="card-title" id="benchmark-heading">${tx('Benchmark')}</h2></div>
     <p class="runtime-detail">${tx('Plays a recorded route through the capital. Load your save, walk to the start point, then press F11. The game closes by itself when the route ends.')}</p>
+    ${save}
     ${start}
     <button type="button" class="btn sm primary" data-benchmark="start">${tx('Start benchmark')}</button>
     <ol class="testrun-runs">${view.results.slice(0, 5).map(resultRow).join('')}</ol>

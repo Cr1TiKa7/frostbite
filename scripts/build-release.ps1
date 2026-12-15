@@ -417,7 +417,7 @@ $backup = Join-Path $stage 'previous'
 $rootFiles = @('vodka.exe', 'vodka-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md')
 $subfolders = @{
     'linux' = '^((setup|run|common)\.sh|README\.md)$'
-    'benchmark' = '^(capital\.route|README\.txt)$'
+    'benchmark' = '^(capital\.route|save\.zip|README\.txt)$'
     'scripts' = '^get-runtimes\.ps1$'
     'licenses' = '^(D3D12MA-(LICENSE|NOTICES)|VI-Ultrawide-CREDITS)\.txt$'
     'shader-replace' = '^[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface|cbvs|srvs|tsrvs|tuavs)$'
@@ -436,9 +436,11 @@ $copies = [ordered]@{
     'licenses/D3D12MA-NOTICES.txt' = 'crates\larp-gpu\d3d12ma\NOTICES.txt'
     'licenses/VI-Ultrawide-CREDITS.txt' = 'crates\larp-ultrawide\CREDITS.txt'
 }
-# The recorded benchmark route ships once it exists in the checkout.
-if (Test-Path -LiteralPath (Join-Path $repo 'benchmark\capital.route') -PathType Leaf) {
-    $copies['benchmark/capital.route'] = 'benchmark\capital.route'
+# The recorded benchmark route and the saved game it starts from ship once they exist in the checkout.
+foreach ($name in 'capital.route', 'save.zip') {
+    if (Test-Path -LiteralPath (Join-Path $repo "benchmark\$name") -PathType Leaf) {
+        $copies["benchmark/$name"] = "benchmark\$name"
+    }
 }
 
 # A release folder where someone installed runtimes or copied personal data is in use.

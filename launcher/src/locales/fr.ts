@@ -1,6 +1,7 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Every run starts from the saved game that comes with the benchmark. Your own saves are not touched.": "Chaque exécution part de la sauvegarde fournie avec le benchmark. Vos propres sauvegardes ne sont pas touchées.",
   "{0} fps average, {1} fps 1 % low, {2} hitches": "{0} IPS en moyenne, {1} IPS sur les 1 % les plus bas, {2} saccades",
   "Not counted: the run was cut short or shaders were still being built.": "Non comptée : l’exécution a été interrompue ou des shaders étaient encore en cours de compilation.",
   "Start point: {0}": "Point de départ : {0}",

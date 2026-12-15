@@ -1,5 +1,6 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "Every run starts from the saved game that comes with the benchmark. Your own saves are not touched.": "Каждый запуск начинается с сохранения, которое идёт вместе с бенчмарком. Ваши собственные сохранения не затрагиваются.",
   "{0} fps average, {1} fps 1 % low, {2} hitches": "В среднем {0} кадр/с, худший 1 %: {1} кадр/с, рывков: {2}",
   "Not counted: the run was cut short or shaders were still being built.": "Не учитывается: запуск был прерван, или шейдеры ещё собирались.",
   "Start point: {0}": "Точка старта: {0}",

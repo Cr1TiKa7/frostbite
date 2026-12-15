@@ -1,6 +1,7 @@
 // Traditional Chinese launcher translations.
 // Adapted from the Simplified Chinese catalog with OpenCC and Taiwan-specific wording.
 export default {
+  "Every run starts from the saved game that comes with the benchmark. Your own saves are not touched.": "每次執行都從基準測試附帶的存檔開始。你自己的存檔不會被更動。",
   "{0} fps average, {1} fps 1 % low, {2} hitches": "平均 {0} FPS，最低 1% 為 {1} FPS，卡頓 {2} 次",
   "Not counted: the run was cut short or shaders were still being built.": "不計入：執行被中斷，或著色器仍在建置。",
   "Start point: {0}": "起點：{0}",

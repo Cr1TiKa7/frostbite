@@ -9,7 +9,7 @@ use std::{
     sync::Mutex,
 };
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::Serialize;
 
 /// The shipped route, relative to the game folder.
@@ -49,6 +49,59 @@ pub(crate) fn apply(child: &mut Command) {
     for (key, value) in env_for(&route) {
         child.env(key, value);
     }
+}
+
+/// The saved game the benchmark always starts from, relative to the game
+/// folder: a zip of the save's `0009000000000001` folder.
+const SAVE: &str = "benchmark/save.zip";
+
+/// The pinned save, when it is shipped.
+pub(crate) fn pinned_save(base: &Path) -> Option<PathBuf> {
+    let zip = base.join(SAVE);
+    zip.is_file().then_some(zip)
+}
+
+fn unpack(zip: &Path, to: &Path) -> Result<()> {
+    let mut archive = zip::ZipArchive::new(fs::File::open(zip).context("Opening the benchmark save")?)?;
+    fs::create_dir_all(to)?;
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index)?;
+        // A name that leaves the folder (`..`, a drive, a root) is refused.
+        let Some(name) = entry.enclosed_name() else {
+            bail!("The benchmark save holds an unsafe path: {}", entry.name());
+        };
+        let target = to.join(name);
+        if entry.is_dir() {
+            fs::create_dir_all(&target)?;
+        } else {
+            fs::create_dir_all(target.parent().context("A save file without a folder")?)?;
+            std::io::copy(&mut entry, &mut fs::File::create(&target)?)?;
+        }
+    }
+    Ok(())
+}
+
+/// Lays out a data folder for one benchmark run beside the real one
+/// (`<name>-benchmark`): the pinned save as its only save, the real settings
+/// next to it. A copy from an earlier run is replaced, so every run starts
+/// from the same save, whatever the game did to it last time. The real
+/// data folder is only read.
+pub(crate) fn prepare_data(real: &Path, pinned: &Path) -> Result<PathBuf> {
+    let name = real.file_name().context("The data folder has no name.")?;
+    let mut copy_name = name.to_owned();
+    copy_name.push("-benchmark");
+    let dir = real.with_file_name(copy_name);
+    let saves = dir.join(crate::save_import::TITLE).join("saves");
+    // Only what this function made is ever removed.
+    if saves.exists() {
+        fs::remove_dir_all(&saves)?;
+    }
+    unpack(pinned, &saves)?;
+    let settings = crate::settings::path(real);
+    if settings.is_file() {
+        fs::copy(settings, crate::settings::path(&dir))?;
+    }
+    Ok(dir)
 }
 
 #[derive(Serialize)]
@@ -111,6 +164,8 @@ pub(crate) fn results(base: &Path) -> Vec<Row> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct View {
+    /// A saved game is pinned for the runs.
+    pub save: bool,
     pub route: bool,
     pub start_point: Option<String>,
     pub results: Vec<Row>,
@@ -118,7 +173,7 @@ pub(crate) struct View {
 
 pub(crate) fn view(base: &Path) -> View {
     let Info { route, start_point } = info(base);
-    View { route, start_point, results: results(base) }
+    View { save: pinned_save(base).is_some(), route, start_point, results: results(base) }
 }
 
 #[cfg(test)]
@@ -197,5 +252,81 @@ mod tests {
         let mut second = std::process::Command::new("x");
         apply(&mut second);
         assert!(second.get_envs().next().is_none(), "a later start carries nothing");
+    }
+
+    fn write(path: &Path, text: &str) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+
+    /// A save zip with these entries.
+    fn save_zip(path: &Path, entries: &[(&str, &str)]) {
+        use std::io::Write;
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut zip = zip::ZipWriter::new(fs::File::create(path).unwrap());
+        for (name, text) in entries {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(text.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    #[test]
+    fn the_pinned_save_is_the_zip_in_the_benchmark_folder() {
+        let base = temp("pin");
+        assert_eq!(pinned_save(&base), None);
+        write(&base.join("benchmark/save.zip"), "x");
+        assert_eq!(pinned_save(&base), Some(base.join("benchmark/save.zip")));
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn every_run_starts_from_the_pinned_save_and_leaves_the_real_saves_alone() {
+        let root = temp("prepare");
+        let real = root.join("data");
+        write(&real.join("7952987A/settings.ini"), "ui=1");
+        write(&real.join("7952987A/saves/0009000000000001/live/state"), "live");
+        let pinned = root.join("save.zip");
+        save_zip(&pinned, &[("0009000000000001/p/Player/v1/0", "pinned")]);
+
+        let first = prepare_data(&real, &pinned).unwrap();
+        assert_eq!(first, root.join("data-benchmark"));
+        let copy = first.join("7952987A/saves/0009000000000001");
+        assert_eq!(fs::read_to_string(copy.join("p/Player/v1/0")).unwrap(), "pinned");
+        assert!(!copy.join("live").exists(), "the live save is not in the benchmark's data");
+        assert_eq!(fs::read_to_string(first.join("7952987A/settings.ini")).unwrap(), "ui=1");
+
+        // The game changed its copy; the next run starts clean again.
+        write(&copy.join("p/Player/v1/0"), "played");
+        write(&copy.join("p/new-slot"), "autosave");
+        prepare_data(&real, &pinned).unwrap();
+        assert_eq!(fs::read_to_string(copy.join("p/Player/v1/0")).unwrap(), "pinned");
+        assert!(!copy.join("p/new-slot").exists());
+
+        // The real data is untouched.
+        assert_eq!(fs::read_to_string(real.join("7952987A/saves/0009000000000001/live/state")).unwrap(), "live");
+        assert!(!real.join("7952987A/saves/0009000000000001/p").exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_save_zip_cannot_write_outside_the_saves_folder() {
+        let root = temp("slip");
+        let real = root.join("data");
+        let pinned = root.join("save.zip");
+        save_zip(&pinned, &[("../../escaped.txt", "bad")]);
+        assert!(prepare_data(&real, &pinned).is_err());
+        assert!(!root.join("escaped.txt").exists());
+        assert!(!root.parent().unwrap().join("escaped.txt").exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_data_dir_without_a_name_is_refused() {
+        let root = temp("noname");
+        let pinned = root.join("save.zip");
+        save_zip(&pinned, &[("0009000000000001/p/f", "x")]);
+        assert!(prepare_data(Path::new(""), &pinned).is_err());
+        let _ = fs::remove_dir_all(root);
     }
 }

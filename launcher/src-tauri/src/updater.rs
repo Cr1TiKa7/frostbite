@@ -511,7 +511,7 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
         }
         ("scripts", Some(file)) if file.as_os_str() == "get-runtimes.ps1" && iter.next().is_none() => Some(clean),
         ("benchmark", Some(file))
-            if iter.next().is_none() && matches!(file.as_os_str().to_str()?, "capital.route" | "README.txt") =>
+            if iter.next().is_none() && matches!(file.as_os_str().to_str()?, "capital.route" | "save.zip" | "README.txt") =>
         {
             Some(clean)
         }
@@ -859,12 +859,14 @@ mod tests {
     }
 
     #[test]
-    fn portable_zip_updates_only_the_benchmark_route_and_its_readme() {
-        for name in ["capital.route", "README.txt"] {
+    fn portable_zip_updates_only_the_benchmark_route_save_and_readme() {
+        for name in ["capital.route", "save.zip", "README.txt"] {
             assert!(super::allowed_release_entry(&format!("benchmark/{name}")).is_some(), "{name}");
         }
         for path in [
             "benchmark/other.route",
+            "benchmark/save.zip/extra",
+            "benchmark/save/0009000000000001/p/Player/v1/0",
             "benchmark/capital.route/extra",
             "benchmark/../vodka.exe",
             "benchmark-results/bench-1.json",

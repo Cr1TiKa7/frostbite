@@ -1,4 +1,5 @@
 export default {
+  "Every run starts from the saved game that comes with the benchmark. Your own saves are not touched.": "Ogni prova parte dal salvataggio fornito con il benchmark. I tuoi salvataggi non vengono toccati.",
   "{0} fps average, {1} fps 1 % low, {2} hitches": "{0} FPS di media, {1} FPS nell’1 % peggiore, {2} scatti",
   "Not counted: the run was cut short or shaders were still being built.": "Non conteggiata: la prova è stata interrotta o gli shader erano ancora in compilazione.",
   "Start point: {0}": "Punto di partenza: {0}",

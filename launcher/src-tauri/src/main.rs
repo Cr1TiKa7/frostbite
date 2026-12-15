@@ -359,6 +359,12 @@ fn benchmark_state(state: State<'_, Launcher>) -> benchrun::View {
 async fn benchmark_start(app: AppHandle, state: State<'_, Launcher>, config: Config) -> Reply<()> {
     let state = state.inner().clone();
     async_runtime::spawn_blocking(move || {
+        let mut config = config;
+        // With a pinned save every run plays its own copy of it, in a data
+        // folder beside the real one; the real saves stay as they are.
+        if let Some(pinned) = benchrun::pinned_save(&state.base) {
+            config.paths.data_dir = reply(benchrun::prepare_data(&config.paths.data_dir, &pinned))?;
+        }
         reply(benchrun::arm(&state.base))?;
         let result = launch_process(app, &state, Some(config), process::Kind::Play, Values::default());
         if result.is_err() {
