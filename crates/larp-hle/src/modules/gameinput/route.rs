@@ -207,8 +207,27 @@ fn banner_tick(now: Instant) {
     }
 }
 
+/// What the title reads while a route plays, taken at the same place and in
+/// the same way as a recording, so a replay can be checked against it.
+static READ: Mutex<Option<Recorder>> = Mutex::new(None);
+static READING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn read_log() -> MutexGuard<'static, Option<Recorder>> {
+    READ.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Where the read-back of a run goes: next to its result, `bench-<unix>.read.route`.
+fn read_path(result: &Path) -> PathBuf {
+    result.with_extension("read.route")
+}
+
 /// Every poll, with the pad state the title is about to read.
 pub(super) fn observe(pad: &PadState, now: Instant) {
+    if READING.load(std::sync::atomic::Ordering::Relaxed) {
+        if let Some(recorder) = read_log().as_mut() {
+            recorder.observe(pad, now);
+        }
+    }
     if record_path().is_none() {
         return;
     }
@@ -447,6 +466,8 @@ fn perform(action: Action, name: &str) {
         }
         Action::Begin(steps) => {
             larp_gpu::benchrun::begin(name);
+            *read_log() = Some(Recorder::new(Instant::now()));
+            READING.store(true, std::sync::atomic::Ordering::Relaxed);
             script::arm(steps);
             larp_gpu::benchrun::show_status(Status::Running);
             tracing::info!("benchmark: the route runs");
@@ -458,8 +479,19 @@ fn perform(action: Action, name: &str) {
                 crate::settings::output_size(),
                 larp_gpu::frame::configured_fps(),
             );
+            READING.store(false, std::sync::atomic::Ordering::Relaxed);
+            let read = read_log().take();
             match results_dir().map(|dir| larp_gpu::benchrun::finish(complete, &settings, &dir)) {
-                Some(Ok(path)) => tracing::info!(path = %path.display(), complete, "benchmark: result written"),
+                Some(Ok(path)) => {
+                    tracing::info!(path = %path.display(), complete, "benchmark: result written");
+                    if let Some(recorder) = read {
+                        let text = recorder.finish(name, "what the title read during the replay", "unknown", Vec::new());
+                        match std::fs::write(read_path(&path), text) {
+                            Ok(()) => tracing::info!(path = %read_path(&path).display(), "benchmark: pad read-back written"),
+                            Err(e) => tracing::warn!(%e, "benchmark: pad read-back not written"),
+                        }
+                    }
+                }
                 Some(Err(e)) => tracing::warn!(%e, "benchmark: result not written"),
                 None => tracing::warn!("benchmark: no folder for the result"),
             }
@@ -543,6 +575,14 @@ mod tests {
                 Step { when: When::Seconds(Duration::from_millis(1000)), what: What::Down(B) },
                 Step { when: When::Seconds(Duration::from_millis(1150)), what: What::Up(B) },
             ]
+        );
+    }
+
+    #[test]
+    fn the_read_back_sits_next_to_its_result() {
+        assert_eq!(
+            read_path(Path::new("benchmark-results/bench-1797336086.json")),
+            Path::new("benchmark-results/bench-1797336086.read.route")
         );
     }
 
