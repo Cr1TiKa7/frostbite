@@ -80,7 +80,7 @@ impl Collector {
         let mut rows: Vec<Row> = Vec::new();
         let mut group: Vec<&Sample> = Vec::new();
         let mut current = 0;
-        let mut close = |second: u32, group: &mut Vec<&Sample>, rows: &mut Vec<Row>| {
+        let close = |second: u32, group: &mut Vec<&Sample>, rows: &mut Vec<Row>| {
             if group.is_empty() {
                 return;
             }

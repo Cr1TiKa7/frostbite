@@ -50,13 +50,13 @@ const BUTTONS: [(&str, u32); 14] = [
 const PRESS: Duration = Duration::from_millis(150);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum When {
+pub(super) enum When {
     Seconds(Duration),
     Frame(u64),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum What {
+pub(super) enum What {
     Press(u32, Duration),
     Down(u32),
     Up(u32),
@@ -66,9 +66,9 @@ enum What {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Step {
-    when: When,
-    what: What,
+pub(super) struct Step {
+    pub(super) when: When,
+    pub(super) what: What,
 }
 
 fn button_name(bit: u32) -> &'static str {
@@ -153,7 +153,7 @@ fn what(words: &[&str]) -> Result<What, String> {
 }
 
 /// The steps of a script, or the first bad line (from 1) and what is wrong.
-fn parse(text: &str) -> Result<Vec<Step>, (usize, String)> {
+pub(super) fn parse(text: &str) -> Result<Vec<Step>, (usize, String)> {
     let mut steps = Vec::new();
     for (i, line) in text.lines().enumerate() {
         let line = line.split('#').next().unwrap_or_default();
