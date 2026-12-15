@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Benchmark route
+- A recorded route through the capital that plays by itself, with a Benchmark card on the System page, result files per run and `scripts/bench_compare.py` to compare two builds. See `docs/benchmark.md`.
+- `LARP_BENCH_RECORD` records a route (F11 starts and stops), `LARP_BENCH_RUN` plays one.
+
 ## 0.1.3 - Rebased on upstream v0.7.5
 
 Frostbite now sits on upstream v0.7.5 (`skuza-oss/vodka` main of 15 December) instead of the older `gpu-experimental` code. Frostbite's own work and the community pull requests that upstream does not have yet were put on top. They pass the unit tests but were not measured or played in game.
