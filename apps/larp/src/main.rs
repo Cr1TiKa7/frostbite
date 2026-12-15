@@ -373,6 +373,8 @@ fn show_config() -> Result<()> {
     println!("game_dir    : {game}");
     println!("cache_dir   : {}", cfg.cache_dir.display());
     println!("data_dir    : {}", cfg.data_dir.display());
+    // Same on every machine: equal ids across two builds mean a shader cache made by one is kept by the other.
+    println!("translator  : {}", larp_gpu::translator_id::translator_id());
     for p in cfg.game_dir.iter().chain([&cfg.cache_dir, &cfg.data_dir]) {
         if let Err(e) = larp_core::ensure_outside_repo(p) {
             println!("POLICY VIOLATION: {e}");

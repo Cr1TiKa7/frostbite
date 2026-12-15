@@ -109,13 +109,49 @@ jobs:
           }
           Get-Content dist/SHA256SUMS.txt
 
+      - name: Compare the shader translator with the last release
+        run: |
+          # The translations users keep on disk are valid while the translator's
+          # sources are unchanged (vodka.exe config prints their id). Say so in the
+          # release notes, and warn here when this release makes everyone retranslate.
+          $ErrorActionPreference = 'Continue'
+          $out = & .\dist\vodka-win64\vodka.exe config 2>&1 | Out-String
+          if ($out -notmatch '(?m)^translator\s*:\s*([0-9a-f]{16})\s*$') {
+            Write-Host "::warning::vodka.exe config printed no translator id, so the shader cache was not compared."
+            Add-Content -Path $env:GITHUB_ENV -Value 'CACHE_LINE=Shader cache: not compared for this build.'
+            exit 0
+          }
+          $id = $Matches[1]
+          Set-Content -Path dist/translator-id.txt -Value $id -NoNewline -Encoding ascii
+          Write-Host "translator id: $id"
+          $previous = ''
+          $tag = (gh release list --repo $env:RELEASE_REPO --limit 1 --json tagName --jq '.[0].tagName' 2>$null | Out-String).Trim()
+          if ($tag) {
+            New-Item -ItemType Directory -Force previous | Out-Null
+            gh release download $tag --repo $env:RELEASE_REPO --pattern translator-id.txt --dir previous 2>$null | Out-Null
+            if (Test-Path previous/translator-id.txt) { $previous = (Get-Content -Raw previous/translator-id.txt).Trim() }
+          }
+          if (-not $previous) {
+            $line = 'Shader cache: no earlier build to compare with.'
+          } elseif ($previous -eq $id) {
+            $line = "Shader cache: kept. The shader translator is unchanged since $tag, so translations already on disk stay valid. The first start still refreshes the pipeline list."
+          } else {
+            $line = "Shader cache: rebuilt. The shader translator changed since $tag, so shaders are translated again on the first start (it takes a while)."
+            Write-Host "::warning::The shader translator changed since $tag ($previous -> $id): every user rebuilds the shader cache."
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "CACHE_LINE=$line"
+          exit 0
+
       - name: Write the release notes
         run: |
           $changelog = Get-Content -Raw CHANGELOG.md
           $version = '${{ steps.version.outputs.version }}'
           $m = [regex]::Match($changelog, "(?ms)^## $([regex]::Escape($version))\b.*?(?=^## |\z)")
           if (-not $m.Success) { throw "CHANGELOG.md has no section for $version." }
+          $cache = if ($env:CACHE_LINE) { $env:CACHE_LINE } else { 'Shader cache: not compared for this build.' }
           $notes = $m.Value.TrimEnd() + @"
+
+          $cache
 
 
           ---
@@ -133,6 +169,7 @@ jobs:
           $ErrorActionPreference = 'Continue'
           $tag = 'v${{ steps.version.outputs.version }}'
           $files = @('dist/vodka-win64.zip', 'dist/SHA256SUMS.txt')
+          if (Test-Path 'dist/translator-id.txt') { $files += 'dist/translator-id.txt' }
           if ('${{ inputs.attach_source }}' -eq 'true') { $files += 'frostbite-source.zip' }
           $args = @('release', 'create', $tag) + $files + @(
                     '--repo', $env:RELEASE_REPO,
