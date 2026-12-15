@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.0 - Rebased on upstream v0.7.5
+
+Frostbite now sits on upstream v0.7.5 (`skuza-oss/vodka` main of 15 December) instead of the older `gpu-experimental` code. Frostbite's own work and the community pull requests that upstream does not have yet were put on top. They pass the unit tests but were not measured or played in game.
+
+The first start may rebuild the pipelines once.
+
+### What came over from Frostbite 0.1.x
+- Launcher: Frostbite name, icon and accent, the author line, the comparison video button, the CPU tuning and memory saving profiles, the test routine, updates and links from this repository, web links that open in the browser.
+- The System page checks the shader pack the build shipped, not a pinned checksum, so it no longer calls a new pack damaged.
+- `LARP_SUBMIT_STAGES=1` logs the time of each submission stage per frame. A cached container hash and no frame-listing text outside diagnostics builds make the translator and pipelines a little cheaper.
+- Pull requests from `skuza-oss/vodka`: #2469, #2450, #2455, #2440, #2414, #2116, #2157, #2051, #2137, #2311, #2327, #2298, #2192, #2169, #2453, #2451, #2460, #2329, #2434.
+
+### What was left behind
+- The experimental GPU changes of `gpu-experimental` and most of the community commits Frostbite 0.1.x carried: upstream v0.7.5 changed the same code. Parts may come back one by one.
+- #2352 (translator thread priority): upstream changed the default and fixed the priority inversion in its own way. #2193 and #2215 are already in upstream.
+
+## 0.1.2 - Shader check after an update
+
+- The System page no longer reports that files differ from the bundled shader pack after installing 0.1.1. The build now records the checksum of the shader pack it ships.
+- No other changes to the game.
+
 ## 0.1.1 - Upstream fixes and a new sidebar
 
 Based on upstream v0.7.3. The pull requests below are from `skuza-oss/vodka` and are not merged upstream yet. They pass the unit tests but were not measured or played in game.
@@ -41,6 +62,7 @@ Frostbite is a performance and quality build of VODKA (the `skuza-oss/vodka` D3D
 ### Look
 - Launcher renamed to Frostbite, accent colour dodger blue, the in-game overlay accent too.
 - The game window title gets " by Cr1TiKa7" appended.
+
 ## 0.7.5 - 1-click Reflex 2 Frame Warp runtime installer
 
 **Upgrading from v0.7.2, v0.7.3, or v0.7.4?** Keep your existing shader cache. v0.7.5 preserves **100% of existing CPU VSH5 shader translations and cached PSO blobs** with **zero full shader rebuild**.
