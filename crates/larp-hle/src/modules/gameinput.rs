@@ -218,6 +218,7 @@ pub fn stop_playstation_rumble() -> bool {
 /// Releases DualSense adaptive triggers, stops rumble on PlayStation pads and
 /// stops USB PadHaptics. Safe from any exit path, more than once.
 pub fn shutdown() {
+    route::on_exit();
     #[cfg(windows)]
     {
         haptics::stop();
@@ -1789,6 +1790,7 @@ impl Hub {
         let chord = host_pad.buttons & (VIEW | MENU) == (VIEW | MENU) && menu_chord(&pads, hid_ps_pad);
         let (pad, keys) = menu_input(host_pad, perf_key(route::bench_key(keys)), back, chord);
         route::observe(&pad, Instant::now());
+        route::play_tick(Instant::now());
         let events = self.state().poll(&self.devices, pad, keys);
         stats::polled();
         self.deliver(events);

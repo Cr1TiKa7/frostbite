@@ -11,8 +11,6 @@
 //! 0.500s down A
 //! 1.250s stick l 0.5 1
 //! ```
-#![allow(dead_code)] // wired up by the recorder and the player
-
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -177,12 +175,16 @@ pub(super) fn observe(pad: &PadState, now: Instant) {
 /// hold) starts or stops the recording.
 pub(super) fn bench_key(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     static HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if record_path().is_none() {
+    if record_path().is_none() && run_route().is_none() {
         return keys;
     }
     let held = keys.iter().any(|k| k.virtual_key == BENCH_KEY);
     if HELD.swap(held, std::sync::atomic::Ordering::Relaxed) != held && held {
-        toggle_recording();
+        if record_path().is_some() {
+            toggle_recording();
+        } else {
+            play_key();
+        }
     }
     keys.retain(|k| k.virtual_key != BENCH_KEY);
     keys
@@ -210,6 +212,226 @@ fn toggle_recording() {
         Ok(()) => tracing::info!(path = %path.display(), "benchmark: route written"),
         Err(e) => tracing::warn!(path = %path.display(), %e, "benchmark: route not written"),
     }
+}
+
+/// How long the run goes on after the route's last step.
+const TAIL: Duration = Duration::from_secs(2);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Phase {
+    Idle,
+    Gating,
+    Playing { started: Instant, end: Duration },
+}
+
+/// What the player asks its caller to do.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Action {
+    None,
+    /// Start watching the scene against this fingerprint.
+    StartGate(Vec<u32>),
+    /// The scene is not the route's start.
+    Refused,
+    /// Start measuring and hand the steps to the input engine.
+    Begin(Vec<Step>),
+    Finish { complete: bool },
+}
+
+/// The replay's state: idle, checking the scene, playing. It owns no clock;
+/// callers pass the time and what they know.
+pub(super) struct Player {
+    route: Route,
+    phase: Phase,
+}
+
+impl Player {
+    pub(super) fn new(route: Route) -> Self {
+        Self { route, phase: Phase::Idle }
+    }
+
+    fn gating(&self) -> bool {
+        self.phase == Phase::Gating
+    }
+
+    /// The start key. Only an idle player starts.
+    pub(super) fn key(&mut self, _now: Instant) -> Action {
+        if self.phase != Phase::Idle {
+            return Action::None;
+        }
+        self.phase = Phase::Gating;
+        Action::StartGate(self.route.fingerprint.clone())
+    }
+
+    /// Every poll. `gate` is the scene check's result when it has one.
+    pub(super) fn tick(&mut self, now: Instant, gate: Option<bool>, focused: bool, exiting: bool) -> Action {
+        match self.phase {
+            Phase::Idle => Action::None,
+            Phase::Gating => match gate {
+                None => Action::None,
+                Some(false) => {
+                    self.phase = Phase::Idle;
+                    Action::Refused
+                }
+                Some(true) => {
+                    let last = self
+                        .route
+                        .steps
+                        .iter()
+                        .filter_map(|s| if let When::Seconds(at) = s.when { Some(at) } else { None })
+                        .max()
+                        .unwrap_or_default();
+                    self.phase = Phase::Playing { started: now, end: last + TAIL };
+                    Action::Begin(self.route.steps.clone())
+                }
+            },
+            Phase::Playing { started, end } => {
+                let over = now.saturating_duration_since(started) >= end;
+                if over || exiting || !focused {
+                    self.phase = Phase::Idle;
+                    Action::Finish { complete: over && !exiting && focused }
+                } else {
+                    Action::None
+                }
+            }
+        }
+    }
+}
+
+/// The settings a result lists: the `LARP_*` variables that are set (not the
+/// benchmark's own, and none whose value is a path), the output size and the
+/// frame cap. What is not known says `unknown`.
+fn settings_from(
+    env: impl Iterator<Item = (String, String)>,
+    output: Option<(u32, u32)>,
+    cap: Option<u32>,
+) -> Vec<(String, String)> {
+    let mut pairs: Vec<(String, String)> = env
+        .filter(|(k, v)| {
+            k.starts_with("LARP_")
+                && !k.starts_with("LARP_BENCH_")
+                && k != "LARP_INPUT_SCRIPT"
+                && !v.contains('\\')
+                && !v.contains('/')
+        })
+        .collect();
+    pairs.sort();
+    pairs.push(("frame_rate_cap".to_owned(), cap.map_or_else(|| "unknown".to_owned(), |c| c.to_string())));
+    pairs.push((
+        "output_resolution".to_owned(),
+        output.map_or_else(|| "unknown".to_owned(), |(w, h)| format!("{w}x{h}")),
+    ));
+    pairs
+}
+
+fn run_route() -> Option<&'static Mutex<Player>> {
+    static PLAYER: LazyLock<Option<Mutex<Player>>> = LazyLock::new(|| {
+        let path = std::env::var_os("LARP_BENCH_RUN").filter(|p| !p.is_empty())?;
+        if record_path().is_some() {
+            tracing::warn!("benchmark: LARP_BENCH_RUN ignored, LARP_BENCH_RECORD is set");
+            return None;
+        }
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) => {
+                tracing::warn!(%e, "benchmark: the route is not read, none is played");
+                return None;
+            }
+        };
+        match parse_route(&text) {
+            Ok(route) => {
+                tracing::info!(name = %route.name, steps = route.steps.len(), "benchmark: route loaded, press the benchmark key at the start point");
+                Some(Mutex::new(Player::new(route)))
+            }
+            Err((line, e)) => {
+                tracing::warn!(line, "benchmark: route refused, none is played: {e}");
+                None
+            }
+        }
+    });
+    PLAYER.as_ref()
+}
+
+fn results_dir() -> Option<PathBuf> {
+    Some(std::env::current_exe().ok()?.parent()?.join("benchmark-results"))
+}
+
+fn focused() -> bool {
+    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    let mut process = 0;
+    // SAFETY: plain queries; a null window gives process 0.
+    unsafe {
+        GetWindowThreadProcessId(GetForegroundWindow(), &mut process);
+        process == GetCurrentProcessId()
+    }
+}
+
+fn exit_wanted() -> bool {
+    std::env::var("LARP_BENCH_EXIT").is_ok_and(|v| v == "1")
+}
+
+/// Does what the player asked. Never called with the player's lock held.
+fn perform(action: Action, name: &str) {
+    match action {
+        Action::None => {}
+        Action::StartGate(reference) => {
+            tracing::info!("benchmark: checking the scene for a few seconds, stand still");
+            larp_gpu::benchrun::start_gate(reference);
+        }
+        Action::Refused => {
+            tracing::warn!("benchmark: not at the start point, the scene does not match the route's start; nothing is measured");
+        }
+        Action::Begin(steps) => {
+            larp_gpu::benchrun::begin(name);
+            script::arm(steps);
+            tracing::info!("benchmark: the route runs");
+        }
+        Action::Finish { complete } => {
+            let settings = settings_from(
+                std::env::vars(),
+                crate::settings::output_size(),
+                larp_gpu::frame::configured_fps(),
+            );
+            match results_dir().map(|dir| larp_gpu::benchrun::finish(complete, &settings, &dir)) {
+                Some(Ok(path)) => tracing::info!(path = %path.display(), complete, "benchmark: result written"),
+                Some(Err(e)) => tracing::warn!(%e, "benchmark: result not written"),
+                None => tracing::warn!("benchmark: no folder for the result"),
+            }
+            if complete && exit_wanted() {
+                crate::modules::lifecycle::end_title("benchmark finished", Box::new(|| {}));
+            }
+        }
+    }
+}
+
+fn play_key() {
+    let Some(player) = run_route() else { return };
+    let (action, name) = {
+        let mut p = player.lock().unwrap_or_else(|e| e.into_inner());
+        (p.key(Instant::now()), p.route.name.clone())
+    };
+    perform(action, &name);
+}
+
+/// Every poll.
+pub(super) fn play_tick(now: Instant) {
+    let Some(player) = run_route() else { return };
+    let (action, name) = {
+        let mut p = player.lock().unwrap_or_else(|e| e.into_inner());
+        let gate = if p.gating() { larp_gpu::benchrun::gate_result() } else { None };
+        (p.tick(now, gate, focused(), false), p.route.name.clone())
+    };
+    perform(action, &name);
+}
+
+/// The process is ending: a run still going is written as incomplete.
+pub(super) fn on_exit() {
+    let Some(player) = run_route() else { return };
+    let (action, name) = {
+        let mut p = player.lock().unwrap_or_else(|e| e.into_inner());
+        (p.tick(Instant::now(), None, true, true), p.route.name.clone())
+    };
+    perform(action, &name);
 }
 
 #[cfg(test)]
@@ -348,6 +570,99 @@ mod tests {
             r.observe(&pad(0, (0.0, 0.0), (0.0, 0.015)), t0 + Duration::from_millis(100));
             r.observe(&pad(0, (0.0, 0.0), (0.0, 0.8)), t0 + Duration::from_millis(200));
             assert_eq!(lines(r), ["0.200s trigger r 0.8"]);
+        }
+    }
+
+    mod player {
+        use super::super::*;
+        use crate::modules::gameinput::A;
+
+        fn route(last_step_s: u64) -> Route {
+            Route {
+                name: "Capital".into(),
+                start_point: String::new(),
+                fingerprint: vec![4800],
+                steps: vec![Step { when: When::Seconds(Duration::from_secs(last_step_s)), what: What::Down(A) }],
+            }
+        }
+
+        fn playing(last_step_s: u64, t0: Instant) -> Player {
+            let mut p = Player::new(route(last_step_s));
+            assert_eq!(p.key(t0), Action::StartGate(vec![4800]));
+            assert!(matches!(p.tick(t0, Some(true), true, false), Action::Begin(_)));
+            p
+        }
+
+        #[test]
+        fn a_second_start_key_while_gating_or_playing_is_ignored() {
+            let t0 = Instant::now();
+            let mut p = Player::new(route(10));
+            assert_eq!(p.key(t0), Action::StartGate(vec![4800]));
+            assert_eq!(p.key(t0), Action::None);
+            assert_eq!(p.tick(t0, None, true, false), Action::None);
+            assert!(matches!(p.tick(t0, Some(true), true, false), Action::Begin(steps) if steps == route(10).steps));
+            assert_eq!(p.key(t0), Action::None);
+        }
+
+        #[test]
+        fn scene_mismatch_ends_in_idle_without_files() {
+            let t0 = Instant::now();
+            let mut p = Player::new(route(10));
+            p.key(t0);
+            assert_eq!(p.tick(t0, Some(false), true, false), Action::Refused);
+            assert_eq!(p.tick(t0, Some(true), true, false), Action::None, "idle ignores a stray result");
+            assert_eq!(p.key(t0), Action::StartGate(vec![4800]), "a new try is possible");
+        }
+
+        #[test]
+        fn route_end_is_last_step_time_plus_two_seconds() {
+            let t0 = Instant::now();
+            let mut p = playing(10, t0);
+            assert_eq!(p.tick(t0 + Duration::from_millis(11_900), None, true, false), Action::None);
+            assert_eq!(p.tick(t0 + Duration::from_secs(12), None, true, false), Action::Finish { complete: true });
+            assert_eq!(p.tick(t0 + Duration::from_secs(13), None, true, false), Action::None);
+        }
+
+        #[test]
+        fn focus_loss_or_exit_ends_the_run_incomplete() {
+            let t0 = Instant::now();
+            let mut p = playing(10, t0);
+            assert_eq!(p.tick(t0 + Duration::from_secs(1), None, false, false), Action::Finish { complete: false });
+            let mut p = playing(10, t0);
+            assert_eq!(p.tick(t0 + Duration::from_secs(1), None, true, true), Action::Finish { complete: false });
+        }
+    }
+
+    mod settings {
+        use super::super::*;
+
+        fn env(pairs: &[(&str, &str)]) -> impl Iterator<Item = (String, String)> {
+            pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<Vec<_>>().into_iter()
+        }
+
+        #[test]
+        fn larp_variables_are_listed_sorted_without_paths_or_bench_switches() {
+            let got = settings_from(
+                env(&[
+                    ("PATH", "C:\\Windows"),
+                    ("LARP_THIN_THREADS", "6"),
+                    ("LARP_BENCH_RUN", "C:\\Users\\me\\capital.route"),
+                    ("LARP_SHADER_REPLACE", "C:\\game\\shader-replace"),
+                    ("LARP_CARD_TIMES", "1"),
+                ]),
+                Some((1920, 1080)),
+                Some(40),
+            );
+            let keys: Vec<&str> = got.iter().map(|(k, _)| k.as_str()).collect();
+            assert_eq!(keys, ["LARP_CARD_TIMES", "LARP_THIN_THREADS", "frame_rate_cap", "output_resolution"]);
+            assert_eq!(got[2].1, "40");
+            assert_eq!(got[3].1, "1920x1080");
+        }
+
+        #[test]
+        fn unknown_values_say_unknown() {
+            let got = settings_from(env(&[]), None, None);
+            assert_eq!(got, [("frame_rate_cap".to_owned(), "unknown".to_owned()), ("output_resolution".to_owned(), "unknown".to_owned())]);
         }
     }
 }

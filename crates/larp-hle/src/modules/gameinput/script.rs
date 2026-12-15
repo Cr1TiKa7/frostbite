@@ -49,6 +49,18 @@ const BUTTONS: [(&str, u32); 14] = [
 
 const PRESS: Duration = Duration::from_millis(150);
 
+/// Steps handed over by a benchmark route (`arm`), taken by the next poll.
+static ARMED: std::sync::Mutex<Option<Vec<Step>>> = std::sync::Mutex::new(None);
+static IS_ARMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Hands the script engine steps whose seconds count from now, not from the
+/// process start. Needs the engine, which `wrap` builds when `LARP_BENCH_RUN`
+/// is set.
+pub(super) fn arm(steps: Vec<Step>) {
+    *ARMED.lock().unwrap_or_else(|e| e.into_inner()) = Some(steps);
+    IS_ARMED.store(true, std::sync::atomic::Ordering::Release);
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum When {
     Seconds(Duration),
@@ -185,6 +197,12 @@ impl Scripted {
     /// poll is seen down by at least one reading.
     fn advance(&mut self) {
         let now = Instant::now();
+        if IS_ARMED.swap(false, std::sync::atomic::Ordering::Acquire) {
+            if let Some(steps) = ARMED.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                self.started = now;
+                self.pending = steps;
+            }
+        }
         let buttons = &mut self.buttons;
         self.releases.retain(|&(at, bit)| {
             let due = at <= now;
@@ -307,6 +325,18 @@ fn process_start() -> Instant {
 /// slot 0; the host's alone when it is unset, unreadable or has a bad line.
 pub(super) fn wrap(host: Box<dyn Source>) -> Box<dyn Source> {
     let Some(path) = std::env::var_os("LARP_INPUT_SCRIPT").filter(|p| !p.is_empty()) else {
+        if std::env::var_os("LARP_BENCH_RUN").is_some_and(|p| !p.is_empty()) {
+            tracing::info!("benchmark: the input engine is ready for a route, pad slot 0 is connected");
+            return Box::new(Scripted {
+                host,
+                started: process_start(),
+                pending: Vec::new(),
+                buttons: 0,
+                releases: Vec::new(),
+                sticks: [None; 2],
+                triggers: [None; 2],
+            });
+        }
         return host;
     };
     let path = std::path::PathBuf::from(path);
@@ -340,5 +370,44 @@ pub(super) fn wrap(host: Box<dyn Source>) -> Box<dyn Source> {
             tracing::warn!(path = %path.display(), line, "input script: refused, none is played: {e}");
             host
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::modules::gameinput::{KeyState, Rumbler};
+
+    struct NoHost;
+
+    impl Source for NoHost {
+        fn pad(&mut self, _slot: usize) -> Option<(PadState, u32)> {
+            None
+        }
+        fn keys(&mut self) -> Vec<KeyState> {
+            Vec::new()
+        }
+        fn rumbler(&self) -> Rumbler {
+            Box::new(|_, _| {})
+        }
+    }
+
+    #[test]
+    fn armed_steps_count_from_the_arm_moment_not_process_start() {
+        let long_ago = Instant::now().checked_sub(Duration::from_secs(60)).unwrap_or_else(Instant::now);
+        let mut scripted = Scripted {
+            host: Box::new(NoHost),
+            started: long_ago,
+            pending: Vec::new(),
+            buttons: 0,
+            releases: Vec::new(),
+            sticks: [None; 2],
+            triggers: [None; 2],
+        };
+        arm(vec![Step { when: When::Seconds(Duration::from_secs(10)), what: What::Down(A) }]);
+        scripted.advance();
+        assert_eq!(scripted.pending.len(), 1, "ten seconds after the arm moment, not yet due");
+        assert_eq!(scripted.buttons, 0);
+        assert!(scripted.started.elapsed() < Duration::from_secs(5));
     }
 }

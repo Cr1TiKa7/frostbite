@@ -87,6 +87,11 @@ static CLOCK: Mutex<FrameClock> = Mutex::new(FrameClock {
 });
 static FRAME: AtomicU64 = AtomicU64::new(0);
 
+/// The frame cap the run was configured with, `None` for the title's own.
+pub fn configured_fps() -> Option<u32> {
+    clock().configured_fps
+}
+
 /// Remember the effective setting at boot without starting the title's clock.
 pub fn configure_fps(fps: Option<u32>) {
     clock().configured_fps = fps;
