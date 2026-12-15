@@ -158,6 +158,99 @@ function Invoke-Build([string]$Dir, [hashtable]$Env, [scriptblock]$Command) {
     }
 }
 
+# Only this compute shader has an unoptimized Blackwell variant.
+$shadowName = '191ecaed66eea3b1.compute.dxil'
+
+# The compiled shader pack to ship: archive name -> built file.
+function Get-ShaderFiles {
+    # build.rs writes shader output below the checkout, independent of CARGO_TARGET_DIR.
+    $shaderSource = Join-Path $repo 'shaders\replace'
+    $shaderOutput = Join-Path $repo 'target\shader-replace'
+    # Exclude shaders listed in RETIRED (crates/larp-gpu/src/retired_shaders.rs) so clean installs
+    # do not ship retired replacements or log "is retired" lines on boot (#227).
+    $shaderReplaceRs = Get-Content -Raw -LiteralPath (Join-Path $repo 'crates\larp-gpu\src\retired_shaders.rs')
+    # Fail closed if the Rust format changes, even if some entries still look valid.
+    $retiredBlocks = [regex]::Matches(($shaderReplaceRs -replace '(?m)//.*$', ''),
+        '(?ms)^[ \t]*const RETIRED:\s*&\[&str\]\s*=\s*&\[(.*?)\];')
+    if ($retiredBlocks.Count -ne 1) { throw 'Expected one RETIRED shader list in retired_shaders.rs.' }
+    $retiredBlock = $retiredBlocks[0].Groups[1].Value.Trim() -replace ',$', ''
+    $retiredShaders = foreach ($entry in $retiredBlock.Split(',')) {
+        if ($entry.Trim() -cnotmatch '^"([0-9a-f]{16}\.(?:compute|pixel|vertex|mesh))"$') {
+            throw "Invalid or empty RETIRED shader entry in retired_shaders.rs: '$entry'."
+        }
+        $Matches[1]
+    }
+    $latestInclude = Get-ChildItem -LiteralPath (Join-Path $repo 'shaders') -File -Recurse |
+        Where-Object Extension -In '.hlsli', '.h' |
+        Sort-Object LastWriteTimeUtc -Descending |
+        Select-Object -First 1
+    $sources = @(Get-ChildItem -LiteralPath $shaderSource -File |
+        Where-Object Extension -In '.hlsl', '.views', '.interface', '.cbvs', '.srvs', '.tsrvs', '.tuavs' |
+        Where-Object {
+            $stem = [IO.Path]::GetFileNameWithoutExtension($_.Name).ToLowerInvariant()
+            $retiredShaders -notcontains $stem
+        })
+    if (-not ($sources | Where-Object Extension -EQ '.hlsl')) { throw 'No replacement shader sources found.' }
+
+    function Get-ShaderOutput([IO.FileInfo]$source, [string]$name) {
+        $path = Join-Path $shaderOutput $name
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing shader output '$path'." }
+        $output = Get-Item -LiteralPath $path
+        if ($source.Extension -eq '.hlsl') {
+            if ($output.Length -lt 32 -or $output.LastWriteTimeUtc -lt $source.LastWriteTimeUtc -or
+                ($latestInclude -and $output.LastWriteTimeUtc -lt $latestInclude.LastWriteTimeUtc)) {
+                throw "Shader output '$path' is incomplete or stale. Rebuild before packaging."
+            }
+        } elseif ((Get-FileHash -LiteralPath $path).Hash -ne (Get-FileHash -LiteralPath $source.FullName).Hash) {
+            throw "Shader metadata '$path' differs from its source. Rebuild before packaging."
+        }
+        $output
+    }
+
+    # Only this compute shader has an unoptimized Blackwell variant. Keep the
+    # relative paths explicit so an old or unrelated output cannot enter the ZIP.
+    $shaderFiles = [ordered]@{}
+    foreach ($source in $sources) {
+        $name = if ($source.Extension -eq '.hlsl') {
+            [IO.Path]::ChangeExtension($source.Name, '.dxil')
+        } else {
+            $source.Name
+        }
+        $shaderFiles[$name] = Get-ShaderOutput $source $name
+        if ($name -eq $shadowName) {
+            $odName = "nvidia-od/$shadowName"
+            $od = Get-ShaderOutput $source $odName
+            if ((Get-FileHash -LiteralPath $od.FullName).Hash -eq (Get-FileHash -LiteralPath $shaderFiles[$name].FullName).Hash) {
+                throw "Blackwell shader '$odName' is identical to the optimized shader. Rebuild before packaging."
+            }
+            $shaderFiles[$odName] = $od
+        }
+    }
+
+    $shaderFiles
+}
+
+# One digest over the pack, as bundled_fingerprint in launcher/src-tauri/src/pcsetup.rs computes
+# it: the sorted names, each followed by NUL and the file's SHA-256.
+function Get-ShaderPackHash($files) {
+    [string[]]$names = @($files.Keys)
+    [Array]::Sort($names, [StringComparer]::Ordinal)
+    $manifest = [IO.MemoryStream]::new()
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        foreach ($name in $names) {
+            $bytes = [Text.Encoding]::UTF8.GetBytes("$($name.ToLowerInvariant())`0")
+            $manifest.Write($bytes, 0, $bytes.Length)
+            $digest = $sha.ComputeHash([IO.File]::ReadAllBytes($files[$name].FullName))
+            $manifest.Write($digest, 0, $digest.Length)
+        }
+        -join ($sha.ComputeHash($manifest.ToArray()) | ForEach-Object { $_.ToString('x2') })
+    } finally {
+        $sha.Dispose()
+        $manifest.Dispose()
+    }
+}
+
 $repo = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
 if (-not $TargetDir) { $TargetDir = Join-Path $repo 'target' }
 $TargetDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($TargetDir)
@@ -283,82 +376,23 @@ if ($SkipBuild) {
         VODKA_BUILD_ID = $buildId
     } { cargo build --release --locked -p larp --target $targetTriple }
 
+    # DXC versions differ in the bytes they write, so the launcher expects the pack built here.
+    $packHash = Get-ShaderPackHash (Get-ShaderFiles)
+
     # Embed the web UI built above.
     Invoke-Build (Join-Path $launcherDir 'src-tauri') @{
         RUSTFLAGS = $null
         CARGO_ENCODED_RUSTFLAGS = $null
         CARGO_TARGET_DIR = $launcherTargetDir
         VODKA_BUILD_ID = $buildId
+        VODKA_SHADER_PACK_SHA256 = $packHash
     } { cargo build --release --locked }
 }
 
 Assert-BuildId 'vodka.exe' ([IO.File]::ReadAllBytes($exe)) $buildId
 Assert-BuildId 'vodka-launcher.exe' ([IO.File]::ReadAllBytes($launcherExe)) $buildId
 
-# build.rs writes shader output below the checkout, independent of CARGO_TARGET_DIR.
-$shaderSource = Join-Path $repo 'shaders\replace'
-$shaderOutput = Join-Path $repo 'target\shader-replace'
-# Exclude shaders listed in RETIRED (crates/larp-gpu/src/retired_shaders.rs) so clean installs
-# do not ship retired replacements or log "is retired" lines on boot (#227).
-$shaderReplaceRs = Get-Content -Raw -LiteralPath (Join-Path $repo 'crates\larp-gpu\src\retired_shaders.rs')
-# Fail closed if the Rust format changes, even if some entries still look valid.
-$retiredBlocks = [regex]::Matches(($shaderReplaceRs -replace '(?m)//.*$', ''),
-    '(?ms)^[ \t]*const RETIRED:\s*&\[&str\]\s*=\s*&\[(.*?)\];')
-if ($retiredBlocks.Count -ne 1) { throw 'Expected one RETIRED shader list in retired_shaders.rs.' }
-$retiredBlock = $retiredBlocks[0].Groups[1].Value.Trim() -replace ',$', ''
-$retiredShaders = foreach ($entry in $retiredBlock.Split(',')) {
-    if ($entry.Trim() -cnotmatch '^"([0-9a-f]{16}\.(?:compute|pixel|vertex|mesh))"$') {
-        throw "Invalid or empty RETIRED shader entry in retired_shaders.rs: '$entry'."
-    }
-    $Matches[1]
-}
-$latestInclude = Get-ChildItem -LiteralPath (Join-Path $repo 'shaders') -File -Recurse |
-    Where-Object Extension -In '.hlsli', '.h' |
-    Sort-Object LastWriteTimeUtc -Descending |
-    Select-Object -First 1
-$sources = @(Get-ChildItem -LiteralPath $shaderSource -File |
-    Where-Object Extension -In '.hlsl', '.views', '.interface', '.cbvs', '.srvs', '.tsrvs', '.tuavs' |
-    Where-Object {
-        $stem = [IO.Path]::GetFileNameWithoutExtension($_.Name).ToLowerInvariant()
-        $retiredShaders -notcontains $stem
-    })
-if (-not ($sources | Where-Object Extension -EQ '.hlsl')) { throw 'No replacement shader sources found.' }
-
-function Get-ShaderOutput([IO.FileInfo]$source, [string]$name) {
-    $path = Join-Path $shaderOutput $name
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing shader output '$path'." }
-    $output = Get-Item -LiteralPath $path
-    if ($source.Extension -eq '.hlsl') {
-        if ($output.Length -lt 32 -or $output.LastWriteTimeUtc -lt $source.LastWriteTimeUtc -or
-            ($latestInclude -and $output.LastWriteTimeUtc -lt $latestInclude.LastWriteTimeUtc)) {
-            throw "Shader output '$path' is incomplete or stale. Rebuild before packaging."
-        }
-    } elseif ((Get-FileHash -LiteralPath $path).Hash -ne (Get-FileHash -LiteralPath $source.FullName).Hash) {
-        throw "Shader metadata '$path' differs from its source. Rebuild before packaging."
-    }
-    $output
-}
-
-# Only this compute shader has an unoptimized Blackwell variant. Keep the
-# relative paths explicit so an old or unrelated output cannot enter the ZIP.
-$shadowName = '191ecaed66eea3b1.compute.dxil'
-$shaderFiles = [ordered]@{}
-foreach ($source in $sources) {
-    $name = if ($source.Extension -eq '.hlsl') {
-        [IO.Path]::ChangeExtension($source.Name, '.dxil')
-    } else {
-        $source.Name
-    }
-    $shaderFiles[$name] = Get-ShaderOutput $source $name
-    if ($name -eq $shadowName) {
-        $odName = "nvidia-od/$shadowName"
-        $od = Get-ShaderOutput $source $odName
-        if ((Get-FileHash -LiteralPath $od.FullName).Hash -eq (Get-FileHash -LiteralPath $shaderFiles[$name].FullName).Hash) {
-            throw "Blackwell shader '$odName' is identical to the optimized shader. Rebuild before packaging."
-        }
-        $shaderFiles[$odName] = $od
-    }
-}
+$shaderFiles = Get-ShaderFiles
 
 $package = 'vodka-win64'
 $zipName = "$package.zip"
