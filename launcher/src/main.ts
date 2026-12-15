@@ -1,4 +1,5 @@
 import { editRunner, resolvePendingImport, runRunnerAction } from './runner-actions'
+import { initBenchmark } from './pages/benchmark'
 import { initTestRun } from './pages/testrun'
 import type { DiagnosticLogLine, DiagnosticStatus } from './api/diagnostics'
 import { listenForProcessStatus } from './api/launcherShell'
@@ -473,6 +474,7 @@ async function main(): Promise<void> {
   const deliverStartupStatus = await listenForProcessStatus(handleProcessStatus)
   state.boot = await invoke<Bootstrap>('bootstrap')
   void initTestRun()
+  void initBenchmark()
   state.config = state.boot.config.linux ? structuredClone(state.boot.config) : state.boot.config
   state.config.rememberWindowState ??= true
   state.firstRunPending = state.boot.firstRun

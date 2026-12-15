@@ -510,6 +510,7 @@ pub(super) fn build(
     // A test session's variables, while it starts a run (see `benchtest`).
     if kind == Kind::Play {
         crate::benchtest::apply(&mut child);
+        crate::benchrun::apply(&mut child);
     }
     ctx.play(&mut child, config);
     child.args(["--console", &launch.console]);

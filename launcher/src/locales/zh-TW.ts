@@ -1,6 +1,12 @@
 // Traditional Chinese launcher translations.
 // Adapted from the Simplified Chinese catalog with OpenCC and Taiwan-specific wording.
 export default {
+  "{0} fps average, {1} fps 1 % low, {2} hitches": "平均 {0} FPS，最低 1% 為 {1} FPS，卡頓 {2} 次",
+  "Not counted: the run was cut short or shaders were still being built.": "不計入：執行被中斷，或著色器仍在建置。",
+  "Start point: {0}": "起點：{0}",
+  "Benchmark": "基準測試",
+  "Plays a recorded route through the capital. Load your save, walk to the start point, then press F11. The game closes by itself when the route ends.": "重播一條穿過首都的錄製路線。請先載入存檔，走到起點後按 F11。路線結束時遊戲會自動關閉。",
+  "Start benchmark": "開始基準測試",
   "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "選擇「自動」可依 CPU 調整算繪執行緒數，也可手動選擇 5 到 8 個執行緒。",
   "{0} min": "{0} 分鐘",
   "Done, {0}": "完成，{0}",

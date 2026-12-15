@@ -1,6 +1,12 @@
 // Full Japanese (ja) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "{0} fps average, {1} fps 1 % low, {2} hitches": "平均 {0} fps、下位1%は {1} fps、カクつき {2} 回",
+  "Not counted: the run was cut short or shaders were still being built.": "カウント対象外: 実行が途中で終了したか、シェーダーがまだ構築中でした。",
+  "Start point: {0}": "開始地点: {0}",
+  "Benchmark": "ベンチマーク",
+  "Plays a recorded route through the capital. Load your save, walk to the start point, then press F11. The game closes by itself when the route ends.": "首都を通る記録済みのルートを再生します。セーブを読み込み、開始地点まで歩いて、F11を押してください。ルートが終わるとゲームは自動で閉じます。",
+  "Start benchmark": "ベンチマークを開始",
   "Frostbite": "Frostbite",
   "8-core CPU": "8コアCPU",
   "Lean": "Lean",

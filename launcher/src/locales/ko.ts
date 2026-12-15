@@ -1,6 +1,12 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "{0} fps average, {1} fps 1 % low, {2} hitches": "평균 {0} fps, 하위 1 % {1} fps, 끊김 {2}회",
+  "Not counted: the run was cut short or shaders were still being built.": "집계 제외: 실행이 중단되었거나 셰이더가 아직 빌드 중이었습니다.",
+  "Start point: {0}": "시작 지점: {0}",
+  "Benchmark": "벤치마크",
+  "Plays a recorded route through the capital. Load your save, walk to the start point, then press F11. The game closes by itself when the route ends.": "수도를 지나는 녹화된 경로를 재생합니다. 저장 데이터를 불러오고 시작 지점까지 걸어간 다음 F11을 누르세요. 경로가 끝나면 게임이 저절로 종료됩니다.",
+  "Start benchmark": "벤치마크 시작",
   "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "자동을 선택하면 CPU에 맞춰 렌더링 스레드 수가 정해집니다. 5~8개 중 직접 선택할 수도 있습니다.",
   "{0} min": "{0}분",
   "Done, {0}": "완료, {0}",

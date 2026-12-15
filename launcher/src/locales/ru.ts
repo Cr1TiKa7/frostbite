@@ -1,5 +1,11 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "{0} fps average, {1} fps 1 % low, {2} hitches": "В среднем {0} кадр/с, худший 1 %: {1} кадр/с, рывков: {2}",
+  "Not counted: the run was cut short or shaders were still being built.": "Не учитывается: запуск был прерван, или шейдеры ещё собирались.",
+  "Start point: {0}": "Точка старта: {0}",
+  "Benchmark": "Бенчмарк",
+  "Plays a recorded route through the capital. Load your save, walk to the start point, then press F11. The game closes by itself when the route ends.": "Воспроизводит записанный маршрут по столице. Загрузите сохранение, дойдите до точки старта и нажмите F11. Игра закроется сама, когда маршрут закончится.",
+  "Start benchmark": "Запустить бенчмарк",
   "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "Выберите «Авто», чтобы подобрать число потоков под ваш процессор, или задайте от 5 до 8 потоков рендеринга.",
   "{0} min": "{0} мин",
   "Done, {0}": "Готово, {0}",

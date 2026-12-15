@@ -1,4 +1,10 @@
 export default {
+  "{0} fps average, {1} fps 1 % low, {2} hitches": "متوسط {0} إطار/ث، أدنى 1٪: {1} إطار/ث، {2} تقطّعات",
+  "Not counted: the run was cut short or shaders were still being built.": "غير محتسب: توقفت التجربة مبكرًا أو كانت المظلِّلات لا تزال قيد البناء.",
+  "Start point: {0}": "نقطة البداية: {0}",
+  "Benchmark": "اختبار الأداء",
+  "Plays a recorded route through the capital. Load your save, walk to the start point, then press F11. The game closes by itself when the route ends.": "يشغّل مسارًا مسجّلًا عبر العاصمة. حمّل حفظك، وامشِ إلى نقطة البداية، ثم اضغط F11. تُغلق اللعبة تلقائيًا عند انتهاء المسار.",
+  "Start benchmark": "ابدأ اختبار الأداء",
   "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "اختر «تلقائي» ليناسب العدد معالجك أو حدد من 5 إلى 8 خيوط للرسم.",
   "{0} min": "{0} د",
   "Done, {0}": "تم، {0}",

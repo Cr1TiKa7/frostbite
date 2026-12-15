@@ -1,4 +1,10 @@
 export default {
+  "{0} fps average, {1} fps 1 % low, {2} hitches": "Ortalama {0} FPS, en kötü %1: {1} FPS, {2} takılma",
+  "Not counted: the run was cut short or shaders were still being built.": "Sayılmadı: çalıştırma yarıda kesildi veya gölgelendiriciler hâlâ derleniyordu.",
+  "Start point: {0}": "Başlangıç noktası: {0}",
+  "Benchmark": "Karşılaştırma testi",
+  "Plays a recorded route through the capital. Load your save, walk to the start point, then press F11. The game closes by itself when the route ends.": "Başkent boyunca kaydedilmiş bir rotayı oynatır. Kaydını yükle, başlangıç noktasına yürü ve F11’e bas. Rota bitince oyun kendiliğinden kapanır.",
+  "Start benchmark": "Testi başlat",
   "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "İşlemcinize uygun sayıda iş parçacığı kullanmak için Otomatik seçeneğini veya 5 ile 8 arasında bir değer seçin.",
   "{0} min": "{0} dk",
   "Done, {0}": "Bitti, {0}",

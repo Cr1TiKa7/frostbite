@@ -1,6 +1,12 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "{0} fps average, {1} fps 1 % low, {2} hitches": "{0} IPS en moyenne, {1} IPS sur les 1 % les plus bas, {2} saccades",
+  "Not counted: the run was cut short or shaders were still being built.": "Non comptée : l’exécution a été interrompue ou des shaders étaient encore en cours de compilation.",
+  "Start point: {0}": "Point de départ : {0}",
+  "Benchmark": "Benchmark",
+  "Plays a recorded route through the capital. Load your save, walk to the start point, then press F11. The game closes by itself when the route ends.": "Rejoue un parcours enregistré à travers la capitale. Chargez votre sauvegarde, rendez-vous au point de départ, puis appuyez sur F11. Le jeu se ferme tout seul à la fin du parcours.",
+  "Start benchmark": "Lancer le benchmark",
   "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "Choisissez Automatique pour adapter le nombre de threads à votre processeur ou sélectionnez 5 à 8 threads de rendu.",
   "{0} min": "{0} min",
   "Done, {0}": "Terminé, {0}",

@@ -1,4 +1,10 @@
 export default {
+  "{0} fps average, {1} fps 1 % low, {2} hitches": "{0} FPS de média, {1} FPS nos piores 1 %, {2} travadas",
+  "Not counted: the run was cut short or shaders were still being built.": "Não contabilizada: a execução foi interrompida ou os shaders ainda estavam sendo compilados.",
+  "Start point: {0}": "Ponto de partida: {0}",
+  "Benchmark": "Benchmark",
+  "Plays a recorded route through the capital. Load your save, walk to the start point, then press F11. The game closes by itself when the route ends.": "Reproduz um percurso gravado pela capital. Carregue seu jogo salvo, vá até o ponto de partida e pressione F11. O jogo fecha sozinho quando o percurso termina.",
+  "Start benchmark": "Iniciar benchmark",
   "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "Escolha Auto para ajustar o número de threads à sua CPU ou selecione de 5 a 8 threads de renderização.",
   "{0} min": "{0} min",
   "Done, {0}": "Concluído, {0}",

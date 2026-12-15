@@ -19,6 +19,7 @@ import { state } from '../state'
 import { type Package, type SetupCheck } from '../types'
 import { esc } from '../ui'
 import { type Page, views } from '../views'
+import { renderBenchmark, wireBenchmark } from './benchmark'
 import { renderTestRun, wireTestRun } from './testrun'
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
@@ -475,6 +476,7 @@ function renderSetup(): string {
       </section>
       ${renderRuntimes()}
       ${renderTestRun()}
+      ${renderBenchmark()}
       <div><button type="button" class="btn sm ghost" data-tab="Saves">${icons.folder}<span>${tx('Saves')}</span></button></div>
     </div>`
 }
@@ -490,6 +492,7 @@ const systemPage: Page = {
     wireComponentMenus()
     drawRuntimeProgress()
     wireTestRun()
+    wireBenchmark()
   },
 }
 

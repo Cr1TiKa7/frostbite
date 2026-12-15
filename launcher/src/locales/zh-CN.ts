@@ -1,5 +1,11 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "{0} fps average, {1} fps 1 % low, {2} hitches": "平均 {0} FPS，最低 1% 为 {1} FPS，卡顿 {2} 次",
+  "Not counted: the run was cut short or shaders were still being built.": "不计入：运行被中断，或着色器仍在构建。",
+  "Start point: {0}": "起点：{0}",
+  "Benchmark": "基准测试",
+  "Plays a recorded route through the capital. Load your save, walk to the start point, then press F11. The game closes by itself when the route ends.": "回放一条穿过首都的录制路线。请先载入存档，走到起点后按 F11。路线结束时游戏会自动关闭。",
+  "Start benchmark": "开始基准测试",
   "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "选择“自动”可根据 CPU 调整渲染线程数，也可手动选择 5 到 8 个线程。",
   "{0} min": "{0} 分钟",
   "Done, {0}": "完成，{0}",

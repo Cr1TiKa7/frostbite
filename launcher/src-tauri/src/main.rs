@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod benchrun;
 mod benchtest;
 mod bindings;
 mod config;
@@ -346,6 +347,27 @@ fn reset_bindings(
         &bindings_path, &game_dir, &data_dir, &state.base, Some(&expected),
         |path| bindings::edit(path, &expected, None),
     ))
+}
+
+#[tauri::command]
+fn benchmark_state(state: State<'_, Launcher>) -> benchrun::View {
+    benchrun::view(&state.base)
+}
+
+/// Starts the game with the shipped benchmark route.
+#[tauri::command]
+async fn benchmark_start(app: AppHandle, state: State<'_, Launcher>, config: Config) -> Reply<()> {
+    let state = state.inner().clone();
+    async_runtime::spawn_blocking(move || {
+        reply(benchrun::arm(&state.base))?;
+        let result = launch_process(app, &state, Some(config), process::Kind::Play, Values::default());
+        if result.is_err() {
+            benchrun::disarm();
+        }
+        result
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -756,6 +778,8 @@ fn main() {
             reset_bindings,
             start_process,
             stop_process,
+            benchmark_state,
+            benchmark_start,
             bench_state,
             bench_start,
             bench_run_next,
