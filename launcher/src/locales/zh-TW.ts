@@ -1,6 +1,7 @@
 // Traditional Chinese launcher translations.
 // Adapted from the Simplified Chinese catalog with OpenCC and Taiwan-specific wording.
 export default {
+  "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "選擇「自動」可依 CPU 調整算繪執行緒數，也可手動選擇 5 到 8 個執行緒。",
   "{0} min": "{0} 分鐘",
   "Done, {0}": "完成，{0}",
   "Running": "執行中",

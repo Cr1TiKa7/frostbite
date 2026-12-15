@@ -1,4 +1,5 @@
 export default {
+  "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "اختر «تلقائي» ليناسب العدد معالجك أو حدد من 5 إلى 8 خيوط للرسم.",
   "{0} min": "{0} د",
   "Done, {0}": "تم، {0}",
   "Running": "قيد التشغيل",

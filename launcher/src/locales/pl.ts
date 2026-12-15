@@ -1,4 +1,5 @@
 export default {
+  "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "Wybierz Auto, aby dopasować liczbę wątków do procesora, lub ustaw od 5 do 8 wątków renderowania.",
   "{0} min": "{0} min",
   "Done, {0}": "Gotowe, {0}",
   "Running": "W toku",

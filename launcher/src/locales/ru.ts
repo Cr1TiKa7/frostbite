@@ -1,5 +1,6 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "Выберите «Авто», чтобы подобрать число потоков под ваш процессор, или задайте от 5 до 8 потоков рендеринга.",
   "{0} min": "{0} мин",
   "Done, {0}": "Готово, {0}",
   "Running": "Выполняется",

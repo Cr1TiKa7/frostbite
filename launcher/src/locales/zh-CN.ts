@@ -1,5 +1,6 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "选择“自动”可根据 CPU 调整渲染线程数，也可手动选择 5 到 8 个线程。",
   "{0} min": "{0} 分钟",
   "Done, {0}": "完成，{0}",
   "Running": "运行中",

@@ -1,4 +1,5 @@
 export default {
+  "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "İşlemcinize uygun sayıda iş parçacığı kullanmak için Otomatik seçeneğini veya 5 ile 8 arasında bir değer seçin.",
   "{0} min": "{0} dk",
   "Done, {0}": "Bitti, {0}",
   "Running": "Çalışıyor",

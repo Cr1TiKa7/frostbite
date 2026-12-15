@@ -1,6 +1,7 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "자동을 선택하면 CPU에 맞춰 렌더링 스레드 수가 정해집니다. 5~8개 중 직접 선택할 수도 있습니다.",
   "{0} min": "{0}분",
   "Done, {0}": "완료, {0}",
   "Running": "실행 중",

@@ -1,6 +1,7 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Choose Auto to match your CPU or select 5 to 8 rendering threads.": "Choisissez Automatique pour adapter le nombre de threads à votre processeur ou sélectionnez 5 à 8 threads de rendu.",
   "{0} min": "{0} min",
   "Done, {0}": "Terminé, {0}",
   "Running": "En cours",
