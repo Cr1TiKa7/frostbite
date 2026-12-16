@@ -3,6 +3,7 @@
 mod benchrun;
 mod benchtest;
 mod bindings;
+mod budget;
 mod config;
 mod cpu;
 mod diagnostics;

@@ -354,6 +354,7 @@ pub extern "system" fn TerminateProcess(process: *mut c_void, code: u32) -> i32 
         super::gameinput::shutdown();
         #[cfg(vodka_pgo_generate)]
         super::lifecycle::flush_training_profile();
+        larp_core::logging::shutdown();
     }
     host::terminate_process(process, code)
 }
