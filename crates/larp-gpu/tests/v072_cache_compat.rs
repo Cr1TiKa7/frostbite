@@ -30,7 +30,6 @@ fn repo() -> &'static Path {
 fn disk_formats() {
     for (source, declaration) in [
         (SHADER, r#"const MAGIC: &[u8; 4] = b"VSH5";"#),
-        (SHADER, "CacheKey::for_version(id, 2, &input)"),
         (
             MANIFEST,
             r#"const FILE_PREFIX: &str = "warm-manifest-v2-";"#,
@@ -59,6 +58,12 @@ fn disk_formats() {
             "changed v0.7.2 declaration: {declaration}"
         );
     }
+    // Frostbite builds the version 2 source key from its parts, without joining
+    // the container first. larp-pipeline tests `for_parts` against `for_version`.
+    assert!(
+        SHADER.replace("\r\n", "\n").contains("CacheKey::for_parts(\n        id,\n        2,\n"),
+        "changed v0.7.2 declaration: the version 2 source key"
+    );
     let key = larp_pipeline::CacheKey::for_version("shader.dxil", 2, b"v072");
     assert_eq!(
         key.to_hex(),
@@ -96,10 +101,13 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 #[test]
 fn translation_inputs() {
     // build() hashes both the translator and shader_cache.rs itself.
+    // Frostbite's translator differs from upstream's, so this pin is Frostbite's
+    // own. A change here rebuilds every user's shader cache: after a merge or an
+    // intended translator change, set the new value.
     pin(
         "translator",
         larp_shader::sources().iter().copied().chain([SHADER]),
-        "84489667448adc8f620585c604c8ce3a124e623e561048bea47cee5e75f8ed4b",
+        "bd0bb6a70fc33c571bf0799a5c548ac3dddd82bae38aa94058cbcca7ffa90428",
     );
     // Per-program rules are deliberately excluded from sources().
     let src = repo().join("crates/larp-shader/src/emit");
