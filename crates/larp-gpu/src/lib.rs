@@ -231,8 +231,5 @@ pub use watch::{
 };
 
 fn enabled_by_default(name: &str) -> bool {
-    !std::env::var(name).is_ok_and(|value| {
-        let value = value.trim();
-        value == "0" || value.eq_ignore_ascii_case("off")
-    })
+    !larp_core::switch::is_off(std::env::var(name).ok().as_deref())
 }

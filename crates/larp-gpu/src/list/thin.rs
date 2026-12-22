@@ -46,7 +46,7 @@
 
 use super::*;
 use crate::host::{STREAM_TOPOLOGY, WorkerCpus};
-use crate::perf_flags::default_on_flag;
+use larp_core::switch::{is_off, is_on};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::*};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
@@ -1073,15 +1073,6 @@ static WORK: Condvar = Condvar::new();
 const WORKER_QUANTUM: usize = 1;
 static SUBMITTING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-fn opt_in_flag(asked: Option<&str>) -> bool {
-    asked.map(str::trim).is_some_and(|v| {
-        v == "1"
-            || v.eq_ignore_ascii_case("on")
-            || v.eq_ignore_ascii_case("true")
-            || v.eq_ignore_ascii_case("yes")
-    })
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 enum Pressure {
@@ -1135,12 +1126,12 @@ fn stream() -> Arc<StreamPressure> {
 // severe hitches from the rest of the #1896 fixes.
 fn legacy_stream_shed() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| opt_in_flag(std::env::var("LARP_THIN_STREAM_YIELD").ok().as_deref()))
+    *ENABLED.get_or_init(|| is_on(std::env::var("LARP_THIN_STREAM_YIELD").ok().as_deref()))
 }
 
 fn streaming_boost_cap() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| default_on_flag(std::env::var("LARP_THIN_BOOST_CAP_STREAMING").ok().as_deref()))
+    *ENABLED.get_or_init(|| !is_off(std::env::var("LARP_THIN_BOOST_CAP_STREAMING").ok().as_deref()))
 }
 
 /// LARP_THIN_ADAPTIVE_SHED is independent of the legacy inline/priority
@@ -1149,7 +1140,7 @@ fn streaming_boost_cap() -> bool {
 fn adaptive_shed() -> Option<&'static AdaptiveShed> {
     static SHED: OnceLock<Option<AdaptiveShed>> = OnceLock::new();
     SHED.get_or_init(|| {
-        let enabled = opt_in_flag(std::env::var("LARP_THIN_ADAPTIVE_SHED").ok().as_deref());
+        let enabled = is_on(std::env::var("LARP_THIN_ADAPTIVE_SHED").ok().as_deref());
         (enabled && early_priority()).then(AdaptiveShed::default)
     }).as_ref()
 }
@@ -1381,7 +1372,7 @@ impl Drop for DetileQueued {
 fn early_priority() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| {
-        default_on_flag(std::env::var("LARP_THIN_EARLY_PRIORITY").ok().as_deref())
+        !is_off(std::env::var("LARP_THIN_EARLY_PRIORITY").ok().as_deref())
     })
 }
 
@@ -1867,7 +1858,7 @@ fn tail_boost() -> Option<&'static TailBoost> {
 
 impl TailBoost {
     fn requested(asked: Option<&str>, mode: PriorityMode) -> bool {
-        mode == PriorityMode::Demand && default_on_flag(asked)
+        mode == PriorityMode::Demand && !is_off(asked)
     }
 
     fn writer(&self) -> TailWriter<'_> {
@@ -2068,7 +2059,7 @@ static BACKGROUND_PHASE: OnceLock<Phase> = OnceLock::new();
 
 /// Whether the speculative cap needs the title recording hook.
 pub fn background_phase_requested() -> bool {
-    background_max() != 0 && opt_in_flag(std::env::var("LARP_THIN_BACKGROUND_PHASE").ok().as_deref())
+    background_max() != 0 && is_on(std::env::var("LARP_THIN_BACKGROUND_PHASE").ok().as_deref())
 }
 
 /// Called only after placing the recording hook, before the title or translators run.
@@ -2330,7 +2321,7 @@ fn urgent_queued() -> bool {
 /// again. `0` lowers at each of these points, as before.
 fn priority_hold() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| default_on_flag(std::env::var("LARP_THIN_PRIORITY_HOLD").ok().as_deref()))
+    *ENABLED.get_or_init(|| !is_off(std::env::var("LARP_THIN_PRIORITY_HOLD").ok().as_deref()))
 }
 
 fn boost_owner(rec: &Recording, blocked: bool) {
@@ -3115,7 +3106,7 @@ pub fn set_stream_topology(physical: usize, background: usize) {
 
 fn cap_16t() -> bool {
     static CAP: OnceLock<bool> = OnceLock::new();
-    *CAP.get_or_init(|| opt_in_flag(std::env::var("LARP_THIN_CAP_16T").ok().as_deref()))
+    *CAP.get_or_init(|| is_on(std::env::var("LARP_THIN_CAP_16T").ok().as_deref()))
 }
 
 fn threads_for(logical: usize, physical: usize, explicit: Option<usize>, cap_16t: bool) -> usize {
@@ -3153,7 +3144,7 @@ pub(super) fn priority() -> i32 {
 }
 
 fn early_large_enabled(by_size: bool, asked: Option<&str>) -> bool {
-    by_size && default_on_flag(asked)
+    by_size && !is_off(asked)
 }
 
 fn start() {
@@ -3178,7 +3169,7 @@ fn start() {
             "LARP_THIN_BACKGROUND_MAX needs the early priority (LARP_THIN_EARLY_PRIORITY): no cap for this run"
         );
     }
-    if !early_priority() && opt_in_flag(std::env::var("LARP_THIN_ADAPTIVE_SHED").ok().as_deref()) {
+    if !early_priority() && is_on(std::env::var("LARP_THIN_ADAPTIVE_SHED").ok().as_deref()) {
         tracing::warn!("LARP_THIN_ADAPTIVE_SHED needs LARP_THIN_EARLY_PRIORITY: disabled for this run");
     }
     for i in 0..n {
@@ -3370,18 +3361,18 @@ pub(crate) fn submitted_as(this: This) -> This {
 fn largest_first() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| {
-        default_on_flag(std::env::var("LARP_THIN_LARGEST_FIRST").ok().as_deref())
+        !is_off(std::env::var("LARP_THIN_LARGEST_FIRST").ok().as_deref())
     })
 }
 
 fn steal_smallest() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| default_on_flag(std::env::var("LARP_THIN_STEAL_SMALLEST").ok().as_deref()))
+    *ENABLED.get_or_init(|| !is_off(std::env::var("LARP_THIN_STEAL_SMALLEST").ok().as_deref()))
 }
 
 fn prefix_flush() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| default_on_flag(std::env::var("LARP_THIN_PREFIX_FLUSH").ok().as_deref()))
+    *ENABLED.get_or_init(|| !is_off(std::env::var("LARP_THIN_PREFIX_FLUSH").ok().as_deref()))
 }
 
 // Adapted from Tequila v0.2.0. Only reorder translation work, never the
@@ -5495,10 +5486,10 @@ mod scheduler_tests {
     #[test]
     fn early_priority_and_largest_first_default_on_with_opt_out() {
         for asked in [None, Some(""), Some("1"), Some("on"), Some("true"), Some("yes")] {
-            assert!(default_on_flag(asked));
+            assert!(!is_off(asked));
         }
         for asked in ["0", "off", "OFF", "false", "FALSE", "no", " NO "] {
-            assert!(!default_on_flag(Some(asked)));
+            assert!(is_off(Some(asked)));
         }
     }
 
@@ -5794,7 +5785,7 @@ mod scheduler_tests {
                 }
             }
         }
-        assert_eq!(cap_16t(), opt_in_flag(std::env::var("LARP_THIN_CAP_16T").ok().as_deref()));
+        assert_eq!(cap_16t(), is_on(std::env::var("LARP_THIN_CAP_16T").ok().as_deref()));
         assert!(can_shed(12, 6, 0));
         assert!(!can_shed(16, 8, 0));
         assert!(!can_shed(12, 6, 2));
@@ -5950,9 +5941,9 @@ mod scheduler_tests {
             ("LARP_THIN_PRIORITY_HOLD", priority_hold()),
         ] {
             let value = std::env::var(key).ok();
-            assert_eq!(actual, default_on_flag(value.as_deref()), "{key}");
-            assert!(default_on_flag(None));
-            assert!(!default_on_flag(Some("0")));
+            assert_eq!(actual, !is_off(value.as_deref()), "{key}");
+            assert!(!is_off(None));
+            assert!(is_off(Some("0")));
         }
     }
 
@@ -6000,12 +5991,12 @@ mod scheduler_tests {
     #[test]
     fn read_publication_does_not_opt_in_the_legacy_reader_boost() {
         for asked in [None, Some(""), Some("0"), Some("off"), Some("false"), Some("no")] {
-            assert!(!opt_in_flag(asked));
+            assert!(!is_on(asked));
         }
         for asked in ["1", "on", "ON", "true", "TRUE", "yes", " YES "] {
-            assert!(opt_in_flag(Some(asked)));
+            assert!(is_on(Some(asked)));
         }
-        let enabled = opt_in_flag(std::env::var("LARP_THIN_STREAM_YIELD").ok().as_deref());
+        let enabled = is_on(std::env::var("LARP_THIN_STREAM_YIELD").ok().as_deref());
         assert_eq!(update_dstorage_pressure(16, Some(std::time::Instant::now()), true), enabled);
         let bus = stream();
         assert_eq!(bus.reads.load(Acquire) != 0, stream_enabled());
@@ -7215,7 +7206,7 @@ mod reserve_tests {
         let asked = std::env::var("LARP_THIN_BACKGROUND_MAX").ok();
         assert_eq!(background_max(), background_max_from(asked.as_deref(), early_priority()));
         let ours = Reserve::ours();
-        let adaptive = early_priority() && opt_in_flag(std::env::var("LARP_THIN_ADAPTIVE_SHED").ok().as_deref());
+        let adaptive = early_priority() && is_on(std::env::var("LARP_THIN_ADAPTIVE_SHED").ok().as_deref());
         assert_eq!(ours.adaptive.is_some(), adaptive);
         assert_eq!((ours.max, ours.on()), (background_max(), background_max() != 0 || adaptive));
         assert!(std::ptr::eq(ours.active, &ACTIVE_WORKERS) && std::ptr::eq(ours.live, &LIVE_WORKERS));

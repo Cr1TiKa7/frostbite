@@ -594,14 +594,6 @@ struct Scheduling {
     zlib_reclaim: bool,
 }
 
-fn storage_opt_in(value: Option<&str>) -> bool {
-    value.is_some_and(|v| ["1", "on", "true", "yes"].iter().any(|s| v.trim().eq_ignore_ascii_case(s)))
-}
-
-fn storage_default_on(value: Option<&str>) -> bool {
-    !value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
-}
-
 impl Scheduling {
     fn ram_pressure_handler(&self) -> Option<fn(bool)> {
         self.zlib_reclaim.then_some(|low| {
@@ -613,10 +605,10 @@ impl Scheduling {
 
     fn from_env(get: impl Fn(&str) -> Option<String>) -> Self {
         Self {
-            barrier_prio: storage_default_on(get("LARP_DSTORAGE_BARRIER_PRIO").as_deref()),
-            land_protect: storage_default_on(get("LARP_DSTORAGE_LAND_PROTECT").as_deref()),
-            topology_v2: storage_opt_in(get("LARP_DSTORAGE_TOPOLOGY_V2").as_deref()),
-            zlib_reclaim: storage_opt_in(get("LARP_DSTORAGE_ZLIB_RECLAIM").as_deref()),
+            barrier_prio: !larp_core::switch::is_off(get("LARP_DSTORAGE_BARRIER_PRIO").as_deref()),
+            land_protect: !larp_core::switch::is_off(get("LARP_DSTORAGE_LAND_PROTECT").as_deref()),
+            topology_v2: larp_core::switch::is_on(get("LARP_DSTORAGE_TOPOLOGY_V2").as_deref()),
+            zlib_reclaim: larp_core::switch::is_on(get("LARP_DSTORAGE_ZLIB_RECLAIM").as_deref()),
         }
     }
 }
@@ -959,7 +951,7 @@ enum ReadBoost {
 // configured worker counts and dedicated background placement.
 fn starvation_guard(value: Option<&str>, threads: usize, ecores: usize, explicit: bool, topology_v2: bool) -> bool {
     !explicit && (threads <= 12 || (topology_v2 && threads <= 16)) && ecores == 0
-        && storage_default_on(value)
+        && !larp_core::switch::is_off(value)
 }
 
 // Reader slots count successful spawns, so the first helper always follows
@@ -2890,16 +2882,6 @@ mod queue_tests {
             assert!(!barrier.barrier_prio && barrier.land_protect && !barrier.topology_v2);
             let land = Scheduling::from_env(|key| (key == "LARP_DSTORAGE_LAND_PROTECT").then(|| value.to_owned()));
             assert!(land.barrier_prio && !land.land_protect && !land.topology_v2);
-        }
-    }
-
-    #[test]
-    fn storage_topology_v2_requires_an_explicit_opt_in() {
-        for value in [None, Some(""), Some("0"), Some("off"), Some("false"), Some("unknown")] {
-            assert!(!storage_opt_in(value));
-        }
-        for value in ["1", " on ", "TRUE", "Yes"] {
-            assert!(storage_opt_in(Some(value)));
         }
     }
 

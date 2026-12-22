@@ -73,6 +73,8 @@ impl Source {
 pub const ASSET_NAME: &str = "vodka-win64.zip";
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// What the player sees. Updates compare [`CURRENT_VERSION`], which stays SemVer.
+pub const DISPLAY_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "-fix ", include_str!("../../../FIX_VERSION"));
 
 const MAX_RELEASE_ZIP: u64 = 256 * 1024 * 1024;
 const MAX_RELEASE_MEMBER: u64 = 128 * 1024 * 1024;

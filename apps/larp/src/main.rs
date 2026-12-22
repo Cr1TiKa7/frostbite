@@ -291,7 +291,7 @@ enum Console {
 fn main() -> Result<()> {
     #[cfg(windows)]
     tune_allocator();
-    larp_gpu::overlay::set_version(env!("CARGO_PKG_VERSION"));
+    larp_gpu::overlay::set_version(concat!(env!("CARGO_PKG_VERSION"), "-fix ", include_str!("../../../FIX_VERSION")));
     larp_core::logging::init();
     struct LogFlushGuard;
     impl Drop for LogFlushGuard {

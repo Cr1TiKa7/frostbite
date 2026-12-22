@@ -12,7 +12,7 @@ registerHooks({
     return next(specifier === './controls' ? specifier + '.ts' : specifier, context)
   },
 })
-const { evaluateConfigFit, fitHardware, fitSignature, trimEdits, presetAdvice, int8Advice, suggestInt8 } = await import('../src/budget.ts')
+const { evaluateConfigFit, fitHardware, fitSignature, ranShort, trimEdits, presetAdvice, int8Advice, suggestInt8 } = await import('../src/budget.ts')
 const cases = JSON.parse(readFileSync(new URL('budget-cases.json', import.meta.url)))
 const config = (launch = {}) => ({
   launch: { console: 'series-s', resolution: 'default', dlssPreset: 'default', dlssInt8: 'off', ...launch },
@@ -116,6 +116,12 @@ test('a measured run raises the estimate for its GPU and driver but never lowers
   assert.equal(mib(undefined), 8592)
   assert.equal(mib(observed), 10099)
   const fit = evaluateConfigFit(hw, cfg, values, observed)
+  // These settings ran short of memory, so the fit must not promise full texture detail.
+  assert.equal(fit.verdict, 'tight')
+  assert.deepEqual(fit.trim_actions, [])
+  const calm = { ...observed, maxPressureLevel: 1, overTargetSamples: 0 }
+  assert.equal(evaluateConfigFit(hw, cfg, values, calm).verdict, 'fits')
+  assert.equal(evaluateConfigFit(hw, cfg, { ...values, neural_rendering: 'off' }, observed).verdict, 'fits')
   assert.equal(Math.round(fit.segments.reduce((sum, s) => sum + s.gb * 1024, 0)), 10099)
   // Other settings keep the model's own difference, on top of the measured gap.
   assert.equal(mib(observed, { ...values, neural_rendering: 'off' }), 10099 - 544)
@@ -207,7 +213,7 @@ function fixture() {
     config: config({ console: 'series-x', dlssPreset: 'M' }), hardware: ampere, hardwarePending: false,
     isNvidiaGpu: () => true, dlssFgStackState: () => ({}), t: String, refreshSettingsViewPreservingFocus() {},
     settingValue: key => app.pendingSettingWrites[key] ?? app.values[key] ?? 'default',
-    settingsLoaded: true, values: { ...stacked }, pendingSettingWrites: {}, writes: [], evaluateConfigFit, trimEdits, fitHardware, fitSignature,
+    settingsLoaded: true, values: { ...stacked }, pendingSettingWrites: {}, writes: [], evaluateConfigFit, ranShort, trimEdits, fitHardware, fitSignature,
     tx: (key, ...params) => key.replace(/\{(\d+)\}/g, (_, index) => params[index]), icons: { close: 'X' },
     getLanguage: () => 'en', updateQuickGraphics() {}, saveConfig: async () => {},
     flushSettingWrites() { app.writes.push(app.pendingSettingWrites); app.pendingSettingWrites = {} },

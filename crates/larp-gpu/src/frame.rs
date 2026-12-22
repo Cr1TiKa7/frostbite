@@ -38,13 +38,6 @@ const SPIN_MARGIN: Duration = Duration::from_micros(1500);
 /// Final spin when reusing a Windows high-resolution timer.
 const TIMER_MARGIN: Duration = Duration::from_micros(600);
 
-fn opt_in(value: Option<&str>) -> bool {
-    value.is_some_and(|s| {
-        let s = s.trim();
-        s == "1" || s.eq_ignore_ascii_case("on") || s.eq_ignore_ascii_case("true") || s.eq_ignore_ascii_case("yes")
-    })
-}
-
 /// Relative due time in negative 100 ns units and a finite timeout in ms.
 /// Never pass a zero (absolute) due time or INFINITE to the OS.
 #[cfg(any(windows, test))]
@@ -559,7 +552,7 @@ enum CapEvents {
 
 impl CapEvents {
     fn parse(value: Option<&str>) -> Self {
-        if opt_in(value) {
+        if larp_core::switch::is_on(value) {
             Self::FlipOnly
         } else if value.is_some_and(|s| s.trim().eq_ignore_ascii_case("trace")) {
             Self::Trace
@@ -1298,16 +1291,6 @@ mod tests {
             ["LARP_FRAME_WAITABLE_TIMER"],
             || [waitable::enabled()],
         );
-    }
-
-    #[test]
-    fn flip_cap_only_requires_explicit_opt_in() {
-        for value in [None, Some(""), Some("0"), Some("off"), Some("2"), Some("invalid")] {
-            assert!(!opt_in(value));
-        }
-        for value in ["1", " ON ", "TrUe", "yes"] {
-            assert!(opt_in(Some(value)));
-        }
     }
 
     #[test]

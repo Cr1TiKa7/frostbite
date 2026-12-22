@@ -1,0 +1,3 @@
+# Rust source text is part of the pipeline cache keys (crates/larp-gpu/src/pipeline/inline_v2.rs).
+# A CRLF checkout would build a binary that misses the cache of an LF build.
+*.rs text eol=lf
