@@ -478,60 +478,8 @@ export const keybindGroups: KeybindGroupMeta[] = [
   },
 ]
 
-/** Display settings, including the in-game overlay. */
-export const graphicsTabFields: string[] = [
-  'console',
-  'display_mode',
-  'hdr',
-  'hdr_peak_brightness',
-  'hdr_black_level',
-  'hdr_brightness',
-  'hdr_paper_white',
-  'aspectRatio',
-  'resolution',
-  'ultrawide',
-  'noLetterbox',
-  'allowTearing',
-  'vsync',
-  'frame_rate',
-  'frame_pacing',
-  'gamma',
-  'perfOverlay',
-  'panel_scale',
-  'panel_key',
-  'perf_alerts',
-  'hidePipelineBanner',
-]
-
 /** HDR picture sliders, used only while HDR10 is on. The first and last are in nits. */
 export const hdrSliderFields: string[] = ['hdr_peak_brightness', 'hdr_black_level', 'hdr_brightness', 'hdr_paper_white']
-
-/** Controller settings. */
-export const dualsenseFields: string[] = ['dsInput', 'dsTriggers', 'dsTriggerStrength', 'dsLightbar', 'dsHaptics']
-
-/** Response of each controller stick (applied live). */
-export const stickFields: string[] = [
-  'left_stick_sensitivity',
-  'left_stick_curve',
-  'right_stick_sensitivity',
-  'right_stick_curve',
-]
-
-/** Screen effects and camera settings. */
-export const postfxFields: string[] = [
-  'motion_blur',
-  'depth_of_field',
-  'color_filter',
-  'vignette',
-  'aim_vignette',
-  'dark_edges',
-  'heat_haze',
-  'first_person',
-  'first_person_fov',
-]
-
-/** World detail & population: lower to cut CPU load in the city (applied live). */
-export const worldFields: string[] = ['texture_detail', 'texture_sharpness', 'anisotropic_filtering', 'full_reflections', 'draw_scale', 'crowd_density', 'traffic_density']
 
 export const neuralRenderingFields = [
   'neural_rendering',
@@ -546,48 +494,7 @@ export const neuralRenderingFields = [
   'neural_rendering_preset',
 ]
 
-export const upscalingTabFields: string[] = [
-  'upscaler',
-  'upscaler_mode',
-  'ray_reconstruction',
-  ...neuralRenderingFields,
-  'upscaler_sharpening',
-  'frame_generation',
-  'frame_generator',
-  'useMfgUnlocker',
-  'reflex',
-  'frame_warp',
-  'frame_warp_reach',
-]
-
-/** Game & everyday paths tab (launch preference + core user directories). */
-export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'skipIntro', 'weatherFix', 'rainFix']
 export const gameTabPathKeys: (keyof Paths)[] = ['gameDir', 'larpExe', 'dataDir', 'cacheDir', 'bindings']
-
-/** Advanced tuning fields moved cleanly out of everyday tabs. */
-export const advancedEngineFields: string[] = [
-  'rain_fix',
-  'dlssPreset',
-  'dlssInt8',
-  'upscaler_sharpener',
-  'asyncCompute',
-  'prepareMode',
-  'lazyPipelines',
-  'gpuCrashDiagnostics',
-  'subrenderWorkers',
-  'mipBias',
-  'streamBudget',
-  'cardBudget',
-  'keptMipsMb',
-  'dstorageCacheGb',
-  'scaling_mode',
-  'taa',
-  'motion_blur_limit',
-  'motion_blur_scale',
-  'sync_interval',
-]
-
-export const advancedOverrideFields: string[] = ['mfgUnlocker', 'ultimateEdition', 'viceCityPack']
 
 /** Friendly player-facing description overrides for common settings.ini fields. */
 export const friendlyDescriptions: Record<string, string> = {

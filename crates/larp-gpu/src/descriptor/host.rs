@@ -2627,24 +2627,6 @@ impl HostHeap {
         self.keep(index, None);
     }
 
-    /// Copies the view of slot `from` to slot `to` (a dynamic one a list
-    /// holds), with what the heap's tables say of it.
-    #[allow(dead_code)]
-    pub(crate) fn copy_slot(&self, to: u32, from: u32) {
-        let Some(host) = host() else { return };
-        let Some(shadow) = &self.shadow else { return };
-        // SAFETY: the dynamic destination is distinct from the source. Publish
-        // from the copied CPU slot so it can itself be a later source.
-        unsafe {
-            host.device.CopyDescriptorsSimple(
-                1, shadow.at(to), shadow.at(from), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-            );
-        }
-        self.publish_slot(to);
-        self.set_shift(to, u32::from(self.slot_shift(from)));
-        self.set_slot_shape(to, self.slot_shape(from));
-    }
-
     /// Copies `from_slots` directly from the CPU shadow into consecutive dynamic
     /// slots starting at `first` in the shader-visible heap (single D3D12 copy).
     /// Bundle destination slots are bound directly via root descriptor tables and

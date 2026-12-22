@@ -306,6 +306,7 @@ dependencies = [
  "anyhow",
  "blake3",
  "cc",
+ "larp-core",
  "larp-formats",
  "larp-overlay",
  "larp-pipeline",
@@ -335,7 +336,6 @@ dependencies = [
  "larp-overlay",
  "larp-pe",
  "larp-tracy",
- "opus-pure",
  "tracing",
  "windows",
  "windows-sys",
@@ -520,12 +520,6 @@ name = "once_cell_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
-
-[[package]]
-name = "opus-pure"
-version = "0.2.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ccd077a3f06e5fc42b04bb59f70d5fe0cdb2c119eef0e240af7e287180ee23ba"
 
 [[package]]
 name = "owned_ttf_parser"

@@ -839,14 +839,6 @@ impl Look {
         }
     }
 
-    fn demote_due(&self, pending: u64, force: bool) -> bool {
-        let Some(f) = pressure_figures(self.figures) else { return false };
-        let sustained = self.over_since.is_some_and(|first| self.frame.saturating_sub(first) >= 2);
-        (force || f.budget < SHARE_UNDER)
-            && (f.used >= f.budget || sustained)
-            && f.used.saturating_sub(pending) > f.target().saturating_sub(128 << 20)
-    }
-
     fn room(&self, f: Figures) -> u64 {
         static RESERVE: std::sync::LazyLock<Option<u64>> = std::sync::LazyLock::new(|| {
             std::env::var("LARP_COPY_ADMIT_RESERVE_MB").ok()?.trim().parse::<u64>().ok()
@@ -905,21 +897,6 @@ fn copy_placement_cap(budget: u64, upscaler: bool, features: u64, reserve: Optio
         None => features.max(512 << 20),
     };
     (budget / 10 * 8).saturating_sub(room).max(budget / 2)
-}
-
-/// Nonblocking recheck for the shadow owner. The caller owns the mode
-/// switch and supplies bytes already scheduled for release.
-#[allow(dead_code)]
-pub(crate) fn demote_due(pending: u64, force: bool) -> bool {
-    LOOK.try_lock().is_ok_and(|l| {
-        l.frame == crate::frame::current() && l.at.is_some_and(|at| at.elapsed() < HELD) && l.demote_due(pending, force)
-    })
-}
-
-/// Arm the promotion cooldown after publishing a cold mirror demotion.
-#[allow(dead_code)]
-pub(crate) fn note_demotion(frame: u64) {
-    placeline::COOLDOWN_UNTIL.fetch_max(frame.saturating_add(600), Relaxed);
 }
 
 /// What the copies leave on a card under [`SHARE_UNDER`] for Ray
@@ -1235,29 +1212,6 @@ mod tests {
         assert_eq!(plain - upscaled, UPSCALER_ROOM);
         assert_eq!(copy_placement_cap(EIGHT_GB_BUDGET, true, 0, Some(0)), upscaled);
         assert_eq!(copy_placement_cap(EIGHT_GB_BUDGET, false, 0, Some(0)), plain);
-    }
-
-    #[test]
-    fn demotion_needs_consecutive_samples_and_stops_at_projected_headroom() {
-        let mut l = Look::default();
-        let mut f = Figures { budget: 6 * GIB, system: 6 * GIB, used: 0 };
-        f.used = f.target() + 1;
-        for frame in [1, 1, 2, 4, 5] {
-            l.record(frame, Some(f));
-            assert!(!l.demote_due(0, false));
-        }
-        l.record(6, Some(f));
-        assert!(l.demote_due(128 << 20, false));
-        assert!(!l.demote_due((128 << 20) + 1, false));
-        l.record(7, None);
-        assert!(!l.demote_due(0, true));
-        l.record(8, Some(Figures { used: f.budget, ..f }));
-        assert!(l.demote_due(0, false));
-        l.record(9, Some(Figures { used: SHARE_UNDER, budget: SHARE_UNDER, ..f }));
-        assert!(!l.demote_due(0, false));
-        assert!(l.demote_due(0, true));
-        l.record(10, Some(Figures { budget: 0, ..f }));
-        assert!(!l.demote_due(0, true));
     }
 
     #[test]

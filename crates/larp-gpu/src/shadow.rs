@@ -1375,6 +1375,7 @@ const PIECE: usize = 64 << 10;
 // own copies write title memory and not the copy, and the card runs the
 // lists only afterwards).
 
+#[cfg(test)]
 type Job = Box<dyn FnOnce() + Send>;
 
 /// Threads kept for [`wide`] / [`wide_for_each`]: pending batches in FIFO
@@ -1613,15 +1614,9 @@ pub(crate) fn wide_for_each<T: Send + 'static, F: Fn(T) + Send + Sync + 'static>
 }
 
 /// Runs `jobs` through the same chunked pool as typed batches.
+#[cfg(test)]
 fn wide(jobs: Vec<Job>) {
     wide_for_each(jobs, |job| job());
-}
-
-/// [`wide`], for the host's own work on host copies (a submission's
-/// refreshes, the merge of what shaders wrote to card copies).
-#[allow(dead_code)]
-pub(crate) fn wide_run(jobs: Vec<Box<dyn FnOnce() + Send>>) {
-    wide(jobs);
 }
 
 /// About this many bytes to a piece of work for [`wide`].

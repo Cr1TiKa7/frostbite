@@ -6,8 +6,8 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { launcherScript, modules, statements } from './launcher-source.mjs'
 import {
-  upscalingTabFields, titleSwitchOff, decorationResolution,
-  launchFields, dualsenseFields, advancedEngineFields, friendlyDescriptions, allowsNative, defaultUpscalerMode, renderDimensions, segmentedTitleControls,
+  titleSwitchOff, decorationResolution,
+  launchFields, friendlyDescriptions, allowsNative, defaultUpscalerMode, renderDimensions, segmentedTitleControls,
   advancedGroups, runtimeHighlights, keybindGroups, sprintModeOptions, promptStyleOptions, autoCenterOptions, hdrSliderFields, autoPadLayoutControl, pathsReady,
 } from '../src/controls.ts'
 import { getLanguage, LAUNCHER_LANGUAGES, setLanguage, systemLocale, t } from '../src/i18n.ts'
@@ -354,7 +354,7 @@ test('rendering thread choices save numeric overrides and return to Auto', async
   const functions = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
   const config = { launch: { [key]: 0 } }
   const state = {
-    config, boot: { defaultLaunch: { ...config.launch } }, launchFields, dualsenseFields, hdrSliderFields,
+    config, boot: { defaultLaunch: { ...config.launch } }, launchFields, hdrSliderFields,
     getLanguage, t, esc, tx: (...args) => esc(t(...args)), icons: {}, HTMLInputElement: class {},
     isNvidiaGpu: () => false, settingValue: () => 'default', refreshSettingsViewPreservingFocus() {},
     saveConfig: async () => {},
@@ -373,9 +373,7 @@ test('rendering thread choices save numeric overrides and return to Auto', async
 })
 
 test('PlayStation input uses one localized select and preserves effects while SDL is selected', async () => {
-  const [input, ...effects] = dualsenseFields
-  assert.equal(input, 'dsInput')
-  assert.deepEqual(effects, ['dsTriggers', 'dsTriggerStrength', 'dsLightbar', 'dsHaptics'])
+  const [input, ...effects] = ['dsInput', 'dsTriggers', 'dsTriggerStrength', 'dsLightbar', 'dsHaptics']
   const field = key => launchFields.find(f => f.key === key)
   assert.equal(field(input).control, 'select')
   assert.deepEqual(field(input).choices.map(([id]) => id), ['auto', 'native', 'sdl'])
@@ -387,7 +385,7 @@ test('PlayStation input uses one localized select and preserves effects while SD
   const sdl = { id: 'sdl', missing: [], mismatched: [] }
   let notice
   const state = {
-    config, boot: { defaultLaunch: { ...config.launch } }, launchFields, dualsenseFields, hdrSliderFields,
+    config, boot: { defaultLaunch: { ...config.launch } }, launchFields, hdrSliderFields,
     getLanguage, t, esc, tx: (...args) => esc(t(...args)), icons: {}, renderSwitch,
     HTMLInputElement: class {}, isNvidiaGpu: () => false, settingValue: () => 'default',
     packages: [sdl], runtimesChecked: true, refreshSettingsViewPreservingFocus() {},
@@ -479,7 +477,6 @@ test('All three performance alert modes and the F11 hint are localized', async (
 test('Frame Warp and reach show localized requirements and preserve degree choices', async () => {
   const warp = { key: 'frame_warp', label: 'Reflex 2 Frame Warp' }
   const reach = { key: 'frame_warp_reach', label: 'Frame Warp reach', defaultDetail: '1.9', choices: ['1.0', '1.5', '1.9', '2.5', '3.0', '4.0'] }
-  assert.equal(upscalingTabFields[upscalingTabFields.indexOf(warp.key) + 1], reach.key)
   const names = ['renderTitleSettingRow', 'getFieldDimState', 'formatChoiceLabel']
   const functions = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
   const values = { upscaler: 'fsr', frame_generation: '2x' }
@@ -604,7 +601,6 @@ test('shader preparation modes are available in Advanced and use translated labe
   const field = launchFields.find(field => field.key === 'prepareMode')
   assert.equal(field.control, 'select')
   assert.deepEqual(field.choices.map(([value]) => value), ['full', 'balanced', 'fast'])
-  assert.equal(advancedEngineFields.filter(key => key === field.key).length, 1)
   for (const code of languages) {
     const catalog = (await import('../src/locales/' + code + '.ts')).default
     const labels = field.choices.map(([, label]) => catalog[label])
@@ -1017,7 +1013,7 @@ function keyboardFixture() {
   const state = {
     bindingsLoading: false, bindingsSource: undefined, bindingsState: { keys: {}, aimSensitivity: 0.0015, sensitivity: 0.135 },
     bindingConflicts, autoPadLayoutControl, keybindGroups, boot: { singleKeyActions: [] }, capturingBind: null, lookKeysOpen: false,
-    promptStyleOptions, autoCenterOptions, sprintModeOptions, icons: {}, dualsenseFields: [], renderFieldByKey: () => '',
+    promptStyleOptions, autoCenterOptions, sprintModeOptions, icons: {}, renderFieldByKey: () => '',
     t, tx: (...args) => esc(t(...args)), esc, renderSwitch, renderChoices,
   }
   runInNewContext(launcherScript(functions.map(node => node.getText()).join('\n')), state)

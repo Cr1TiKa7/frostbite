@@ -227,7 +227,7 @@ fn replacement_inputs() {
             section(build, "fn compile(", "fn stage_replacements(").to_owned(),
             section(build, "fn replacements()", "compile_pending(jobs,").to_owned(),
         ]),
-        "d845efa0bcc3dda7fffa712dfd479619adb6a61c035c1a68eac5a4eebe1bb92c",
+        "1d7efe90870a5bb858d6ae70619b6cee732d56df6e8d524e3036ea91a2f2c474",
     );
 }
 

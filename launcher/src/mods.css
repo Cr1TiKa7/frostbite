@@ -1,21 +1,18 @@
 .mods-page {
-  display: grid;
   gap: 22px;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
 .mods-page .card { min-width: 0; }
-.mod-head, .mod-row, .mod-folder, .mod-buttons {
+.mod-row, .mod-folder, .mod-buttons {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-.mod-head, .mod-folder { flex-wrap: wrap; }
-.mod-head > :first-child, .mod-folder > div { flex: 1 1 200px; min-width: 0; }
-.mod-head { padding-block: 12px; }
-.mod-head:first-child { padding-block-start: 0; }
-.mod-head p, .mod-folder p { margin: 0; line-height: 1.5; }
+.mod-folder { flex-wrap: wrap; }
+.mod-folder > div { flex: 1 1 200px; min-width: 0; }
+.mod-folder p { margin: 0; line-height: 1.5; }
 .mod-folder, .mod-row {
   min-height: 48px;
   padding: 10px 12px;
@@ -29,10 +26,10 @@
 .mod-row > .switch, .mod-buttons, .mods-page .btn { flex-shrink: 0; }
 .mod-path, .mod-row small { display: block; margin-block-start: 4px; font-size: 12px; color: var(--fg-muted); }
 .mod-row:first-child { font-size: 15px; font-weight: 700; }
-.mod-warning { padding: 10px 12px; border-inline-start: 3px solid var(--warn); }
+.mod-warning { border-inline-start: 3px solid var(--warn); }
 .mod-warning summary { cursor: pointer; }
 .mod-buttons { flex-wrap: wrap; }
 @media (max-width: 580px) {
-  .mod-head, .mod-folder { align-items: flex-start; gap: 8px; }
+  .mod-folder { align-items: flex-start; gap: 8px; }
   .mod-row, .mod-folder { padding-inline: 6px; }
 }
