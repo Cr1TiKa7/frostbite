@@ -411,8 +411,9 @@ pub(crate) struct Pending {
     /// ([`Pending::make`]): the title's creation of it queues it no more
     /// ([`queue`]), the first draw or dispatch with it does.
     warmed: AtomicBool,
-    /// A world wait expired. Further requests share the frame budget and
-    /// leave this compile with the workers.
+    /// A world wait expired. Further requests leave this compile with the
+    /// workers. Only lasting work ([`Pending::lasting`]) still waits for it,
+    /// within the frame's budget.
     slow: AtomicBool,
     /// Draws and dispatches dropped while it was being made: how many, the
     /// first and the last frame ([`note_dropped`]).
@@ -1106,7 +1107,12 @@ fn wait_until_ready(p: &Arc<Pending>, frame: u64) {
     if p.culls() {
         wait_for(p, frame);
     } else if p.slow.load(Ordering::Relaxed) {
-        wait(p, frame);
+        // Its draws are dropped until a worker is done. Waiting the frame's
+        // budget again in each frame dropped them all the same, at 2 fps
+        // for as long as the compile ran (17 s in one run).
+        if p.lasting() {
+            wait(p, frame);
+        }
     } else if waits_for_all() {
         // Non-lasting quad mask variants seamlessly fall back to their base
         // pipeline (`draw::State::quad_pipeline`) while workers finish building
@@ -1343,7 +1349,7 @@ fn worker_wait_limit(p: &Pending, startup: bool) -> Option<Duration> {
     if startup || p.culls() {
         return None;
     }
-    Some(Duration::from_secs(if p.lasting() { 10 } else { 4 }))
+    Some(Duration::from_secs(if p.lasting() { 10 } else { 1 }))
 }
 
 fn wait_for_worker(p: &Pending, frame: u64, started: Instant, limit: Option<Duration>) {
@@ -4349,7 +4355,7 @@ mod tests {
     #[test]
     fn world_wait_is_bounded_and_marks_slow() {
         let p = Arc::new(Pending::new(vec![test_shader("pixel", "0123456789abcdef")], None));
-        assert_eq!(worker_wait_limit(&p, false), Some(Duration::from_secs(4)));
+        assert_eq!(worker_wait_limit(&p, false), Some(Duration::from_secs(1)));
         let bound = Duration::from_millis(50);
         let started = Instant::now();
         wait_for_worker(&p, 42, started, Some(bound));
@@ -4359,7 +4365,11 @@ mod tests {
         // A second request must leave the slow job for a worker, even if
         // it could otherwise be claimed for synchronous compilation.
         p.queue_state.store(REQUESTED, Ordering::Relaxed);
-        wait_until_ready(&p, 43);
+        let started = Instant::now();
+        for frame in 43..53 {
+            wait_until_ready(&p, frame);
+        }
+        assert!(started.elapsed() < WAIT_BUDGET, "a slow draw must not hold every frame");
         assert_eq!(p.queue_state.load(Ordering::Relaxed), REQUESTED);
         assert!(p.made.get().is_none());
 
