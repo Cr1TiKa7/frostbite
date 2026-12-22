@@ -966,7 +966,7 @@ fn placement_room() -> u64 {
 
 /// Whether the host copies of the title's alias pool share memory as the
 /// title's resources share pages (`crate::poolheap`): on a card whose
-/// budget is under [`SHARE_UNDER`]. Sharing saves memory and nothing else,
+/// budget is under [`SHARE_POOL_UNDER`]. Sharing saves memory and nothing else,
 /// so a card with room keeps a host copy of its own for each resource.
 /// `LARP_ALIAS_SHARE=1` or `0` says it for the run, whatever the card.
 pub(crate) fn share_pool() -> bool {
@@ -979,7 +979,7 @@ pub(crate) fn share_pool() -> bool {
     // By the first usable figures, and then for the run: the budget
     // moves while the title runs, and a pool laid out is not taken apart.
     static BY_BUDGET: OnceLock<bool> = OnceLock::new();
-    ASKED.unwrap_or_else(|| cached_tight_budget(&BY_BUDGET, figures))
+    ASKED.unwrap_or_else(|| cached_budget_under(&BY_BUDGET, SHARE_POOL_UNDER, figures))
 }
 
 /// Whether the card's budget is under [`SHARE_UNDER`] (e.g. 8 GB GPUs),
@@ -987,21 +987,27 @@ pub(crate) fn share_pool() -> bool {
 /// pool blocks to curb heap slack and WDDM paging near the VRAM budget.
 pub(crate) fn tight_budget() -> bool {
     static TIGHT: OnceLock<bool> = OnceLock::new();
-    cached_tight_budget(&TIGHT, figures)
+    cached_budget_under(&TIGHT, SHARE_UNDER, figures)
 }
 
-fn cached_tight_budget(cache: &OnceLock<bool>, sample: impl FnOnce() -> Option<Figures>) -> bool {
+fn cached_budget_under(cache: &OnceLock<bool>, limit: u64, sample: impl FnOnce() -> Option<Figures>) -> bool {
     match cache.get() {
         Some(&tight) => tight,
-        None => pressure_figures(sample()).is_some_and(|f| *cache.get_or_init(|| f.budget < SHARE_UNDER)),
+        None => pressure_figures(sample()).is_some_and(|f| *cache.get_or_init(|| f.budget < limit)),
     }
 }
 
-/// The budget under which the alias pool's host copies share memory
-/// ([`share_pool`]): as a Series S, with a host copy each, the layer held
-/// 9.4 to 9.7 GB on the card. (The system's budget is under the card's
-/// size: a card of 10 GB has about 9.)
+/// The budget of a tight card ([`tight_budget`]): as a Series S, with a host
+/// copy of the alias pool each, the layer held 9.4 to 9.7 GB on the card.
+/// (The system's budget is under the card's size: a card of 10 GB has about 9.)
 const SHARE_UNDER: u64 = 10 << 30;
+
+/// The budget under which the alias pool's host copies share memory
+/// ([`share_pool`]). It covers 12 GB cards (a budget of 10.3 to 11 GB): as a
+/// Series X at 1440p, with a host copy each, one ran at its target of about
+/// 10 GB and paused Neural Rendering for memory. The rest of the tight policy,
+/// which moves copies to the PC's memory, stays at [`SHARE_UNDER`].
+const SHARE_POOL_UNDER: u64 = 12 << 30;
 
 // What was given up and what went past the target, since the last line.
 const LOOKS: usize = 0;
@@ -1125,11 +1131,20 @@ mod tests {
         let tight = Figures { budget: 7 * GIB, system: 7 * GIB, ..roomy };
         for (initial, expected) in [(roomy, false), (tight, true)] {
             let cache = OnceLock::new();
-            assert!(!cached_tight_budget(&cache, || None));
-            assert!(!cached_tight_budget(&cache, || Some(unknown)));
+            assert!(!cached_budget_under(&cache, SHARE_UNDER, || None));
+            assert!(!cached_budget_under(&cache, SHARE_UNDER, || Some(unknown)));
             assert_eq!(cache.get(), None);
-            assert_eq!(cached_tight_budget(&cache, || Some(initial)), expected);
-            assert_eq!(cached_tight_budget(&cache, || panic!("valid budget already latched")), expected);
+            assert_eq!(cached_budget_under(&cache, SHARE_UNDER, || Some(initial)), expected);
+            assert_eq!(cached_budget_under(&cache, SHARE_UNDER, || panic!("valid budget already latched")), expected);
+        }
+    }
+
+    #[test]
+    fn twelve_gb_cards_share_the_alias_pool_without_the_tight_policy() {
+        for (budget_mb, shares, tight) in [(7_000, true, true), (10_265, true, false), (10_971, true, false), (15_000, false, false)] {
+            let f = Figures { budget: budget_mb << 20, system: budget_mb << 20, used: GIB };
+            let under = |limit| cached_budget_under(&OnceLock::new(), limit, || Some(f));
+            assert_eq!((under(SHARE_POOL_UNDER), under(SHARE_UNDER)), (shares, tight), "{budget_mb} MB");
         }
     }
 

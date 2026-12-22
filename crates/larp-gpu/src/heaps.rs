@@ -81,14 +81,10 @@ const OVER_BUDGET_IDLE_MS: u64 = 1_000;
 /// free, about 90 MB back to the texture streamer, fps unchanged (#5692).
 pub(crate) const FIXED_TILE_HEAP: u64 = 4 << 20;
 
-/// Use the effective budget, falling back to dedicated memory when the
-/// system reports no figures. Latched with the chunk size in pieces.
+/// Small geometry chunks and heaps: on a card under [`MID_CARD`], or one with
+/// a tight budget. Latched with the chunk size in pieces.
 pub(crate) fn geometry_tight() -> bool {
-    if crate::cardmem::figures().is_some() {
-        crate::cardmem::tight_budget()
-    } else {
-        heap_size() <= SMALL_CARD_HEAP
-    }
+    crate::host::host().is_some_and(|h| mid_card(h.adapter_memory())) || crate::cardmem::tight_budget()
 }
 
 fn geometry_heap_size(chunk: u64, tight: bool) -> u64 {
@@ -128,6 +124,25 @@ const CARD_KINDS: [Kind; 3] = [Kind::Card, Kind::CardTilesFixed, Kind::CardGeome
 /// (LarpCity PR #5691.)
 const SMALL_CARD_HEAP: u64 = 32 << 20;
 const SMALL_CARD: u64 = 10 << 30;
+
+/// Cards under this take the small heaps for the card's own memory too. It
+/// covers 12 GB cards and not 16 GB ones, as `crate::directslab`'s limit. As a
+/// Series X, 128 MiB heaps kept a median of 286 MB free on a 12 GB card, and
+/// the geometry's 32 MiB heaps 152 MB. The PC memory's heaps keep
+/// [`SMALL_CARD`]'s limit.
+const MID_CARD: u64 = 14 << 30;
+
+fn mid_card(dedicated: u64) -> bool {
+    dedicated != 0 && dedicated < MID_CARD
+}
+
+fn card_heap_size_for(dedicated: u64) -> u64 {
+    if mid_card(dedicated) { SMALL_CARD_HEAP } else { HEAP }
+}
+
+fn card_heap_size() -> u64 {
+    crate::host::host().map_or(HEAP, |h| card_heap_size_for(h.adapter_memory()))
+}
 
 /// The heap size for a card of `dedicated` bytes of its own memory (0:
 /// unknown).
@@ -198,7 +213,7 @@ fn heap_size_of(kind: Kind) -> u64 {
     } else {
         None
     };
-    selected_heap_size(kind, heap_size, card)
+    selected_heap_size(kind, if kind == Kind::Card { card_heap_size } else { heap_size }, card)
 }
 
 impl Kind {
@@ -1273,6 +1288,9 @@ mod tests {
         assert_eq!(heap_size_for(SMALL_CARD - 1), SMALL_CARD_HEAP);
         assert_eq!(heap_size_for(SMALL_CARD), HEAP);
         assert_eq!(heap_size_for(0), HEAP);
+        for (dedicated, size) in [(8 << 30, SMALL_CARD_HEAP), (11_997 << 20, SMALL_CARD_HEAP), (MID_CARD, HEAP), (0, HEAP)] {
+            assert_eq!(card_heap_size_for(dedicated), size);
+        }
         assert!(SMALL_CARD_HEAP >= MOST);
         assert_eq!(SMALL_CARD_HEAP % STEP, 0);
     }
