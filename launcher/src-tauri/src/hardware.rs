@@ -182,6 +182,21 @@ fn adapter_family(adapter: &str) -> &'static str {
 mod tests {
     use super::*;
 
+    /// The overlay has its own copy, because the launcher does not link the
+    /// runtime. A new card added to one must be added to the other.
+    #[test]
+    fn card_families_match_the_overlay() {
+        fn body<'a>(source: &'a str, name: &str) -> Vec<&'a str> {
+            let start = source.find(&format!("fn {name}(adapter: &str)")).expect(name);
+            let body = &source[source[start..].find('{').unwrap() + start..];
+            body.lines().take_while(|line| *line != "}").collect()
+        }
+        let ours = body(include_str!("hardware.rs"), "adapter_family");
+        let overlay = body(include_str!("../../../crates/larp-gpu/src/overlay/advisor.rs"), "architecture");
+        assert!(ours.len() > 30);
+        assert_eq!(ours, overlay);
+    }
+
     #[test]
     fn hardware_json_round_trips_with_and_without_driver_version() {
         let mut json = serde_json::json!({

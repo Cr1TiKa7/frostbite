@@ -204,19 +204,6 @@ pub fn install_dualsense_triggers() {
     }
 }
 
-/// Stops rumble and releases DualSense adaptive triggers on all open
-/// PlayStation pads (larpcity/larp#875); `true` when a pad was told to.
-pub fn stop_playstation_rumble() -> bool {
-    #[cfg(windows)]
-    {
-        playstation::stop_rumble()
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
-}
-
 /// Releases DualSense adaptive triggers, stops rumble on PlayStation pads and
 /// stops USB PadHaptics. Safe from any exit path, more than once.
 pub fn shutdown() {

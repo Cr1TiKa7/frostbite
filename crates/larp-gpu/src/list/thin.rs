@@ -419,13 +419,6 @@ fn release_refs(refs: impl IntoIterator<Item = usize>) {
     }
 }
 
-static EMPTY_LISTS_ELIDED: AtomicU64 = AtomicU64::new(0);
-
-#[allow(dead_code)] // Available to the host's telemetry.
-pub(crate) fn empty_lists_elided() -> u64 {
-    EMPTY_LISTS_ELIDED.load(Relaxed)
-}
-
 const RETAIN_SLOTS: usize = 32;
 
 /// Non-owning membership index. Pins move to Inner at each handover and
@@ -680,7 +673,6 @@ impl Front {
             recording.mark_empty_done();
             give_back_to([std::mem::take(&mut self.words)], &WORDS);
             self.clear_refs();
-            EMPTY_LISTS_ELIDED.fetch_add(1, Relaxed);
             return;
         }
         // Zero arguments. Hand over once, without taking a replacement buffer.
@@ -8893,7 +8885,6 @@ mod elision_tests {
         let values = vec![0u32; (remaining - 3) * 2];
         graphics_constants(this, 1, values.len() as u32, values.as_ptr(), 0);
         assert_eq!(locked_front(this).words.len(), chunk() - 1);
-        let before = empty_lists_elided();
         assert_eq!(list_close(this), S_OK);
         if larp_tracy::ON || crate::cardzones::times() {
             rec.wait(true);
@@ -8901,7 +8892,6 @@ mod elision_tests {
             return;
         }
         assert!(rec.done() && held(&rec.inner).closed);
-        assert!(empty_lists_elided() > before);
         assert_eq!(rec.handed.load(Acquire), 0);
         assert!(!held(&READY).queue.iter().any(|r| Arc::ptr_eq(r, &rec)));
         assert!(rec.back().is_null() && host_list(this).is_none());

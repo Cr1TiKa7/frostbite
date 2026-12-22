@@ -2967,7 +2967,7 @@ mod tests {
         //    idempotent, returns false, and never spawns the haptics thread.
         super::super::shutdown();
         super::super::shutdown();
-        assert!(!super::super::stop_playstation_rumble());
+        assert!(!stop_rumble());
         assert!(!super::super::haptics::player_started_for_test());
         assert_eq!(triggers(), Triggers::default());
 
@@ -3008,7 +3008,7 @@ mod tests {
         // Repeated shutdown after disconnect must remain a fast no-op.
         super::super::shutdown();
         super::super::shutdown();
-        assert!(!super::super::stop_playstation_rumble());
+        assert!(!stop_rumble());
 
         // 3. Concurrent disconnect during shutdown while a trigger is active
         //    (e.g. host_gpu_failed + PadReleaseGuard unwinding simultaneously):
