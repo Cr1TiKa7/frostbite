@@ -35,4 +35,8 @@ jobs:
       - name: Install pnpm
         run: npm install --global pnpm@11.21.0
       - name: Check runtime and launcher
-        run: .\scripts\check.ps1
+        run: .\scripts\check.ps1 -NoGpu
+        env:
+          # The default is a short 8.3 path, which some tests refuse.
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
