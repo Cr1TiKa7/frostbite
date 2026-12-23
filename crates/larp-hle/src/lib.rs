@@ -11,8 +11,10 @@
 //! Resolution order for every import: an implementation in [`modules`],
 //! then the host if [`HostPolicy`] allows that DLL, then `Missing`.
 
+pub mod beer;
 pub mod firstperson;
 mod host;
+pub mod mapmark;
 pub mod modules;
 pub mod mouselook;
 pub mod native_actions;
@@ -25,6 +27,10 @@ pub mod settings;
 // default endpoint refuses it, which otherwise leaves the game silent.
 pub mod spatial_fallback;
 pub mod vehicle;
+
+#[cfg(test)]
+#[path = "../../../scripts/tests/title_image.rs"]
+mod title_image;
 
 pub use host::HostPolicy;
 pub use registry::{HleExport, HleModule, registry};

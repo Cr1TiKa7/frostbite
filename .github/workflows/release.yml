@@ -94,9 +94,11 @@ jobs:
       - name: Publish
         run: |
           version=$(tr -d '[:space:]' < FIX_VERSION)
+          base=$(sed -n 's/^version = "\(.*\)".*/\1/p' apps/larp/Cargo.toml | head -n 1)
+          [ -n "$base" ]
           # The file is written on Windows, with its line endings.
           tr -d '\r' < dist/SHA256SUMS.txt | (cd dist && sha256sum -c -)
           notes=(--generate-notes)
           if [ -n "$NOTES" ]; then notes=(--notes "$NOTES"); fi
-          gh release create "v0.9.0-vram.$version" dist/vodka-win64.zip dist/SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --title "VODKA 0.9.0-fix $version" --latest "${notes[@]}"
+          gh release create "v$base-vram.$version" dist/vodka-win64.zip dist/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "VODKA $base-fix $version" --latest "${notes[@]}"

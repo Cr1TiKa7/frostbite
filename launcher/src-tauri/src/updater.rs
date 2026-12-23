@@ -21,8 +21,6 @@ mod history;
 mod install;
 pub use history::previous_releases;
 
-pub const REPO: &str = "skuza-oss/vodka";
-
 /// Read the release stamp without executing the configured runtime.
 pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
     let file = File::open(path).ok()?;
@@ -39,37 +37,9 @@ pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
     Some(std::str::from_utf8(stamp).ok()?.trim_end_matches(';').to_owned())
 }
 
-/// Where releases are published. GitHub is asked first; the mirror on
-/// git.gtahub.st (Forgejo, same release JSON shape) is used when GitHub
-/// cannot be reached or its download fails.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Source {
-    GitHub,
-    Mirror,
-}
-
-impl Source {
-    fn name(self) -> &'static str {
-        match self {
-            Source::GitHub => "GitHub",
-            Source::Mirror => "git.gtahub.st",
-        }
-    }
-
-    fn api(self) -> &'static str {
-        match self {
-            Source::GitHub => "https://api.github.com/repos/skuza-oss/vodka/releases",
-            Source::Mirror => "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases",
-        }
-    }
-
-    fn page(self) -> String {
-        match self {
-            Source::GitHub => format!("https://github.com/{REPO}/releases"),
-            Source::Mirror => "https://git.gtahub.st/skuza/vodka/releases".to_owned(),
-        }
-    }
-}
+const RELEASE_HOST: &str = "git.gtahub.st";
+const RELEASE_API: &str = "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases";
+const RELEASE_PAGE: &str = "https://git.gtahub.st/skuza/vodka/releases";
 pub const ASSET_NAME: &str = "vodka-win64.zip";
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -91,7 +61,7 @@ pub struct UpdateInfo {
     pub asset_url: Option<String>,
     pub asset_size: Option<u64>,
     pub checksums_url: Option<String>,
-    /// Which release host this came from ("GitHub" or "git.gtahub.st").
+    /// Release metadata host, independent of the ZIP delivery endpoint.
     pub source: String,
 }
 
@@ -105,7 +75,7 @@ pub struct UpdateProgress {
 }
 
 #[derive(Deserialize)]
-struct GitHubRelease {
+struct ReleaseMetadata {
     tag_name: String,
     draft: bool,
     prerelease: bool,
@@ -114,11 +84,11 @@ struct GitHubRelease {
     #[serde(default)]
     html_url: String,
     #[serde(default)]
-    assets: Vec<GitHubAsset>,
+    assets: Vec<ReleaseAsset>,
 }
 
 #[derive(Deserialize)]
-struct GitHubAsset {
+struct ReleaseAsset {
     name: String,
     browser_download_url: String,
     #[serde(default)]
@@ -225,10 +195,11 @@ fn parse_semver(raw: &str) -> Option<SemVer> {
 }
 
 pub fn is_newer(current: &str, latest: &str) -> bool {
-    match (parse_semver(current), parse_semver(latest)) {
-        (Some(cur), Some(lat)) => lat > cur,
-        _ => false,
-    }
+    compare_versions(current, latest) == Some(Ordering::Less)
+}
+
+pub(crate) fn compare_versions(current: &str, latest: &str) -> Option<Ordering> {
+    Some(parse_semver(current)?.cmp(&parse_semver(latest)?))
 }
 
 fn parse_checksum(contents: &str, filename: &str) -> Option<String> {
@@ -255,26 +226,15 @@ fn parse_checksum(contents: &str, filename: &str) -> Option<String> {
 }
 
 fn allowed_update_url(url: &str) -> bool {
-    Url::parse(url).is_ok_and(|url| release_source(&url).is_some())
+    Url::parse(url).is_ok_and(|url| is_release_host(&url))
 }
 
-fn release_source(url: &Url) -> Option<Source> {
-    if url.scheme() != "https"
-        || url.port().is_some()
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
-        return None;
-    }
-    match url.host_str()? {
-        "api.github.com"
-        | "github.com"
-        | "objects.githubusercontent.com"
-        | "release-assets.githubusercontent.com"
-        | "uploads.github.com" => Some(Source::GitHub),
-        "git.gtahub.st" => Some(Source::Mirror),
-        _ => None,
-    }
+fn is_release_host(url: &Url) -> bool {
+    url.scheme() == "https"
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.host_str() == Some(RELEASE_HOST)
 }
 
 // Forgejo redirects each asset to a numbered attachment on lucia.st (#2490).
@@ -304,21 +264,15 @@ fn mirror_attachment(url: &Url) -> Option<(&str, &str)> {
 }
 
 fn allowed_response_url(url: &Url) -> bool {
-    release_source(url).is_some() || mirror_attachment(url).is_some()
+    is_release_host(url) || mirror_attachment(url).is_some()
 }
 
 fn allowed_redirect(previous: &[Url], next: &Url) -> bool {
-    // The first entry is the original request. Keep reqwest's ten-hop limit.
-    if previous.len() > 10 {
-        return false;
-    }
-    if let Some(source) = release_source(next) {
-        return previous.last().and_then(release_source) == Some(source);
-    }
+    // GTA Hub serves metadata directly. Only the requested attachment may redirect.
     let ([original], Some((tag, name))) = (previous, mirror_attachment(next)) else {
         return false;
     };
-    original.as_str() == format!("{}/download/{tag}/{name}", Source::Mirror.page())
+    original.as_str() == format!("{}/download/{tag}/{name}", RELEASE_PAGE)
 }
 
 fn http_client(timeout: Duration) -> Result<Client> {
@@ -364,18 +318,8 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(os)
 }
 
-/// The latest release, from GitHub or, when GitHub fails, from the mirror.
 pub fn check() -> Result<UpdateInfo> {
-    match check_source(Source::GitHub) {
-        Ok(info) => Ok(info),
-        Err(github) => check_source(Source::Mirror).map_err(|mirror| {
-            anyhow!("Could not check for updates. GitHub: {github:#}. git.gtahub.st: {mirror:#}")
-        }),
-    }
-}
-
-fn check_source(source: Source) -> Result<UpdateInfo> {
-    history::release(source, None)
+    history::release(None)
 }
 
 fn emit_progress(app: &AppHandle, stage: &str, message: impl Into<String>, bytes: u64, total: Option<u64>) {
@@ -411,7 +355,7 @@ fn retry_interrupted_get_with<T, E: std::error::Error + 'static>(
         if let Some(io) = cause.downcast_ref::<std::io::Error>()
             && matches!(io.kind(), BrokenPipe | ConnectionAborted | ConnectionReset)
         {
-            // Back off once, then leave any further failure to the source fallback.
+            // Back off once, then surface any further failure.
             wait(Duration::from_millis(250));
             return send();
         }
@@ -478,7 +422,10 @@ fn download_verified_zip(
         "Update download returned HTTP {}",
         response.status()
     );
-    ensure!(allowed_response_url(response.url()), "Unexpected download host");
+    ensure!(
+        allowed_response_url(response.url()),
+        "Unexpected download host"
+    );
     let total = response.content_length().or(info.asset_size);
     if let Some(len) = total {
         ensure!(len <= MAX_RELEASE_ZIP, "Update archive exceeds size limit");
@@ -849,51 +796,7 @@ impl UpdateTarget<'_> {
     }
 }
 
-/// Try the other host once, running the entire verification path again.
-/// Keep the selected tag even if a newer release appears during download.
-fn download_with_fallback<T>(
-    info: UpdateInfo,
-    mut download: impl FnMut(&UpdateInfo) -> Result<T>,
-) -> Result<(UpdateInfo, T)> {
-    match download(&info) {
-        Ok(package) => Ok((info, package)),
-        // GitHub answered the check but the download failed: take the same
-        // version from the mirror, verified against the mirror's checksums.
-        Err(github) if info.source == Source::GitHub.name() => {
-            let mirror = history::release(Source::Mirror, Some(&format!("v{}", info.latest_version))).map_err(|e| {
-                anyhow!("Download from GitHub failed ({github:#}); the mirror could not be reached either ({e:#})")
-            })?;
-            ensure!(
-                mirror.latest_version == info.latest_version,
-                "Download from GitHub failed ({github:#}); the mirror does not have v{} yet",
-                info.latest_version
-            );
-            let package = download(&mirror)
-                .with_context(|| format!("GitHub download failed ({github:#}), then mirror download failed"))?;
-            Ok((mirror, package))
-        }
-        // A rate-limited GitHub API can still leave release downloads
-        // available. Use GitHub's checksums and discard the mirror's size.
-        Err(mirror) if info.source == Source::Mirror.name() => {
-            let page = Source::GitHub.page();
-            let tag = format!("v{}", info.latest_version);
-            let github = UpdateInfo {
-                asset_url: Some(format!("{page}/download/{tag}/{ASSET_NAME}")),
-                asset_size: None,
-                checksums_url: Some(format!("{page}/download/{tag}/{CHECKSUMS_NAME}")),
-                release_url: format!("{page}/tag/{tag}"),
-                source: Source::GitHub.name().to_owned(),
-                ..info
-            };
-            let package = download(&github)
-                .with_context(|| format!("git.gtahub.st download failed ({mirror:#}), then GitHub download failed"))?;
-            Ok((github, package))
-        }
-        Err(error) => Err(error),
-    }
-}
-
-/// Resolve the selected tag again. Only the official release hosts determine what to install.
+/// Resolve the selected tag again from GTA Hub before installing.
 pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, version: Option<&str>) -> Result<UpdateInfo> {
     let info = match version {
         Some(tag) => history::rollback(tag)?,
@@ -913,13 +816,11 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
     let install_dir = target.root()?;
 
     let client = http_client(Duration::from_secs(300))?;
-    let download = |info: &UpdateInfo| -> Result<(install::Package, BTreeSet<PathBuf>)> {
-        let temp = download_verified_zip(app, &client, info, &install_dir)?;
-        let shaders = shader_inventory(temp.reopen()?)?;
-        let archive = temp.reopen().context("Reopening downloaded update archive")?;
-        Ok((install::unpack(archive, version)?, shaders))
-    };
-    let (info, (package, shaders)) = download_with_fallback(info, download)?;
+    let temp = download_verified_zip(app, &client, &info, &install_dir)?;
+    let shaders = shader_inventory(temp.reopen()?)?;
+    let archive = temp.reopen().context("Reopening downloaded update archive")?;
+    let package = install::unpack(archive, version)?;
+    drop(temp);
 
     let transaction = begin_file_transaction()?;
     emit_progress(
@@ -948,63 +849,18 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
 
 #[cfg(test)]
 mod tests {
-    fn mirror_release() -> UpdateInfo {
-        let page = Source::Mirror.page();
-        UpdateInfo {
-            current_version: "0.7.6".into(),
-            latest_version: "0.7.7".into(),
-            update_available: true,
-            release_name: "v0.7.7".into(),
-            release_url: format!("{page}/tag/v0.7.7"),
-            notes: "notes".into(),
-            asset_url: Some(format!("{page}/download/v0.7.7/{ASSET_NAME}")),
-            asset_size: Some(1234),
-            checksums_url: Some(format!("{page}/download/v0.7.7/{CHECKSUMS_NAME}")),
-            source: Source::Mirror.name().into(),
+    #[test]
+    fn only_gtahub_can_supply_release_metadata_and_assets() {
+        assert!(allowed_update_url(RELEASE_API));
+        for origin in [
+            "https://git.vodka.build", "https://download.vodka.build",
+            "https://github.com", "https://api.github.com", "https://objects.githubusercontent.com",
+            "https://git.gtahub.st:8443", "https://user@git.gtahub.st", "http://git.gtahub.st",
+        ] {
+            assert!(!allowed_update_url(origin));
+            assert!(!allowed_redirect(&[url(RELEASE_API)], &url(origin)));
         }
-    }
-
-    #[test]
-    fn mirror_timeout_retries_same_tag_with_github_checksums() {
-        let mut attempts = Vec::new();
-        let (info, ()) = download_with_fallback(mirror_release(), |info| {
-            attempts.push(info.source.clone());
-            if attempts.len() == 1 {
-                return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
-            }
-            let base = "https://github.com/skuza-oss/vodka/releases/download/v0.7.7";
-            assert_eq!(info.asset_url, Some(format!("{base}/{ASSET_NAME}")));
-            assert_eq!(info.checksums_url, Some(format!("{base}/{CHECKSUMS_NAME}")));
-            assert!(allowed_update_url(info.asset_url.as_deref().unwrap()));
-            assert!(allowed_update_url(info.checksums_url.as_deref().unwrap()));
-            assert_eq!(info.asset_size, None);
-            Ok(())
-        })
-        .unwrap();
-        assert_eq!(attempts, ["git.gtahub.st", "GitHub"]);
-        assert_eq!(info.source, "GitHub");
-        assert_eq!(info.release_url, "https://github.com/skuza-oss/vodka/releases/tag/v0.7.7");
-        assert_eq!(info.latest_version, "0.7.7");
-        assert_eq!(info.notes, "notes");
-    }
-
-    #[test]
-    fn github_fallback_rejects_checksum_mismatch() {
-        let mut attempts = 0;
-        let error = download_with_fallback(mirror_release(), |info| {
-            attempts += 1;
-            if info.source == Source::Mirror.name() {
-                bail!("mirror archive timed out");
-            }
-            let sums = format!("{:x}  {ASSET_NAME}", Sha256::digest(b"github archive"));
-            let expected = parse_checksum(&sums, ASSET_NAME).unwrap();
-            verify_checksum(Sha256::new_with_prefix(b"mirror archive"), &expected)
-        })
-        .unwrap_err();
-        assert_eq!(attempts, 2);
-        let message = format!("{error:#}");
-        assert!(message.contains("mirror archive timed out"));
-        assert!(message.contains("SHA-256 mismatch"));
+        assert!(!allowed_redirect(&[url(RELEASE_API)], &url(RELEASE_PAGE)));
     }
 
     #[test]
@@ -1720,22 +1576,6 @@ mod tests {
         assert!(!dir.path().parent().unwrap().join("escape.txt").exists());
     }
 
-    #[test]
-    fn allowed_github_hosts_rejects_untrusted_urls() {
-        assert!(allowed_update_url(
-            "https://github.com/skuza-oss/vodka/releases/download/v0.2.0/vodka-win64.zip"
-        ));
-        assert!(allowed_update_url(
-            "https://objects.githubusercontent.com/abc/vodka-win64.zip"
-        ));
-        assert!(!allowed_update_url("http://github.com/skuza-oss/vodka"));
-        assert!(allowed_update_url(
-            "https://git.gtahub.st/attachments/0b5a598c-ceb8-453a-b96b-795148bcf850"
-        ));
-        assert!(!allowed_update_url("https://git.gtahub.st.evil.example/x.zip"));
-        assert!(!allowed_update_url("https://evil.example.com/vodka-win64.zip"));
-    }
-
     fn url(value: &str) -> Url {
         Url::parse(value).unwrap()
     }
@@ -1763,7 +1603,7 @@ mod tests {
     #[test]
     fn mirror_prerelease_redirects_require_exact_packager_tags() {
         for tag in ["v1.2.3-beta.2", "v1.2.3-rc.10"] {
-            let original = url(&format!("{}/download/{tag}/{ASSET_NAME}", Source::Mirror.page()));
+            let original = url(&format!("{}/download/{tag}/{ASSET_NAME}", RELEASE_PAGE));
             let next = url(&format!("https://lucia.st/git/skuza/vodka/{tag}/1/{ASSET_NAME}"));
             assert!(allowed_redirect(&[original], &next));
         }
@@ -1820,34 +1660,11 @@ mod tests {
         assert!(!allowed_redirect(&[mirror.clone(), attachment], &mirror));
     }
 
-    #[test]
-    fn github_redirects_check_each_hop_and_stop_at_ten() {
-        let github =
-            url("https://github.com/skuza-oss/vodka/releases/download/v0.7.7/vodka-win64.zip");
-        let cdn = url("https://release-assets.githubusercontent.com/asset?sig=test");
-        assert!(allowed_redirect(std::slice::from_ref(&github), &cdn));
-        assert!(allowed_redirect(&vec![github.clone(); 10], &cdn));
-        assert!(!allowed_redirect(&vec![github.clone(); 11], &cdn));
-        let previous = [github, cdn];
-        for target in [
-            "http://objects.githubusercontent.com/asset",
-            "https://objects.githubusercontent.com.evil.example/asset",
-            "https://user:pass@github.com/asset",
-            "https://evil.example/asset",
-        ] {
-            assert!(!allowed_redirect(&previous, &url(target)), "{target}");
-        }
-        assert!(allowed_redirect(
-            &previous,
-            &url("https://objects.githubusercontent.com/asset")
-        ));
-    }
-
     /// Network: `cargo test -- --ignored mirror_release_is_usable`.
     #[test]
     #[ignore]
     fn mirror_release_is_usable() {
-        let info = check_source(Source::Mirror).expect("mirror answers");
+        let info = check().expect("mirror answers");
         assert_eq!(info.source, "git.gtahub.st");
         assert!(info.asset_url.as_deref().is_some_and(allowed_update_url));
         assert!(info.checksums_url.as_deref().is_some_and(allowed_update_url));

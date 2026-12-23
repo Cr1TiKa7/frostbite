@@ -1116,7 +1116,6 @@ pub(crate) fn report(frames: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::ffi::OsStr;
 
     #[test]
     fn the_plain_upscale_shader_compiles_and_reads_four_constants() {

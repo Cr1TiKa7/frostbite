@@ -41,7 +41,7 @@ export interface ConfigFit {
 function signatureFields(hw: Hardware | undefined, launch: LaunchOptions, v: Values) {
   return {
     console: launch.console, resolution: outputSize(launch.console, launch.resolution, hw, launch.ultrawide),
-    dlssPreset: launch.dlssPreset, dlssInt8: launch.dlssInt8,
+    dlssPreset: launch.dlssPreset, rrPreset: launch.rrPreset, dlssInt8: launch.dlssInt8,
     streamBudget: launch.streamBudget ?? 0, cardBudget: launch.cardBudget ?? 0, keptMipsMb: launch.keptMipsMb ?? 0,
     upscaler: v.upscaler ?? 'default', upscalerMode: v.upscaler_mode ?? 'default', scalingMode: v.scaling_mode ?? 'default',
     rayReconstruction: v.ray_reconstruction ?? 'default', frameGeneration: v.frame_generation ?? 'default',
@@ -216,7 +216,7 @@ export function evaluateConfigFit(hw: Hardware | undefined, config: Config, sett
   const measureCurrent = (pressured = false) =>
     measure(hw, launch, values, !!config.linux, observed?.medianBudgetMb ?? 0, correction, pressured)
   const same = observed && Object.entries(signatureFields(hw, launch, values)).every(([key, value]) =>
-    (key === 'neuralRenderingPasses' ? observed.neuralRenderingPasses ?? '1x' : observed[key as keyof VramObserved]) === value)
+    (key === 'neuralRenderingPasses' ? observed.neuralRenderingPasses ?? '1x' : key === 'rrPreset' ? observed.rrPreset ?? 'auto' : observed[key as keyof VramObserved]) === value)
   const fit = measureCurrent(same && ranShort(observed))
   if (same) fit.observed = observed
   let current = fit
