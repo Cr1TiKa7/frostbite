@@ -1274,7 +1274,14 @@ fn wait_for(p: &Arc<Pending>, frame: u64) {
         make_here(p);
     } else if p.made.get().is_none() {
         let _noted = crate::stall::doing(crate::stall::Doing::PipelineWait, frame);
-        wait_for_worker(p, frame, started, worker_wait_limit(p, startup));
+        let limit = worker_wait_limit(p, startup).map(|max| {
+            static FIRST: Mutex<Option<(u64, Instant)>> = Mutex::new(None);
+            if p.lasting() {
+                return max;
+            }
+            frame_wait_left(&mut FIRST.lock().unwrap_or_else(|e| e.into_inner()), frame, started, max)
+        });
+        wait_for_worker(p, frame, started, limit);
     }
     let waited = started.elapsed();
     crate::host::note_hitch_us(crate::host::HITCH_PSO_WAIT, waited.as_micros() as u64);
@@ -1350,6 +1357,18 @@ fn worker_wait_limit(p: &Pending, startup: bool) -> Option<Duration> {
         return None;
     }
     Some(Duration::from_secs(if p.lasting() { 10 } else { 1 }))
+}
+
+/// What is left of `max` for the world waits of `frame`, counted from when the
+/// first of them began. A limit for each pipeline alone let one frame wait for
+/// several in turn (4.4 s in one run).
+fn frame_wait_left(first: &mut Option<(u64, Instant)>, frame: u64, now: Instant, max: Duration) -> Duration {
+    // A thread still recording an earlier frame shares the later one's time.
+    let began = match *first {
+        Some((of, began)) if of >= frame => began,
+        _ => first.insert((frame, now)).1,
+    };
+    max.saturating_sub(now.saturating_duration_since(began))
 }
 
 fn wait_for_worker(p: &Pending, frame: u64, started: Instant, limit: Option<Duration>) {
@@ -4350,6 +4369,27 @@ mod tests {
             assert_eq!(recorded, [(crate::host::HITCH_PSO_WAIT, elapsed_us)]);
             assert_eq!(charged, Duration::from_micros(charged_us));
         }
+    }
+
+    #[test]
+    fn the_world_waits_of_a_frame_share_one_limit() {
+        let (frame, first) = (7, &mut None);
+        let (now, max) = (Instant::now(), Duration::from_secs(1));
+        let at = |ms| now + Duration::from_millis(ms);
+        assert_eq!(frame_wait_left(first, frame, now, max), max);
+        assert_eq!(frame_wait_left(first, frame, at(400), max), Duration::from_millis(600));
+        assert_eq!(frame_wait_left(first, frame, at(1000), max), Duration::ZERO);
+        assert_eq!(frame_wait_left(first, frame, at(4000), max), Duration::ZERO);
+        // The next frame has its own; one behind it does not start over.
+        assert_eq!(frame_wait_left(first, frame + 1, at(4000), max), max);
+        assert_eq!(frame_wait_left(first, frame, at(4500), max), Duration::from_millis(500));
+
+        // Nothing left: given up at once, and left to the workers.
+        let p = Pending::new(vec![test_shader("pixel", "0123456789abcdef")], None);
+        let started = Instant::now();
+        wait_for_worker(&p, frame, started, Some(Duration::ZERO));
+        assert!(started.elapsed() < Duration::from_millis(500));
+        assert!(p.slow.load(Ordering::Relaxed));
     }
 
     #[test]
