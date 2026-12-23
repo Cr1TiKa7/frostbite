@@ -10,8 +10,10 @@ VODKA_SHADER_REPLACE_DIR selects a staged package instead of the default paths.
 .PARAMETER Scope
 Runtime runs the core library and CLI tests. Launcher builds the UI and tests
 the Tauri workspace. Full (the default) runs both.
-.PARAMETER NoGpu
-Leaves out the tests that need a D3D12 device, for machines without a graphics card.
+.PARAMETER Hosted
+For GitHub's machines. Leaves out the tests that need a D3D12 device, and the
+shader byte comparison, because their DXC is not the release one. Packaging
+still checks those bytes.
 .EXAMPLE
 .\scripts\check.ps1 -Scope Runtime
 .EXAMPLE
@@ -21,7 +23,7 @@ Leaves out the tests that need a D3D12 device, for machines without a graphics c
 param(
     [ValidateSet('Runtime', 'Launcher', 'Full')]
     [string]$Scope = 'Full',
-    [switch]$NoGpu
+    [switch]$Hosted
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,7 +46,7 @@ $cargo = (Get-Command cargo -CommandType Application | Select-Object -First 1).S
 Push-Location -LiteralPath $repo
 try {
     if ($Scope -ne 'Launcher') {
-        $skip = @(if ($NoGpu) {
+        $skip = @(if ($Hosted) {
             '--'
             foreach ($test in @(
                 'resource::idle::tests::default_off_skips_stamps'
@@ -64,7 +66,9 @@ try {
         # The CLI build normally populates target/shader-replace. Skip only
         # absent outputs, never a partial tree or an explicit package path.
         $compat = @('test', '--locked', '-p', 'larp-gpu', '--test', 'v072_cache_compat')
-        if ($env:VODKA_SHADER_REPLACE_DIR -or (Test-Path -LiteralPath 'target\shader-replace')) {
+        if ($Hosted) {
+            Invoke-Check $cargo ($compat + @('--', '--skip', 'shipped_replacements'))
+        } elseif ($env:VODKA_SHADER_REPLACE_DIR -or (Test-Path -LiteralPath 'target\shader-replace')) {
             Invoke-Check $cargo $compat
         } else {
             Write-Host 'No target/shader-replace directory. Skipping build tree hashes.'
