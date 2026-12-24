@@ -77,6 +77,8 @@ const SNAPSHOT: &[&str] = &[
     "reflex",
     "frame_generator",
     "ray_reconstruction",
+    "neural_rendering",
+    "frame_warp",
     "hdr",
 ];
 

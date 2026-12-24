@@ -7,6 +7,24 @@ The original VODKA project has shut down. Vodka Continued goes on from its last 
 
 **[Download](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases)** · **[Report a problem](https://git.gtahub.st/ClemEsBot1/vodka-continued/issues)** · **[Guide to settings, HDR, mods and Linux](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/docs/vodka-guide.md)**
 
+## Benchmark
+
+Measured with [VIrage](https://github.com/VIrage-bench/VIrage) 0.7.3, which flies the same fixed routes on every PC. You can run it too: **System → Benchmark** in the launcher, with **VIrage Reference**, three repeats, a warm-up run and the uncapped frame rate.
+
+RTX 4070 SUPER (12 GB, driver 621.47), Ryzen 9 7900X3D, 32 GB RAM, Windows 11. Vodka Continued 1.0.0 at 2560×1440, Series X, DLSS Quality, **Neural Rendering on**, Reflex and Frame Warp on. Frame generation and the frame rate limit are off, so these are rendered frames only.
+
+| Route | Average FPS | 1% low |
+| --- | ---: | ---: |
+| Abismo Key Road | 47.2 | 37.9 |
+| Vice City Downtown | 43.6 | 33.6 |
+| Atlantic Coast | 40.6 | 31.6 |
+| Port Gellhorn Road | 43.9 | 36.9 |
+| Jason's House | 43.6 | 32.0 |
+| Fast Drive (220 km/h) | 39.6 | 27.9 |
+| **Whole track** | **42.2** | **29.8** |
+
+Each figure is the median of three runs after a warm-up. The three averages for the whole track were 42.3, 42.2 and 42.0 FPS. The 1% low is 1000 divided by the mean of the slowest 1% of frame times in milliseconds. In 22 minutes of measured flight, 26 frames took longer than 50 ms and 2 longer than 100 ms, most of them in Fast Drive. This is one PC. It is not a comparison with the original.
+
 ## What is different from the original
 
 Each line says where the change comes from. **This fork** marks our own work. A number names the pull request for the original VODKA, followed by its author. The original's pages are gone, so those links no longer open. "Adapted" means that we took only a part of it or changed it to fit.

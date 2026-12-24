@@ -1972,7 +1972,7 @@ export default {
   "Measure frame rates with VIrage and compare runs.": "Đo tốc độ khung hình bằng VIrage và so sánh các lần chạy.",
   "Choose the game, VODKA and data folders in Settings first.": "Trước tiên, hãy chọn thư mục game, VODKA và dữ liệu trong Cài đặt.",
   "Close the game before starting VIrage.": "Hãy đóng game trước khi khởi động VIrage.",
-  "First run downloads VIrage (~6.4 MB) from GTA Hub.": "Lần chạy đầu sẽ tải VIrage (~6.4 MB) từ GTA Hub.",
+  "First run downloads VIrage (~6.4 MB) from GitHub.": "Lần chạy đầu sẽ tải VIrage (~6.4 MB) từ GitHub.",
   "Downloading VIrage…": "Đang tải VIrage…",
   "Delete": "Xóa",
   "Delete this run and its files?": "Xóa lần chạy này và các tệp của nó?",
