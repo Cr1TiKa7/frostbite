@@ -5304,6 +5304,25 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn only_keys_bound_to_a_direction_move_the_map() {
+        let directions = |ini: &str, vk: u8| {
+            let (b, keys) = (parse(ini).unwrap(), [ks(vk)]);
+            eval_pad(
+                &b, |k| key_held(&keys, k), &keys, Seat::None, false, false, UiMode::Map,
+                PadState::default(), 0, [0.0; 2], GameplayControls::default(),
+            ).directions()
+        };
+        // E is d-pad right.
+        let moves = [b'W', b'A', b'S', b'D', b'I', b'J', b'K', b'L', b'E', 0x25, 0x26, 0x28];
+        let all = moves.iter().fold(0, |all, &vk| all | directions(DEFAULT_BINDINGS_INI, vk));
+        assert_eq!(all.count_ones(), 12, "a bit for each direction");
+        for vk in [0x20, 0xA0, 0xA2, 0x0D, b'C', b'F', b'R', b'Q', b'V', 0x09, 0x1B] {
+            assert_eq!(directions(DEFAULT_BINDINGS_INI, vk), 0, "{vk:#x}");
+        }
+        assert_ne!(directions("DpadUp = Space", 0x20), 0);
+    }
+
+    #[test]
     fn sprint_taps_release_a_shared_key_before_layout_routing() {
         let b = parse("MoveUp = W\nSprint = Shift\nSprintMode = tap\nA = Shift, Enter\nX = Shift\n").unwrap();
         let mut sprint = Sprint::default();
