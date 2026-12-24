@@ -14712,14 +14712,14 @@ impl Host {
         &self,
         number: u64,
         mut coalesce: Option<&mut PreludeSends>,
-        laps: Option<&mut hitch_detail::SendLaps>,
+        mut laps: Option<&mut hitch_detail::SendLaps>,
     ) {
         let _zone = larp_tracy::zone!("texture_send");
         // The mip handles' first: a handle's slots are made again after its
         // texture's copies, under the same holds.
-        self.mips_send(number, coalesce.as_deref_mut());
+        self.mips_send(number, coalesce.as_deref_mut(), laps.as_deref_mut());
         if let Some(laps) = laps {
-            laps.mark(hitch_detail::SendPart::Mips);
+            laps.mark(hitch_detail::SendPart::MipsSlots);
         }
         if let Some(drained) = crate::texevents::take() {
             self.texture_drain(number, drained, coalesce);
@@ -14861,13 +14861,22 @@ impl Host {
     /// showing the handle are made again ([`crate::texevents::hold`] keeps
     /// each on its old texture until the new one's copies run before every
     /// list that can read it).
-    fn mips_send(&self, number: u64, mut coalesce: Option<&mut PreludeSends>) {
+    fn mips_send(
+        &self,
+        number: u64,
+        mut coalesce: Option<&mut PreludeSends>,
+        mut laps: Option<&mut hitch_detail::SendLaps>,
+    ) {
         use crate::mips::Op;
         use crate::texevents::Hosted;
-        // The kept textures' look at the card's memory, once a submission.
-        crate::mips::submission();
-        crate::mips::land_needed();
-        let ops = crate::mips::take();
+        let ops = hitch_detail::mips_ahead(
+            laps.as_deref_mut(),
+            std::time::Instant::now,
+            // The kept textures' look at the card's memory, once a submission.
+            crate::mips::submission,
+            crate::mips::land_needed,
+            crate::mips::take,
+        );
         if ops.is_empty() {
             return;
         }
@@ -14957,6 +14966,9 @@ impl Host {
                     shows.push((*handle, hosted.clone()));
                 }
             }
+        }
+        if let Some(laps) = laps.as_deref_mut() {
+            laps.mark(hitch_detail::SendPart::MipsTextures);
         }
         let private = private_texture_batch(
             async_texture_uploads(), complete && !resolved.is_empty() && resolved.len() + shows.len() == ops.len(),
@@ -15111,6 +15123,9 @@ impl Host {
         };
         if let Err(e) = sent {
             fail_hr(e.code(), format_args!("the mip handles' copies could not be sent ({e})"));
+        }
+        if let Some(laps) = laps {
+            laps.mark(hitch_detail::SendPart::MipsRecord);
         }
         for s in &seen {
             s.hosted.drained();
@@ -22568,7 +22583,7 @@ impl Meter {
                 );
                 if let Some(sample) = detail {
                     let [lock, setup, refresh, send, queue] = sample.phases;
-                    let [tiles, mips, textures, objects, pieces, buffers, copy_queue, card, close] = sample.send_parts;
+                    let [tiles, upkeep, land, made, record, slots, textures, objects, pieces, buffers, copy_queue, card, close] = sample.send_parts;
                     tracing::warn!(
                         dt_ms = format_args!("{:.1}", f64::from(dt_us) / 1e3),
                         submit_lock_ms = format_args!("{lock:.2}"),
@@ -22576,7 +22591,12 @@ impl Meter {
                         prep_refresh_ms = format_args!("{refresh:.2}"),
                         prep_send_ms = format_args!("{send:.2}"),
                         send_tiles_ms = format_args!("{tiles:.2}"),
-                        send_mips_ms = format_args!("{mips:.2}"),
+                        send_mips_ms = format_args!("{:.2}", upkeep + land + made + record + slots),
+                        mips_upkeep_ms = format_args!("{upkeep:.2}"),
+                        mips_land_ms = format_args!("{land:.2}"),
+                        mips_textures_ms = format_args!("{made:.2}"),
+                        mips_record_ms = format_args!("{record:.2}"),
+                        mips_slots_ms = format_args!("{slots:.2}"),
                         send_textures_ms = format_args!("{textures:.2}"),
                         send_objects_ms = format_args!("{objects:.2}"),
                         send_pieces_ms = format_args!("{pieces:.2}"),

@@ -11,8 +11,19 @@ use std::time::{Duration, Instant};
 pub(super) enum SendPart {
     /// Tile mappings of reserved resources.
     Tiles,
-    /// Streamed textures' mip handles.
-    Mips,
+    /// Streamed textures' mip handles: the kept textures' upkeep, once a
+    /// submission.
+    MipsUpkeep,
+    /// The same: detiling levels a view needs now, or waiting for the worker
+    /// that has them.
+    MipsLand,
+    /// The same: taking the queued work and making the host textures it names.
+    MipsTextures,
+    /// The same: recording, closing and sending the copies.
+    MipsRecord,
+    /// The same: keeping what the copies read, and remaking the slots that
+    /// show the handles.
+    MipsSlots,
     /// Textures of the title's events, and the slots that show them.
     Textures,
     /// Buffer objects used under an open write lock.
@@ -60,6 +71,31 @@ impl SendLaps {
         self.parts[part as usize] += now - self.at;
         self.at = now;
     }
+}
+
+/// The mip handles' steps ahead of their copies, each charged to its own part.
+/// The queue's lock counts as [`SendPart::MipsTextures`] also when nothing is
+/// queued, so that the slots are not charged for it. `now` is only read with
+/// `laps`.
+pub(super) fn mips_ahead<T>(
+    mut laps: Option<&mut SendLaps>,
+    now: impl Fn() -> Instant,
+    upkeep: impl FnOnce(),
+    land: impl FnOnce(),
+    take: impl FnOnce() -> T,
+) -> T {
+    let mut mark = |part| {
+        if let Some(laps) = laps.as_deref_mut() {
+            laps.mark_at(part, now());
+        }
+    };
+    upkeep();
+    mark(SendPart::MipsUpkeep);
+    land();
+    mark(SendPart::MipsLand);
+    let taken = take();
+    mark(SendPart::MipsTextures);
+    taken
 }
 
 #[derive(Default)]
@@ -234,22 +270,56 @@ mod tests {
         let mut laps = SendLaps::new(at(10));
         for (part, ms) in [
             (SendPart::Tiles, 11),
-            (SendPart::Mips, 13),
-            (SendPart::Textures, 16),
-            (SendPart::Objects, 20),
-            (SendPart::Pieces, 25),
-            (SendPart::Buffers, 31),
-            (SendPart::CopyQueue, 38),
-            (SendPart::Tiles, 46),
-            (SendPart::Card, 55),
+            (SendPart::MipsUpkeep, 14),
+            (SendPart::MipsLand, 16),
+            (SendPart::MipsTextures, 17),
+            (SendPart::MipsRecord, 22),
+            (SendPart::MipsSlots, 25),
+            (SendPart::Textures, 28),
+            (SendPart::Objects, 32),
+            (SendPart::Pieces, 37),
+            (SendPart::Buffers, 43),
+            (SendPart::CopyQueue, 50),
+            (SendPart::Tiles, 58),
+            (SendPart::Card, 67),
         ] {
             laps.mark_at(part, at(ms));
         }
-        totals.preparation(start, (start, Duration::ZERO), (at(10), Duration::ZERO), at(65), true);
-        totals.send_parts(laps.finish(at(65)));
+        totals.preparation(start, (start, Duration::ZERO), (at(10), Duration::ZERO), at(77), true);
+        totals.send_parts(laps.finish(at(77)));
         let sample = totals.take();
-        assert_eq!(sample.send_parts, [9., 2., 3., 4., 5., 6., 7., 9., 10.]);
+        assert_eq!(sample.send_parts, [9., 3., 2., 1., 5., 3., 3., 4., 5., 6., 7., 9., 10.]);
         assert_eq!(sample.send_parts.iter().sum::<f64>(), sample.phases[3]);
         assert_eq!(totals.take().send_parts, [0.; SEND_PARTS]);
+    }
+
+    #[test]
+    fn each_step_ahead_of_the_mip_copies_is_charged_to_itself_also_with_an_empty_queue() {
+        let start = Instant::now();
+        let clock = std::cell::Cell::new(start);
+        let spend = |ms| clock.set(clock.get() + Duration::from_millis(ms));
+        let mut laps = SendLaps::new(start);
+        let ops: Vec<u32> = mips_ahead(
+            Some(&mut laps),
+            || clock.get(),
+            || spend(7),
+            || spend(2),
+            || {
+                spend(13);
+                Vec::new()
+            },
+        );
+        // Nothing queued: the caller's mark for the slots follows at once.
+        assert!(ops.is_empty());
+        laps.mark_at(SendPart::MipsSlots, clock.get());
+        let parts = laps.finish(clock.get());
+        let ms = |part: SendPart| parts[part as usize].as_millis();
+        assert_eq!(ms(SendPart::MipsUpkeep), 7);
+        assert_eq!(ms(SendPart::MipsLand), 2);
+        assert_eq!(ms(SendPart::MipsTextures), 13);
+        assert_eq!(ms(SendPart::MipsSlots), 0);
+        assert_eq!(parts.iter().sum::<Duration>(), Duration::from_millis(22));
+        // Without the detail no clock is read.
+        assert_eq!(mips_ahead(None, || unreachable!(), || (), || (), || 1), 1);
     }
 }
