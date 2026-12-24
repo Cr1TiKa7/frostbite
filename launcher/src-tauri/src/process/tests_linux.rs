@@ -205,7 +205,7 @@ fn native_argv_environment_checks_and_fallback() {
                         r"Z:\run\media\test\fsr",
                         "40",
                         "0.6666666666666666",
-                        "off",
+                        "",
                         "custom",
                         "7"
                     ]

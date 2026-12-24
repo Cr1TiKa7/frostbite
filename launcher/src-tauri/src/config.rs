@@ -613,6 +613,10 @@ impl Config {
                     config.language = fallback;
                     dirty = true;
                 }
+                #[cfg(target_os = "linux")]
+                {
+                    dirty |= config.linux.unlock();
+                }
                 dirty |= config.normalize_memory_budgets();
                 dirty |= config.migrate_rain_fix();
                 dirty |= config.migrate_overlay();
