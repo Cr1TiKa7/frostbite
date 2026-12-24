@@ -22,6 +22,8 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 - Resting command lists no longer hold on to upload buffers. ([#63](https://git.gtahub.st/skuza/vodka/pulls/63), `@Ibn_batutta`)
 - Upload memory that nobody uses is given back even while the game is busy, and sooner when the PC is short of memory. ([#48](https://git.gtahub.st/skuza/vodka/pulls/48), `@Ibn_batutta`)
 - When the PC is short of memory, streaming blocks that a late read was still using are freed too. ([#41](https://git.gtahub.st/skuza/vodka/pulls/41), `@Ibn_batutta`)
+- With less than 6 GB of RAM free, empty parts of the game's memory leave RAM first. In one session about 2.4 GB of RAM held nothing but zeros. Nothing is thrown away, and with enough free RAM nothing changes. (this fork)
+- Two memory blocks for copies between the PC and the card start at 32 MB instead of 128 MB each. (this fork)
 - Looking for changed data in a memory page needs less temporary memory. ([#47](https://git.gtahub.st/skuza/vodka/pulls/47), `@Ibn_batutta`)
 - Ray tracing work memory that was just freed under pressure no longer fills up again with old buffers. ([#44](https://git.gtahub.st/skuza/vodka/pulls/44), `@Ibn_batutta`)
 
@@ -155,6 +157,7 @@ What you can switch off or on:
 | Setting | Effect |
 | --- | --- |
 | `LARP_ALIAS_SHARE=0` | Render targets no longer share video memory. Uses more of it. |
+| `LARP_TRIM_EMPTY_PAGES=0` | Empty game memory stays in RAM even when RAM is short. |
 | `LARP_KIND_LOOKUP_GUARD=0` | Turns off the title screen fix. |
 | `LARP_COMPUTE_RUN=8` | Adds a wait after every 8 compute steps, or any number you choose. NVIDIA under Windows. May cost speed. Remove it to turn it off. |
 | `LARP_LOG_HITCH_DETAIL=1` | More detail about long frames in the log. |
