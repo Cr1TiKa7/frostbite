@@ -428,6 +428,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_FSR_PATH",
     "LARP_XESS_PATH",
     "LARP_LATEWARP_PATH",
+    // Run-time only; no shader or blob changes.
+    "LARP_KIND_LOOKUP_GUARD",
     // Exit policy has no effect on pipeline descriptions.
     "LARP_CLEAN_EXIT",
     "LARP_CLEAN_EXIT_TIMEOUT_MS",
@@ -1438,6 +1440,7 @@ mod tests {
             "LARP_CARRY_STREAM_ISOLATE",
             "LARP_DEPTH_READ_STICKY",
             "LARP_STAGED_MEMO", "LARP_TRANSIENT_TABLE_CACHE", "LARP_BUNDLE_RECORD_CACHE", "LARP_DSP_SIMD", "LARP_COALESCE_MIXED_BARRIERS",
+            "LARP_KIND_LOOKUP_GUARD",
             "LARP_TEXEVENT_THREADS", "LARP_XMA_SIMD",
             "LARP_AUDIO_ASYNC", "LARP_AUDIO_PRIORITY", "LARP_XMA_HOLD_MS", "LARP_XMA_REFILL", "LARP_OPUS",
             "LARP_HAPTICS_GAIN_DB", "LARP_HAPTICS_LOG", "LARP_PAD_EFFECTS_LOG", "LARP_SDL_PATH",
