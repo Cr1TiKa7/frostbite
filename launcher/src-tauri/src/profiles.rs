@@ -1411,7 +1411,10 @@ mod tests {
     /// the launcher write them.
     fn controller_section() -> String {
         let mut text = "[controller]\n; mine\n".to_owned();
-        for def in settings::SETTINGS.iter().filter(|def| !def.in_profiles()) {
+        for def in settings::SETTINGS
+            .iter()
+            .filter(|def| !def.in_profiles() && def.key.starts_with("controller_"))
+        {
             let default = def.target.layer_default();
             let choice = def.choices.iter().find(|c| Some(c.text) != default).unwrap();
             text.push_str(&format!("{} = {}\n", def.key, choice.text));

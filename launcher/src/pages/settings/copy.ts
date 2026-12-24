@@ -189,6 +189,14 @@ export const settingCopy: Record<string, SettingCopy> = {
   hdr_brightness: { label: 'Picture brightness', description: 'Overall picture brightness in HDR.' },
   perf_overlay: { label: 'Performance overlay' },
   panel_scale: { label: 'Performance overlay size' },
+  panel_position: {
+    label: 'Performance overlay position',
+    description: 'Choose where on the screen to show the performance overlay.',
+  },
+  overlay_opacity: {
+    label: 'Overlay opacity',
+    description: 'Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.',
+  },
   menu_key: { label: 'Settings menu key' },
   first_person_key: { label: 'First-person key' },
   panel_key: { label: 'Performance overlay key' },
@@ -338,7 +346,7 @@ export const settingCopy: Record<string, SettingCopy> = {
   asyncCompute: {
     label: 'Async compute',
     description:
-      'Runs some GPU work in parallel for a higher frame rate. Turn off if the graphics driver crashes.',
+      'Runs some GPU work in parallel. Takes effect only with 5 rendering threads. Turn off if the graphics driver crashes.',
     impact: { GPU: 2 },
   },
   subrenderWorkers: {

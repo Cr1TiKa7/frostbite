@@ -205,6 +205,8 @@ export interface Hardware {
   /** Of the display the game opens on. */
   displayWidth?: number
   displayHeight?: number
+  /** Set in uw-options.ini. Ultrawide uses it on any display. */
+  fixedSize?: [number, number]
   arch: 'turing' | 'ampere' | 'ada' | 'blackwell' | 'rdna2' | 'rdna3' | 'rdna4' | 'arc' | 'unknown'
   gpu: string | null
   vendorId: number | null

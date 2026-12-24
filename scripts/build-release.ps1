@@ -6,8 +6,9 @@ Both programs are built from the current checkout with a fresh build ID (commit 
 compiled into them (apps/larp/build.rs, launcher/src-tauri/build.rs). Before and after zipping,
 the script checks that both executables carry that ID, so an executable left over from an
 earlier build or another target folder can never be packaged (v0.4.14 shipped a stale
-vodka.exe that way). It also refuses a checkout with uncommitted changes and versions that
-disagree between the launcher manifests and CHANGELOG.md.
+vodka.exe that way). It also refuses a checkout with uncommitted changes, versions that
+disagree between the launcher manifests and CHANGELOG.md, and packaged files that name this
+PC's user folder.
 .PARAMETER TargetDir
 Cargo output directory. Defaults to CARGO_TARGET_DIR, then the checkout's target directory.
 The launcher is built into <TargetDir>\launcher.
@@ -277,6 +278,43 @@ function Assert-BuildId([string]$Name, [byte[]]$Bytes, [string]$Expected) {
     }
 }
 
+# Panic messages and debug lines hold the path of every source file. These flags
+# name the build's folders instead of this PC's. The longest match has to win, and
+# rustc takes the last one. MSVC builds already name the PDB without its folder.
+function Get-PathRemapFlags {
+    $folders = @{ $repo = 'vodka'; $TargetDir = 'target' }
+    if ($env:USERPROFILE) { $folders[$env:USERPROFILE] = 'home' }
+    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+    $folders[$cargoHome] = 'cargo'
+    foreach ($folder in $folders.Keys | Sort-Object Length) {
+        "--remap-path-prefix=$($folder.TrimEnd('\', '/'))=$($folders[$folder])"
+    }
+}
+
+# Throws if the file holds the user's folder, the user name as a folder, or a path
+# in any Users folder, as UTF-8 or UTF-16 text.
+function Assert-NoUserPath([string]$Name, [byte[]]$Bytes) {
+    $latin1 = [Text.Encoding]::GetEncoding(28591)
+    $text = $latin1.GetString($Bytes)
+    foreach ($encoding in [Text.Encoding]::UTF8, [Text.Encoding]::Unicode) {
+        $quote = { [regex]::Escape($latin1.GetString($encoding.GetBytes($args[0]))) }
+        $slash = '(?:' + (& $quote '\') + '|' + (& $quote '/') + ')'
+        $patterns = @(if ($env:USERPROFILE) {
+            ($env:USERPROFILE.Split('\/') | Where-Object { $_ } | ForEach-Object { & $quote $_ }) -join "$slash+"
+        })
+        if ($env:USERNAME) { $patterns += $slash + (& $quote $env:USERNAME) + $slash }
+        $patterns += (& $quote 'C:').Replace('C', '[A-Z]') + "$slash+" + (& $quote 'Users') + "$slash+[A-Z0-9]"
+        foreach ($pattern in $patterns) {
+            $match = [regex]::Match($text, $pattern, 'IgnoreCase, CultureInvariant')
+            if ($match.Success) {
+                $length = [Math]::Min(160, $text.Length - $match.Index)
+                $found = $text.Substring($match.Index, $length) -replace '\0', '' -replace '(?s)[^ -~].*', ''
+                throw "$Name names a folder of this PC's user: '$found'. Build with this script and an empty -TargetDir."
+            }
+        }
+    }
+}
+
 # Runs a native command in a folder with extra environment variables, restoring them after.
 function Invoke-Build([string]$Dir, [hashtable]$Env, [scriptblock]$Command) {
     $previous = @{}
@@ -424,21 +462,18 @@ if ($SkipBuild) {
 
     # vodka.exe: fat LTO and one codegen unit, as the published builds are.
     $selector = @(if ($Toolchain) { "+$Toolchain" })
-    $flags = @('-C', 'target-cpu=x86-64-v3')
+    $remap = @(Get-PathRemapFlags)
+    $flags = @('-C', 'target-cpu=x86-64-v3') + $remap
     if ($PgoProfdata) { $flags += @('-C', "profile-use=$PgoProfdata") }
     $runtimeEnv = @{
         DXC = $dxc
-        RUSTFLAGS = $flags -join ' '
-        CARGO_ENCODED_RUSTFLAGS = $null
+        # Cargo splits RUSTFLAGS on whitespace, even inside quotes.
+        RUSTFLAGS = $null
+        CARGO_ENCODED_RUSTFLAGS = $flags -join [char]31
         CARGO_TARGET_DIR = $TargetDir
         CARGO_PROFILE_RELEASE_LTO = 'fat'
         CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '1'
         VODKA_BUILD_ID = $buildId
-    }
-    # Cargo splits RUSTFLAGS on whitespace, even inside quotes.
-    if ($PgoProfdata -match '\s') {
-        $runtimeEnv.RUSTFLAGS = $null
-        $runtimeEnv.CARGO_ENCODED_RUSTFLAGS = $flags -join [char]31
     }
     # Bind the optional runtime inputs to this build in the checked build log.
     $inputs = [ordered]@{ buildId = $buildId }
@@ -461,7 +496,7 @@ if ($SkipBuild) {
     # Embed the web UI built above.
     Invoke-Build (Join-Path $launcherDir 'src-tauri') @{
         RUSTFLAGS = $null
-        CARGO_ENCODED_RUSTFLAGS = $null
+        CARGO_ENCODED_RUSTFLAGS = $remap -join [char]31
         CARGO_TARGET_DIR = $launcherTargetDir
         VODKA_BUILD_ID = $buildId
     } { cargo build --release --locked }
@@ -660,14 +695,19 @@ try {
     foreach ($name in $copies.Keys) {
         Copy-Item -LiteralPath (Join-Path $repo $copies[$name]) -Destination (Join-Path $payload $name)
     }
-    # Updaters through v0.7.7 only install known notice filenames. Include
-    # both new licenses in the notices file those updaters already install.
+    # Updaters only install known notice filenames. Include every further
+    # license in the notices file they already install.
     $notices = Join-Path $payload 'licenses/D3D12MA-NOTICES.txt'
     $archivo = [IO.File]::ReadAllText((Join-Path $payload 'licenses/Archivo-OFL.txt'))
     [IO.File]::AppendAllText($notices, "`r`n`r`nArchivo`r`n`r`n$archivo")
     $nis = [IO.File]::ReadAllText((Join-Path $payload 'licenses/NIS-LICENSE.txt'))
     $nis = $nis -replace '(?m)^// ?', ''
     [IO.File]::AppendAllText($notices, "`r`n`r`nNVIDIA Image Scaling (NIS)`r`n`r`n$nis")
+    # These two are compiled into vodka.exe and ask for their notice with it.
+    foreach ($library in 'opus-1.5.2', 'libdeflate-1.27') {
+        $text = [IO.File]::ReadAllText((Join-Path $repo "third-party\$library\COPYING"))
+        [IO.File]::AppendAllText($notices, "`r`n`r`n$library`r`n`r`n$text")
+    }
     if ($shaderFiles.Contains("nvidia-od/$shadowName")) {
         New-Item -ItemType Directory -Path (Join-Path $payload 'shader-replace\nvidia-od') | Out-Null
     }
@@ -690,18 +730,21 @@ try {
         $archive.Dispose()
     }
 
-    # Check what was zipped, not only what was built: every file present, both programs this build.
+    # Check what was zipped, not only what was built: every file present, both programs this build,
+    # nothing naming this PC's user.
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
         $entries = @{}
         foreach ($entry in $archive.Entries) { $entries[$entry.FullName] = $entry }
         $missing = @($entryNames | Where-Object { -not $entries.ContainsKey($_) })
         if ($missing) { throw "The zip is missing: $($missing -join ', ')." }
-        foreach ($name in @('vodka.exe', 'vodka-launcher.exe')) {
+        foreach ($name in $entryNames) {
             $memory = New-Object IO.MemoryStream
             $stream = $entries[$name].Open()
             try { $stream.CopyTo($memory) } finally { $stream.Dispose() }
-            Assert-BuildId "zipped $name" $memory.ToArray() $buildId
+            $bytes = $memory.ToArray()
+            if ($name -in 'vodka.exe', 'vodka-launcher.exe') { Assert-BuildId "zipped $name" $bytes $buildId }
+            Assert-NoUserPath "zipped $name" $bytes
         }
     } finally {
         $archive.Dispose()
@@ -740,6 +783,7 @@ try {
     }
 
     if ($WithLinux) {
+        Assert-NoUserPath $LinuxLauncher ([IO.File]::ReadAllBytes($LinuxLauncher))
         $linuxArchive = Join-Path $stage $linuxName
         Invoke-Build $repo @{} {
             & $python.Source -B $linuxPackager $payload $linuxArchive --native $LinuxLauncher --sha256 $LinuxLauncherSha256 --commit $commit --version $version --build-id $buildId

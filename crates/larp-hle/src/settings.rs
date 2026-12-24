@@ -74,11 +74,7 @@ fn definitions() -> impl Iterator<Item = &'static Setting> {
 }
 
 fn layer_default(def: &Setting) -> Option<&'static str> {
-    match def.key {
-        "panel_position" => Some("top-left"),
-        "overlay_opacity" => Some("80%"),
-        _ => def.target.layer_default(),
-    }
+    def.layer_default()
 }
 
 // Adapted from larp-more-better v0.8.0 b72e757d06 (GPL-3.0-or-later).

@@ -247,7 +247,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'asyncCompute',
     label: 'Async Compute Queue',
-    description: 'Boosts GPU performance. Turn off if your driver crashes.',
+    description: 'Runs some GPU work in parallel. Takes effect only with 5 rendering threads. Turn off if the graphics driver crashes.',
     control: 'toggle',
   },
   {
@@ -561,6 +561,8 @@ export const graphicsTabFields: string[] = [
   'gamma',
   'perf_overlay',
   'panel_scale',
+  'panel_position',
+  'overlay_opacity',
   'panel_key',
   'menu_key',
   'first_person_key',
@@ -820,6 +822,8 @@ export const friendlyDescriptions: Record<string, string> = {
   first_person_key: 'Choose Off to free F7 for another action.',
   panel_key: 'Cycle the performance overlay between Off, Simple and Full. Choose Off to disable the shortcut.',
   panel_scale: 'Resize the performance overlay and its text.',
+  panel_position: 'Choose where on the screen to show the performance overlay.',
+  overlay_opacity: 'Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.',
   left_stick_sensitivity: 'Adjusts left stick speed. Below 100% caps movement speed.',
   left_stick_curve: 'Quadratic gives finer precision on small stick movements.',
   right_stick_sensitivity: 'Adjusts right stick speed. Below 100% caps turn speed.',
@@ -883,6 +887,7 @@ export const segmentedTitleControls: Record<string, SegmentedOption[]> = {
   frame_rate: [
     { value: 'default', label: 'Auto' },
     { value: '20', label: '20' },
+    { value: '25', label: '25' },
     { value: '30', label: '30' },
     { value: '40', label: '40' },
     { value: '60', label: '60' },
@@ -1089,7 +1094,7 @@ export const icons = {
 // verified memory budgets for the output that the game actually creates.
 const seriesSNative = new Set(['1280x720', '1280x800', '1664x936', '1680x1050', '1920x1080', '1920x1200', '2560x1440'])
 
-type Display = Pick<Hardware, 'displayWidth' | 'displayHeight'>
+type Display = Pick<Hardware, 'displayWidth' | 'displayHeight' | 'fixedSize'>
 
 const fallbackResolutions = [
   '5120x2160', '5120x1440', '3840x2400', '3840x2160', '3840x1600', '3840x1080',
@@ -1150,10 +1155,11 @@ const autoSizes = [
   '1920x1080', '1680x1050', '1664x936', '1280x800', '1280x720',
 ]
 
-// Same result as hardware::auto_output: Ultrawide fills the display at its own
-// size, otherwise choices are ranked in descending pixel count.
+// Same result as hardware::auto_output: Ultrawide uses the size uw-options.ini
+// sets or fills the display at its own size, otherwise choices are ranked in descending pixel count.
 export function outputSize(profile: string, resolution: string, display?: Display, ultrawide = false): string {
   if (resolution !== 'default') return resolution
+  if (ultrawide && display?.fixedSize) return display.fixedSize.join('x')
   const { displayWidth: width, displayHeight: height } = display ?? {}
   const x = profile === 'series-x'
   if (width == null || height == null) return x ? '3840x2160' : '1920x1080'
@@ -1216,7 +1222,7 @@ export function renderDimensions(profile: string, resolution: string, mode: stri
 
 // Use the backend's discrete choices. Population steps are intentionally uneven.
 export const percentageKeys = new Set([
-  'draw_scale', 'crowd_density', 'traffic_density', 'panel_scale', 'left_stick_sensitivity', 'right_stick_sensitivity', 'color_filter',
+  'draw_scale', 'crowd_density', 'traffic_density', 'panel_scale', 'overlay_opacity', 'left_stick_sensitivity', 'right_stick_sensitivity', 'color_filter',
 ])
 
 export function percentageSlider(choices: string[], value: string, fallback = '100%') {
