@@ -255,7 +255,7 @@ test('both curve controls select Linear for missing and explicit linear values',
 
 test('percentage sliders round-trip runtime choices and respect custom defaults', () => {
   assert.deepEqual([...percentageKeys].sort(), [
-    'color_filter', 'crowd_density', 'draw_scale', 'left_stick_sensitivity', 'panel_scale', 'right_stick_sensitivity', 'traffic_density',
+    'color_filter', 'crowd_density', 'draw_scale', 'left_stick_sensitivity', 'overlay_opacity', 'panel_scale', 'right_stick_sensitivity', 'traffic_density',
   ])
   for (const key of percentageKeys) {
     const name = title.split('key: "' + key + '"')[1].match(/choices: (\w+)/)[1]
@@ -273,7 +273,7 @@ test('percentage sliders round-trip runtime choices and respect custom defaults'
       assert.equal(slider.isDefault, false)
       assert.equal(slider.max, choices.length - 1)
     }
-    const fallback = key === 'color_filter' ? '0%' : undefined
+    const fallback = key === 'color_filter' ? '0%' : key === 'overlay_opacity' ? '80%' : undefined
     const auto = percentageSlider(choices, 'default', fallback)
     const defaultValue = fallback ?? '100%'
     assert.equal(auto.text, defaultValue)
@@ -586,9 +586,11 @@ test('the overlay shortcut stays editable when the launch overlay is off', () =>
   state.renderFieldByKey = key => key
   state.hdrSliderFields = []
   state.values.perf_overlay = 'off'
-  const html = state.fields(['panel_scale', 'panel_key'])
+  const html = state.fields(['panel_scale', 'panel_position', 'overlay_opacity', 'panel_key'])
   assert.match(html, /panel_key/)
+  assert.match(html, /overlay_opacity/)
   assert.doesNotMatch(html, /panel_scale/)
+  assert.doesNotMatch(html, /panel_position/)
 })
 
 test('the F10 rain override is hidden at default, counted when set, and cleared by Game reset', async () => {

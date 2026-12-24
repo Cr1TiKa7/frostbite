@@ -2487,4 +2487,12 @@ export default {
   "bindings.ini line {0}: expected Key = Value": "bindings.ini 第 {0} 行：应为 Key = Value 格式",
   "bindings.ini line {0}: invalid {1}": "bindings.ini 第 {0} 行：{1} 的值无效",
   "bindings.ini line {0}: unsupported key {1}": "bindings.ini 第 {0} 行：不支持按键 {1}",
+  "Performance overlay position": "性能监控面板位置",
+  "Choose which corner of the screen shows the performance overlay.": "选择性能监控面板在屏幕上的显示角落。",
+  "Overlay opacity": "叠加层不透明度",
+  "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.": "数值越低，越能看清性能监控面板、设置和提示后方的游戏画面。文字保持不透明。",
+  "Top left": "左上",
+  "Top right": "右上",
+  "Bottom left": "左下",
+  "Bottom right": "右下",
 } satisfies Record<string, string>

@@ -2279,4 +2279,12 @@ export default {
   "bindings.ini line {0}: expected Key = Value": "bindings.ini, wiersz {0}: oczekiwano Key = Value",
   "bindings.ini line {0}: invalid {1}": "bindings.ini, wiersz {0}: nieprawidłowa wartość {1}",
   "bindings.ini line {0}: unsupported key {1}": "bindings.ini, wiersz {0}: klawisz {1} nie jest obsługiwany",
+  "Performance overlay position": "Położenie nakładki wydajności",
+  "Choose which corner of the screen shows the performance overlay.": "Wybierz róg ekranu, w którym wyświetlana jest nakładka wydajności.",
+  "Overlay opacity": "Krycie nakładki",
+  "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.": "Niższe wartości pokazują więcej gry za nakładką wydajności, ustawieniami i komunikatami. Tekst pozostaje nieprzezroczysty.",
+  "Top left": "Góra po lewej",
+  "Top right": "Góra po prawej",
+  "Bottom left": "Dół po lewej",
+  "Bottom right": "Dół po prawej",
 } satisfies Record<string, string>

@@ -2512,4 +2512,12 @@ export default {
   "bindings.ini line {0}: expected Key = Value": "bindings.ini, строка {0}: ожидается Key = Value",
   "bindings.ini line {0}: invalid {1}": "bindings.ini, строка {0}: недопустимое значение {1}",
   "bindings.ini line {0}: unsupported key {1}": "bindings.ini, строка {0}: клавиша {1} не поддерживается",
+  "Performance overlay position": "Положение панели производительности",
+  "Choose which corner of the screen shows the performance overlay.": "Выберите угол экрана, в котором показывается панель производительности.",
+  "Overlay opacity": "Непрозрачность оверлея",
+  "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.": "Чем ниже значение, тем больше видно игру за панелью производительности, настройками и уведомлениями. Текст остаётся непрозрачным.",
+  "Top left": "Сверху слева",
+  "Top right": "Сверху справа",
+  "Bottom left": "Снизу слева",
+  "Bottom right": "Снизу справа",
 } satisfies Record<string, string>

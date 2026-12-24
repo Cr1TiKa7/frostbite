@@ -561,6 +561,8 @@ export const graphicsTabFields: string[] = [
   'gamma',
   'perf_overlay',
   'panel_scale',
+  'panel_position',
+  'overlay_opacity',
   'panel_key',
   'menu_key',
   'first_person_key',
@@ -820,6 +822,8 @@ export const friendlyDescriptions: Record<string, string> = {
   first_person_key: 'Choose Off to free F7 for another action.',
   panel_key: 'Cycle the performance overlay between Off, Simple and Full. Choose Off to disable the shortcut.',
   panel_scale: 'Resize the performance overlay and its text.',
+  panel_position: 'Choose which corner of the screen shows the performance overlay.',
+  overlay_opacity: 'Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.',
   left_stick_sensitivity: 'Adjusts left stick speed. Below 100% caps movement speed.',
   left_stick_curve: 'Quadratic gives finer precision on small stick movements.',
   right_stick_sensitivity: 'Adjusts right stick speed. Below 100% caps turn speed.',
@@ -1217,7 +1221,7 @@ export function renderDimensions(profile: string, resolution: string, mode: stri
 
 // Use the backend's discrete choices. Population steps are intentionally uneven.
 export const percentageKeys = new Set([
-  'draw_scale', 'crowd_density', 'traffic_density', 'panel_scale', 'left_stick_sensitivity', 'right_stick_sensitivity', 'color_filter',
+  'draw_scale', 'crowd_density', 'traffic_density', 'panel_scale', 'overlay_opacity', 'left_stick_sensitivity', 'right_stick_sensitivity', 'color_filter',
 ])
 
 export function percentageSlider(choices: string[], value: string, fallback = '100%') {

@@ -2279,4 +2279,12 @@ export default {
   "bindings.ini line {0}: expected Key = Value": "bindings.ini, linha {0}: o formato esperado é Key = Value",
   "bindings.ini line {0}: invalid {1}": "bindings.ini, linha {0}: valor inválido para {1}",
   "bindings.ini line {0}: unsupported key {1}": "bindings.ini, linha {0}: a tecla {1} não é suportada",
+  "Performance overlay position": "Posição da sobreposição de desempenho",
+  "Choose which corner of the screen shows the performance overlay.": "Escolha em qual canto da tela a sobreposição de desempenho aparece.",
+  "Overlay opacity": "Opacidade da sobreposição",
+  "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.": "Valores mais baixos mostram mais do jogo atrás da sobreposição de desempenho, das configurações e dos avisos. O texto continua sólido.",
+  "Top left": "Superior esquerdo",
+  "Top right": "Superior direito",
+  "Bottom left": "Inferior esquerdo",
+  "Bottom right": "Inferior direito",
 } satisfies Record<string, string>

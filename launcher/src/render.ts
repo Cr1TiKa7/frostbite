@@ -73,6 +73,10 @@ const TITLE_CASE: Values = {
   standard: 'Standard',
   cinematic: 'Cinematic',
   auto: 'Auto',
+  'top-left': 'Top left',
+  'top-right': 'Top right',
+  'bottom-left': 'Bottom left',
+  'bottom-right': 'Bottom right',
 }
 
 function el<T extends HTMLElement = HTMLElement>(id: string): T | null {

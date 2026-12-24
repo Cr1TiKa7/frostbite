@@ -2479,4 +2479,12 @@ export default {
   "bindings.ini line {0}: expected Key = Value": "bindings.ini {0}번째 줄: Key = Value 형식이어야 합니다",
   "bindings.ini line {0}: invalid {1}": "bindings.ini {0}번째 줄: {1} 값이 잘못되었습니다",
   "bindings.ini line {0}: unsupported key {1}": "bindings.ini {0}번째 줄: 지원하지 않는 키 {1}",
+  "Performance overlay position": "성능 오버레이 위치",
+  "Choose which corner of the screen shows the performance overlay.": "성능 오버레이가 표시될 화면 모서리를 선택합니다.",
+  "Overlay opacity": "오버레이 불투명도",
+  "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.": "값이 낮을수록 성능 오버레이, 설정 및 알림 뒤의 게임이 더 많이 보입니다. 텍스트는 불투명하게 유지됩니다.",
+  "Top left": "왼쪽 위",
+  "Top right": "오른쪽 위",
+  "Bottom left": "왼쪽 아래",
+  "Bottom right": "오른쪽 아래",
 } satisfies Record<string, string>

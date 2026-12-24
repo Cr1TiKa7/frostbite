@@ -21,7 +21,7 @@ export const groups: Partial<Record<SettingsTab, Group[]>> = {
   display: [
     ['Screen', ['display_mode', 'gameDisplay', 'aspectRatio', 'resolution', 'ultrawide', 'noLetterbox', 'vsync', 'frame_rate', 'frame_pacing']],
     ['Brightness and HDR', ['gamma', 'hdr', 'hdr_peak_brightness', 'hdr_paper_white', 'hdr_black_level', 'hdr_brightness']],
-    ['Overlays', ['perf_overlay', 'panel_scale', 'panel_key', 'perf_alerts', 'menu_key', 'first_person_key', 'hidePipelineBanner']],
+    ['Overlays', ['perf_overlay', 'panel_scale', 'panel_position', 'overlay_opacity', 'panel_key', 'perf_alerts', 'menu_key', 'first_person_key', 'hidePipelineBanner']],
   ],
   controls: [
     ['General', ['enabled']],

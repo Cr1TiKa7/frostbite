@@ -2279,4 +2279,12 @@ export default {
   "bindings.ini line {0}: expected Key = Value": "bindings.ini, satır {0}: Key = Value biçimi bekleniyor",
   "bindings.ini line {0}: invalid {1}": "bindings.ini, satır {0}: {1} değeri geçersiz",
   "bindings.ini line {0}: unsupported key {1}": "bindings.ini, satır {0}: {1} tuşu desteklenmiyor",
+  "Performance overlay position": "Performans göstergesi konumu",
+  "Choose which corner of the screen shows the performance overlay.": "Performans göstergesinin ekranın hangi köşesinde görüneceğini seçin.",
+  "Overlay opacity": "Katman opaklığı",
+  "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.": "Daha düşük değerler, performans göstergesi, ayarlar ve uyarıların arkasında oyunun daha fazlasını gösterir. Metin opak kalır.",
+  "Top left": "Sol üst",
+  "Top right": "Sağ üst",
+  "Bottom left": "Sol alt",
+  "Bottom right": "Sağ alt",
 } satisfies Record<string, string>

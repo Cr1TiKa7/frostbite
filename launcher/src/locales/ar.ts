@@ -2279,4 +2279,12 @@ export default {
   "bindings.ini line {0}: expected Key = Value": "السطر {0} في bindings.ini: الصيغة المطلوبة Key = Value",
   "bindings.ini line {0}: invalid {1}": "السطر {0} في bindings.ini: قيمة {1} غير صالحة",
   "bindings.ini line {0}: unsupported key {1}": "السطر {0} في bindings.ini: المفتاح {1} غير مدعوم",
+  "Performance overlay position": "موضع عرض مؤشرات الأداء",
+  "Choose which corner of the screen shows the performance overlay.": "اختر زاوية الشاشة التي يظهر فيها عرض مؤشرات الأداء.",
+  "Overlay opacity": "عتامة التراكب",
+  "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.": "تعرض القيم الأقل المزيد من اللعبة خلف التراكب والإعدادات والتنبيهات. يبقى النص واضحًا.",
+  "Top left": "أعلى اليسار",
+  "Top right": "أعلى اليمين",
+  "Bottom left": "أسفل اليسار",
+  "Bottom right": "أسفل اليمين",
 } satisfies Record<string, string>

@@ -2504,4 +2504,12 @@ export default {
   "bindings.ini line {0}: expected Key = Value": "bindings.ini 第 {0} 行：應為 Key = Value 格式",
   "bindings.ini line {0}: invalid {1}": "bindings.ini 第 {0} 行：{1} 的值無效",
   "bindings.ini line {0}: unsupported key {1}": "bindings.ini 第 {0} 行：不支援按鍵 {1}",
+  "Performance overlay position": "效能面板位置",
+  "Choose which corner of the screen shows the performance overlay.": "選擇效能覆蓋層在螢幕上的顯示角落。",
+  "Overlay opacity": "覆蓋層不透明度",
+  "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.": "數值越低，越能看清效能覆蓋層、設定與提示後方的遊戲畫面。文字保持不透明。",
+  "Top left": "左上",
+  "Top right": "右上",
+  "Bottom left": "左下",
+  "Bottom right": "右下",
 } satisfies Record<string, string>

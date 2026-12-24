@@ -2427,4 +2427,12 @@ export default {
   "bindings.ini line {0}: expected Key = Value": "bindings.ini の {0} 行目: Key = Value の形式で書いてください",
   "bindings.ini line {0}: invalid {1}": "bindings.ini の {0} 行目: {1} の値が無効です",
   "bindings.ini line {0}: unsupported key {1}": "bindings.ini の {0} 行目: キー {1} には対応していません",
+  "Performance overlay position": "パフォーマンスオーバーレイの位置",
+  "Choose which corner of the screen shows the performance overlay.": "パフォーマンスオーバーレイを表示する画面の隅を選択します。",
+  "Overlay opacity": "オーバーレイの不透明度",
+  "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.": "値を下げると、パフォーマンスオーバーレイ、設定、通知の背後にあるゲームがより透けて見えます。テキストは不透明のままです。",
+  "Top left": "左上",
+  "Top right": "右上",
+  "Bottom left": "左下",
+  "Bottom right": "右下",
 } satisfies Record<string, string>

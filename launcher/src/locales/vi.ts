@@ -2448,4 +2448,12 @@ export default {
   "bindings.ini line {0}: invalid {1}": "bindings.ini, dòng {0}: giá trị {1} không hợp lệ",
   "bindings.ini line {0}: unsupported key {1}": "bindings.ini, dòng {0}: phím {1} không được hỗ trợ",
   "One of the game's .rpf archives contains damaged data. Look for \"request failed\" in launcher.log, replace the archive named there with an intact copy and check the storage drive.": "Một trong các tệp .rpf của game chứa dữ liệu bị hỏng. Hãy tìm \"request failed\" trong launcher.log, thay tệp được nêu ở đó bằng bản sao nguyên vẹn và kiểm tra ổ lưu trữ.",
+  "Performance overlay position": "Vị trí lớp phủ hiệu năng",
+  "Choose which corner of the screen shows the performance overlay.": "Chọn góc màn hình hiển thị lớp phủ hiệu năng.",
+  "Overlay opacity": "Độ mờ lớp phủ",
+  "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.": "Giá trị thấp hơn hiển thị nhiều phần trò chơi hơn phía sau lớp phủ hiệu năng, cài đặt và thông báo. Chữ vẫn rõ.",
+  "Top left": "Trên cùng bên trái",
+  "Top right": "Trên cùng bên phải",
+  "Bottom left": "Dưới cùng bên trái",
+  "Bottom right": "Dưới cùng bên phải",
 } satisfies Record<string, string>

@@ -581,16 +581,28 @@ test('PlayStation input uses one localized select and preserves effects while SD
   }
 })
 
-test('Display groups the overlay shortcut with its saved mode and localizes the controls', async () => {
+test('Display groups the overlay controls with their saved mode and localizes them', async () => {
   const overlay = groups.display.find(([, keys]) => keys.includes('perf_overlay'))[1]
-  assert.deepEqual(overlay.slice(0, 4), ['perf_overlay', 'panel_scale', 'panel_key', 'perf_alerts'])
+  assert.deepEqual(overlay.slice(0, 6), ['perf_overlay', 'panel_scale', 'panel_position', 'overlay_opacity', 'panel_key', 'perf_alerts'])
   for (const code of languages) {
     const catalog = (await import('../src/locales/' + code + '.ts')).default
-    assert.ok(catalog[settingCopy.panel_scale.label], code)
     for (const text of [
-      friendlyDescriptions.perf_overlay, friendlyDescriptions.panel_scale,
-      settingCopy.panel_key.label, friendlyDescriptions.panel_key, 'Off',
+      settingCopy.panel_scale.label, settingCopy.panel_position.label, friendlyDescriptions.panel_position,
+      friendlyDescriptions.overlay_opacity, settingCopy.panel_key.label, friendlyDescriptions.panel_key,
     ]) assert.ok(catalog[text] && catalog[text] !== text, code + ' ' + text)
+    for (const text of [
+      friendlyDescriptions.perf_overlay, friendlyDescriptions.panel_scale, 'Off',
+    ]) assert.ok(catalog[text] && catalog[text] !== text, code + ' ' + text)
+    const added = [
+      settingCopy.panel_position.label, friendlyDescriptions.panel_position,
+      settingCopy.overlay_opacity.label, friendlyDescriptions.overlay_opacity,
+      'Top left', 'Top right', 'Bottom left', 'Bottom right',
+    ]
+    for (const text of added) {
+      assert.ok(catalog[text] && catalog[text] !== text, code + ' ' + text)
+      assert.doesNotMatch(catalog[text], /\?/, code + ' corrupted ' + text)
+    }
+    assert.equal(new Set(added.slice(-4).map(text => catalog[text])).size, 4, code + ' corners must stay distinct')
   }
 })
 
