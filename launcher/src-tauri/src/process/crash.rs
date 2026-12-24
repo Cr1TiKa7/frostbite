@@ -1,6 +1,6 @@
 //! The Play card uses the same child-scoped evidence as the legacy exit notice.
 use super::{
-    Diagnostics, Kind, StartupError, fault_site, loader_failure_header, primary_exception, trapped_import,
+    DRIVE_LOST, Diagnostics, Kind, StartupError, fault_site, loader_failure_header, primary_exception, trapped_import,
 };
 use serde::Serialize;
 
@@ -70,7 +70,7 @@ struct Evidence<'a> {
     image: Option<ImageError>,
     unknown_build: bool,
     panic: bool,
-    archive: bool,
+    archive: Option<&'static str>,
     low_memory: bool,
     watchdog: bool,
     rtss_dlss_fg: bool,
@@ -135,7 +135,9 @@ const RULES: &[Rule] = &[
     Rule("malformed-image", |e| e.image == Some(ImageError::Malformed), Likely, "VODKA could not read the executable image.", &[SYSTEM, VERIFY]),
     Rule("load-image", |e| e.image == Some(ImageError::Load), Likely, "Windows could not load the cached game image.", &[LOGS, VERIFY, UPDATE]),
     Rule("panic", |e| e.panic, Likely, "VODKA stopped on an internal error.", &[UPDATE]),
-    Rule("archive", |e| e.archive, Likely, "The game repeatedly failed to read an archive.", &[VERIFY, "Check the storage drive for errors."]),
+    // Not the archive rule: its first step blames the game files.
+    Rule("drive-lost", |e| e.archive == Some(DRIVE_LOST), Likely, DRIVE_LOST, &["Check the storage drive for errors."]),
+    Rule("archive", |e| e.archive.is_some(), Likely, "The game repeatedly failed to read an archive.", &[VERIFY, "Check the storage drive for errors."]),
     Rule("low-memory", |e| e.low_memory, Likely, "Something is using memory the game needs, so the game could not start.", LOW_MEMORY_STEPS),
     Rule("gpu-wait", |e| e.watchdog && e.card_wait, Likely, CARD_WAIT, &[SYSTEM, PROFILE]),
     Rule("gpu-waited", |e| e.watchdog && e.card_waited, Likely, CARD_WAIT, &[SYSTEM, PROFILE]),
@@ -205,7 +207,7 @@ pub(super) fn classify(
         panic: matches!(hex, 101 | 0xc000_0409)
             && ((diagnostics.panic.is_some() && tail.is_empty())
                 || tail.starts_with("larp: panic on thread ")),
-        archive: diagnostics.archive_hint(Kind::Play, code).is_some(),
+        archive: diagnostics.archive_hint(Kind::Play, code),
         low_memory: diagnostics.low_memory_crash(Kind::Play, code, tail),
         watchdog: matches!(fault, ACCESS | 0x8000_0003)
             && site.is_some_and(|(name, offset)| {
@@ -706,6 +708,29 @@ mod tests {
         assert_eq!(unknown.exit_code, None);
         assert_eq!(unknown.confidence, Unknown);
         assert!(RULES.iter().all(|r| !r.4.is_empty()));
+    }
+
+    #[test]
+    fn a_lost_drive_does_not_send_the_player_to_verify_the_game_files() {
+        let read = |hr: &str| {
+            format!(
+                "WARN larp_hle::modules::dstorage: dstorage: request failed: reading the source \
+                 options=0x1 archive=\"packs.rpf\" offset=4096 source_size=21588 read=0 \
+                 destination_size=31008 intermediate_size=0 tag=0 name=\"\" hr={hr}"
+            )
+        };
+        let stop = "larp: unhandled exception 0x80000003 at larp-image-b99f876b74d4a77f.dll+0x4da6315";
+        let lost = card(0x8000_0003, &[&read("0x800701b1"), &read("0x8007048f"), stop], None);
+        assert_eq!((lost.id, lost.likely_cause), ("drive-lost", DRIVE_LOST));
+        assert!(!lost.next_steps.contains(&VERIFY));
+        // Bytes that arrived but do not decode still point at the files.
+        let bad = read("0x8007000d").replace(
+            "reading the source options=0x1",
+            "zlib (invalid stored block lengths) options=0x1",
+        );
+        let bad = bad.replace("read=0", "read=21588");
+        let files = card(0x8000_0003, &[&bad, &bad, stop], None);
+        assert_eq!((files.id, files.next_steps[0]), ("archive", VERIFY));
     }
 
     #[test]

@@ -1835,6 +1835,7 @@ export default {
   "The driver's shader heap is raised for vodka.exe (fewer 0x887A0005 device resets).": "已提高 vodka.exe 的驱动着色器堆上限，可减少 0x887A0005 设备重置。",
   "The files the game checks at start are there.": "游戏启动时所需检查的文件均已找到。",
   "The game could not read packs.rpf. Verify your game files and try again.": "游戏无法读取 packs.rpf。请验证游戏文件的完整性后重试。",
+  "Windows lost the drive with the game files while the game was running. Restart the PC, then check the drive's connection, temperature and firmware.": "游戏运行期间，Windows 丢失了游戏文件所在的驱动器。请重启电脑，然后检查驱动器的连接、温度和固件。",
   "The game read only zeros from a compressed archive entry twice. Verify your game files and check the storage drive.": "游戏两次读取归档文件中的同一压缩条目时，读到的数据均为零。请验证游戏文件的完整性并检查存储驱动器。",
   "The picture's gamma, 2.4 at the title's default of 15 (gamma x 0.0533 + 1.6).": "调整画面的伽马。游戏默认设置为 15，对应伽马 2.4（设置值 × 0.0533 + 1.6）。",
   "The title's graphics preset number; no reader of it was found.": "游戏的图形预设编号，尚未发现读取此值的代码。",

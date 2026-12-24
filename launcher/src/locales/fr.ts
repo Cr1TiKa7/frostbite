@@ -1865,6 +1865,7 @@ export default {
   "The driver's shader heap is raised for vodka.exe (fewer 0x887A0005 device resets).": "Le tas de shaders du pilote est augmenté pour vodka.exe (moins de réinitialisations de périphérique 0x887A0005).",
   "The files the game checks at start are there.": "Les fichiers que le jeu vérifie au démarrage sont présents.",
   "The game could not read packs.rpf. Verify your game files and try again.": "Le jeu n’a pas pu lire packs.rpf. Vérifiez les fichiers du jeu et réessayez.",
+  "Windows lost the drive with the game files while the game was running. Restart the PC, then check the drive's connection, temperature and firmware.": "Windows a perdu le disque contenant les fichiers du jeu pendant la partie. Redémarrez le PC, puis vérifiez la connexion, la température et le micrologiciel du disque.",
   "The game read only zeros from a compressed archive entry twice. Verify your game files and check the storage drive.": "Le jeu a lu deux fois une entrée compressée d’une archive et n’a obtenu que des zéros à chaque fois. Vérifiez les fichiers du jeu et contrôlez le disque de stockage.",
   "The picture's gamma, 2.4 at the title's default of 15 (gamma x 0.0533 + 1.6).": "Le gamma de l’image, 2,4 au défaut du jeu de 15 (gamma × 0,0533 + 1,6).",
   "The title's graphics preset number; no reader of it was found.": "Le numéro de préréglage graphique du jeu ; aucun lecteur n’a été trouvé.",

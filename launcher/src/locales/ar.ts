@@ -1670,6 +1670,7 @@ export default {
   "The driver's shader heap is at its default 512 MB: 8 GB cards can hit 0x887A0005 device resets.": "لا تزال الذاكرة المخصصة للمظللات في برنامج التشغيل بحجمها الافتراضي البالغ 512 ميغابايت. قد يُعاد ضبط بطاقات 8 غيغابايت مع ظهور الخطأ 0x887A0005.",
   "The files the game checks at start are there.": "الملفات التي تفحصها اللعبة عند بدء التشغيل موجودة.",
   "The game could not read packs.rpf. Verify your game files and try again.": "تعذّرت على اللعبة قراءة ‎packs.rpf‎. تحقّق من سلامة ملفات اللعبة ثم حاول مرة أخرى.",
+  "Windows lost the drive with the game files while the game was running. Restart the PC, then check the drive's connection, temperature and firmware.": "فقد Windows القرص الذي يحتوي على ملفات اللعبة أثناء تشغيلها. أعد تشغيل الكمبيوتر، ثم افحص توصيل القرص ودرجة حرارته وبرنامجه الثابت.",
   "The game read only zeros from a compressed archive entry twice. Verify your game files and check the storage drive.": "قرأت اللعبة أحد إدخالات الأرشيف المضغوطة مرتين، ولم تحصل في كلتا المرتين إلا على أصفار. تحقّق من سلامة ملفات اللعبة وافحص وحدة التخزين.",
   "This PC has more than one GPU. Windows may run the game on the integrated one (very slow, or 0xC0000409 crashes).": "يحتوي هذا الكمبيوتر على أكثر من معالج رسومات. قد يشغّل Windows اللعبة على المعالج المدمج، مما قد يسبب بطئًا شديدًا أو تعطلًا مع ظهور الخطأ 0xC0000409.",
   "Throws equipped throwable while aiming and detonates explosives (G by default).": "يرمي الأداة المجهّزة أثناء التصويب ويفجّر المتفجرات (G افتراضيًا).",

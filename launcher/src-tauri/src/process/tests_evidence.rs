@@ -91,6 +91,24 @@ fn repeated_zero_reads_require_matching_terminal_archive_failures() {
 }
 
 #[test]
+fn a_drive_that_disappeared_is_not_blamed_on_the_game_files() {
+    // skuza-oss/vodka#3174 on GitHub: 1,231 reads failed like this before the game's assert.
+    let gone = "WARN larp_hle::modules::dstorage: dstorage: request failed: reading the source options=0x1 archive=\"levels.rpf\" offset=39673124240 source_size=21588 read=0 destination_size=31008 intermediate_size=0 tag=0 name=\"\" hr=0x800701b1";
+    let second = gone.replace("levels.rpf", "packs.rpf").replace("options=0x1", "options=0x0");
+    let unplugged = gone.replace("0x800701b1", "0x8007048f");
+    let hint = |lines: &[&str]| diagnostics(lines).archive_hint(Kind::Play, BREAK_EXIT);
+    for pair in [[gone, &second], [&second, &second], [gone, &unplugged]] {
+        assert!(hint(&[pair[0], pair[1], BREAK]).unwrap().contains("lost the drive"));
+    }
+    assert_eq!(hint(&[gone, BREAK]), None);
+    assert_eq!(hint(&[&second, PACKS_FAILURE, BREAK]), None);
+    // An I/O error can be a bad sector on a drive that is still there.
+    let io = gone.replace("0x800701b1", "0x8007045d");
+    assert_eq!(hint(&[&io, &io, BREAK]), None);
+    assert_eq!(hint(&[&format!("INFO title: {gone}"), gone, BREAK]), None);
+}
+
+#[test]
 fn packs_hint_requires_terminal_file_failures_before_the_game_breakpoint() {
     let other = PACKS_FAILURE.replace("4166680592", "4166681024");
     let first = BREAK.replace("unhandled", "first-chance");

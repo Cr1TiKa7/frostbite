@@ -1462,6 +1462,17 @@ test('Play: repeated zero reads have a distinct localized archive hint', async (
   }
 })
 
+test('Play: the lost drive hint is localized', async () => {
+  const hint = "Windows lost the drive with the game files while the game was running. Restart the PC, then check the drive's connection, temperature and firmware."
+  assert.ok(read('../src-tauri/src/process/evidence.rs').includes(JSON.stringify(hint)), 'Native lost drive hint changed')
+  for (const code of languages) {
+    await setLanguage(code, null)
+    assert.ok(backendText(hint).trim(), code)
+    assert.notEqual(backendText(hint), hint, code)
+    assert.equal(backendText(hint), t(hint), code)
+  }
+})
+
 test('Bindings: saving a stale edit explains how to recover in each language', async () => {
   const conflict = 'Bindings changed on disk. Your edit was not saved. Reload and try again.'
   assert.ok(read('../src-tauri/src/bindings.rs').includes('"bindings-changed"'))

@@ -75,6 +75,9 @@ pub(super) fn trapped_import(line: &str) -> Option<&str> {
     .then_some(import)
 }
 
+/// The archive hint when the drive went away: the files are not at fault.
+pub(super) const DRIVE_LOST: &str = "Windows lost the drive with the game files while the game was running. Restart the PC, then check the drive's connection, temperature and firmware.";
+
 // #927 and #1346 share a breakpoint. Only a terminal request from this
 // child can establish what the decoder received. A retry may succeed.
 pub(super) struct ArchiveFailure {
@@ -83,6 +86,8 @@ pub(super) struct ArchiveFailure {
     pub(super) offset: u64,
     pub(super) file: String,
     pub(super) zeros: bool,
+    /// Windows no longer had the drive the archive is on.
+    pub(super) drive_lost: bool,
 }
 
 impl ArchiveFailure {
@@ -116,6 +121,25 @@ impl ArchiveFailure {
             offset: offset.parse().ok()?,
             file: file.to_owned(),
             zeros,
+            drive_lost: false,
+        })
+    }
+
+    /// ERROR_NO_SUCH_DEVICE and ERROR_DEVICE_NOT_CONNECTED. Other read errors
+    /// can come from a drive that is still there.
+    fn lost_drive(reason: &str, line: u64) -> Option<Self> {
+        let fields = reason.strip_prefix("reading the source options=0x")?;
+        let fields = fields
+            .strip_suffix(" hr=0x800701b1")
+            .or_else(|| fields.strip_suffix(" hr=0x8007048f"))?;
+        let (file, rest) = fields.split_once(" archive=\"")?.1.split_once("\" offset=")?;
+        Some(Self {
+            at: Instant::now(),
+            line,
+            offset: rest.split_once(' ')?.0.parse().ok()?,
+            file: file.to_owned(),
+            zeros: false,
+            drive_lost: true,
         })
     }
 }
@@ -369,12 +393,17 @@ impl Diagnostics {
                         && self.stderr_lines - a.line < 64
                         && archive_breakpoint(trimmed) =>
                 {
-                    if a.zeros && b.zeros {
+                    if a.drive_lost && b.drive_lost {
+                        Some((
+                            Instant::now(),
+                            DRIVE_LOST,
+                        ))
+                    } else if a.zeros && b.zeros {
                         Some((
                             Instant::now(),
                             "The game read only zeros from a compressed archive entry twice. Verify your game files and check the storage drive.",
                         ))
-                    } else if a.file == "packs.rpf" && b.file == "packs.rpf" {
+                    } else if a.file == "packs.rpf" && b.file == "packs.rpf" && !a.drive_lost && !b.drive_lost {
                         Some((
                             Instant::now(),
                             "The game could not read packs.rpf. Verify your game files and try again.",
@@ -542,7 +571,9 @@ impl Diagnostics {
         if let Some(reason) =
             trace.strip_prefix("warn larp_hle::modules::dstorage: dstorage: request failed: ")
         {
-            if let Some(failure) = ArchiveFailure::parse(reason, self.stderr_lines) {
+            if let Some(failure) = ArchiveFailure::parse(reason, self.stderr_lines)
+                .or_else(|| ArchiveFailure::lost_drive(reason, self.stderr_lines))
+            {
                 self.archive_failures = [self.archive_failures[1].take(), Some(failure)];
             } else {
                 self.archive_failures = [None, None];
