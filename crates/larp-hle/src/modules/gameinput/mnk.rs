@@ -3767,6 +3767,7 @@ fn create_menu_child(hwnd: HWND) -> HWND {
             wm::WS_VISIBLE | wm::WS_CHILD, 0, 0, rect.right, rect.bottom, hwnd,
             std::ptr::null_mut(), class.hInstance, std::ptr::null(),
         );
+        larp_gpu::disable_ime(child);
         MENU_CHILD.set(child);
         child
     }
@@ -7185,6 +7186,7 @@ pub(crate) mod tests {
             assert!(!parent_hwnd.is_null());
             let child = create_menu_child(parent_hwnd);
             assert!(!child.is_null());
+            assert!(!crate::modules::lifecycle::ime_tests::has_ime(child));
             assert_eq!(menu_proc(child, wm::WM_ERASEBKGND, 0, 0), 1);
             let expected = if wm::GetForegroundWindow() == parent_hwnd {
                 wm::MA_ACTIVATE as isize

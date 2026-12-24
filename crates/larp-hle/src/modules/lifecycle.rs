@@ -156,6 +156,7 @@ fn hook(hwnd: HWND) {
         wm::SetPropW(hwnd, TITLE_PROC, title as *mut c_void);
         wm::SetWindowLongPtrW(hwnd, wm::GWLP_WNDPROC, window_proc as *const () as isize);
     }
+    larp_gpu::disable_ime(hwnd);
 }
 
 /// A later subclass gets first refusal on cursor and mouse messages.
@@ -597,6 +598,61 @@ mod close_tests {
             let log = String::from_utf8_lossy(&result.stderr);
             assert_eq!(log.matches("entered suspend").count(), 1, "{mode}: {log}");
             assert_eq!(log.contains("returned from suspend"), mode == "quick", "{mode}: {log}");
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod ime_tests {
+    use super::*;
+
+    /// Whether `hwnd`, a window of this thread, has an input context.
+    pub(crate) fn has_ime(hwnd: HWND) -> bool {
+        #[link(name = "imm32")]
+        unsafe extern "system" {
+            fn ImmGetContext(hwnd: HWND) -> *mut c_void;
+            fn ImmReleaseContext(hwnd: HWND, context: *mut c_void) -> i32;
+        }
+        // SAFETY: the context is released before anything else uses it.
+        unsafe {
+            let context = ImmGetContext(hwnd);
+            if !context.is_null() {
+                ImmReleaseContext(hwnd, context);
+            }
+            !context.is_null()
+        }
+    }
+
+    #[test]
+    fn title_windows_have_no_ime_and_other_windows_keep_theirs() {
+        let null = std::ptr::null_mut();
+        // SAFETY: invisible windows, made and destroyed on this thread.
+        unsafe {
+            let make = || {
+                wm::CreateWindowExW(
+                    0, w!("STATIC"), w!(""), wm::WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, null, null, null, std::ptr::null(),
+                )
+            };
+            let before = make();
+            let had = has_ime(before);
+            let wide = CreateWindowExW(
+                0, w!("STATIC"), w!(""), wm::WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, null, null, null, std::ptr::null(),
+            );
+            let ansi = CreateWindowExA(
+                0, c"STATIC".as_ptr().cast(), c"".as_ptr().cast(), wm::WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, null, null,
+                null, std::ptr::null(),
+            );
+            let after = make();
+            for hwnd in [before, wide, ansi, after] {
+                assert!(!hwnd.is_null());
+            }
+            assert!(!has_ime(wide));
+            assert!(!has_ime(ansi));
+            // Same thread, not the title's: unchanged.
+            assert_eq!((has_ime(before), has_ime(after)), (had, had));
+            for hwnd in [before, wide, ansi, after] {
+                wm::DestroyWindow(hwnd);
+            }
         }
     }
 }
