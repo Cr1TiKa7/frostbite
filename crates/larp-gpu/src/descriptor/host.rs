@@ -4504,6 +4504,8 @@ fn buffer_srv_on(
                 once!(
                     offset,
                     element,
+                    fed = shadow.fed(),
+                    has_grids = shadow.has_grids(),
                     "buffer view: not on an element of its host copy, left null"
                 );
                 let why = match () {
@@ -4575,6 +4577,29 @@ fn buffer_srv_on(
     );
     let shape = srv_desc_shape(Some(&desc), None);
     Some((on_grid, shift, shape))
+}
+
+#[cfg(test)]
+pub(crate) fn check_rgb32_view(shadow: &crate::shadow::Shadow, address: u64) {
+    use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_R32G32B32_FLOAT;
+    let device = &host().expect("host").device;
+    let heap_desc = D3D12_DESCRIPTOR_HEAP_DESC {
+        Type: D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
+        NumDescriptors: 1,
+        ..Default::default()
+    };
+    // SAFETY: the descriptor heap owns one CPU slot until the check finishes.
+    let heap: ID3D12DescriptorHeap = unsafe { device.CreateDescriptorHeap(&heap_desc) }.unwrap();
+    let at = unsafe { heap.GetCPUDescriptorHandleForHeapStart() };
+    let mut desc = D3D12_SHADER_RESOURCE_VIEW_DESC {
+        Format: DXGI_FORMAT_R32G32B32_FLOAT,
+        ViewDimension: D3D12_SRV_DIMENSION_BUFFER,
+        ..Default::default()
+    };
+    desc.Anonymous.Buffer = D3D12_BUFFER_SRV { NumElements: 1, ..Default::default() };
+    let (resource, shift, _) = buffer_srv_on(shadow, address, 12, desc, at).expect("RGB32 SRV");
+    assert!(resource.is_some(), "expected a placed alias");
+    assert_eq!(shift, 0);
 }
 
 /// An unordered access view of title buffer memory at `address` (`len`
