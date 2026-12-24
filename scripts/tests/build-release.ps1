@@ -450,15 +450,22 @@ public class ManifestFixture {
     $launcherFile = 'target/launcher/release/larp-launcher.exe'
     $launcherPath = Join-Path $fixture $launcherFile
     foreach ($leak in "$env:USERPROFILE\.cargo\registry", $env:USERPROFILE.Replace('\', '/'),
-        $env:USERPROFILE.Replace('\', '\\').ToUpperInvariant(), "D:\build\$env:USERNAME\vodka", 'D:\Users\Example\.rustup') {
+        $env:USERPROFILE.Replace('\', '\\').ToUpperInvariant(), "D:\build\$env:USERNAME\vodka", 'D:\Users\Example\.rustup', '/home/example/.cargo') {
         foreach ($encoding in [Text.Encoding]::UTF8, [Text.Encoding]::Unicode) {
             [IO.File]::WriteAllBytes($launcherPath, [byte[]]([Text.Encoding]::ASCII.GetBytes("$id`0") + $encoding.GetBytes($leak)))
             Assert-PackageFailure 'zipped vodka-launcher\.exe names a folder'
         }
     }
-    Set-FixtureFile $launcherFile "$id`0vodka\crates`0cargo\registry`0${env:USERNAME}s`0C:\Users\"
+    Set-FixtureFile $launcherFile "$id`0vodka\crates`0cargo\registry`0${env:USERNAME}s`0C:\Users\`0home\AppData\Local`0/home/`0/homes/example/"
+    Set-FixtureFile 'README.md' 'Packages from /home/example/vodka also work.'
     & $packager -TargetDir $target -SkipBuild -SkipInstaller -SkipManifestCheck
     Set-FixtureFile $launcherFile $id
+    [IO.File]::WriteAllBytes($native, [byte[]]($elf + [Text.Encoding]::ASCII.GetBytes("`0/home/example/.cargo")))
+    Assert-PackageFailure 'Linux launcher names a folder' @{
+        SkipManifestCheck = $true; WithLinux = $true; LinuxLauncher = $native
+        LinuxLauncherSha256 = (Get-FileHash -LiteralPath $native).Hash
+    }
+    [IO.File]::WriteAllBytes($native, $elf)
     $published = (Get-FileHash -LiteralPath $zip).Hash
     Set-FixtureFile 'README.md' "See $env:USERPROFILE\notes."
     Assert-PackageFailure 'zipped README\.md names a folder'
