@@ -232,6 +232,30 @@ fn linux_facts_skip_connectors_and_exclude_unrelated_device_fields() {
     );
 }
 
+/// A suspended laptop GPU has to wake before nvidia-smi answers: an RTX 5060
+/// Laptop took 1.8 to 2.5 s, against 20 ms awake. The result is cached until
+/// the launcher closes, so giving up early leaves the card unknown for the
+/// whole session.
+#[cfg(target_os = "linux")]
+const NVIDIA_SMI_WAIT: std::time::Duration = std::time::Duration::from_secs(6);
+
+/// What `cmd` prints if it succeeds within `limit`. It is stopped after that.
+#[cfg(target_os = "linux")]
+fn output_within(cmd: &mut std::process::Command, limit: std::time::Duration) -> Option<String> {
+    let mut child = cmd.stdout(std::process::Stdio::piped()).spawn().ok()?;
+    let deadline = std::time::Instant::now() + limit;
+    while matches!(child.try_wait(), Ok(None)) && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    if !matches!(child.try_wait(), Ok(Some(_))) {
+        let _ = child.kill();
+    }
+    let out = child.wait_with_output().ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
 #[cfg(target_os = "linux")]
 fn probe() -> (Hardware, Inventory) {
     let mut hardware = empty_hardware();
@@ -243,21 +267,9 @@ fn probe() -> (Hardware, Inventory) {
             "--query-gpu=pci.bus_id,name,memory.total",
             "--format=csv,noheader,nounits",
         ])
-        .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null());
-        if let Ok(mut child) = cmd.spawn() {
-            let deadline = std::time::Instant::now() + std::time::Duration::from_millis(750);
-            while matches!(child.try_wait(), Ok(None)) && std::time::Instant::now() < deadline {
-                std::thread::sleep(std::time::Duration::from_millis(15));
-            }
-            if !matches!(child.try_wait(), Ok(Some(_))) {
-                let _ = child.kill();
-            }
-            if let Ok(out) = child.wait_with_output()
-                && out.status.success()
-            {
-                inventory = describe(&mut hardware, root, &String::from_utf8_lossy(&out.stdout));
-            }
+        if let Some(rows) = output_within(&mut cmd, NVIDIA_SMI_WAIT) {
+            inventory = describe(&mut hardware, root, &rows);
         }
     }
     if let Ok(kernel) = fs::read_to_string("/proc/sys/kernel/osrelease") {
@@ -276,6 +288,26 @@ pub(super) fn cached() -> &'static (Hardware, Inventory) {
 #[cfg(target_os = "linux")]
 pub fn detect() -> Hardware {
     cached().0.clone()
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_waking_card_is_read_and_a_hung_query_is_stopped() {
+    let script = |s: &str| {
+        let mut cmd = std::process::Command::new("sh");
+        cmd.args(["-c", s]);
+        cmd
+    };
+    let row = "00000000:01:00.0, NVIDIA GeForce RTX 5060 Laptop GPU, 8151\n";
+    // Longer than the 750 ms that missed suspended cards.
+    let waking = output_within(&mut script(&format!("sleep 1; printf '{row}'")), NVIDIA_SMI_WAIT);
+    assert_eq!(waking.as_deref(), Some(row));
+
+    let start = std::time::Instant::now();
+    let limit = std::time::Duration::from_millis(100);
+    assert_eq!(output_within(&mut script("exec sleep 30"), limit), None);
+    assert!(start.elapsed() < std::time::Duration::from_secs(10));
+    assert_eq!(output_within(&mut script("echo partial; exit 9"), NVIDIA_SMI_WAIT), None);
 }
 
 #[test]
