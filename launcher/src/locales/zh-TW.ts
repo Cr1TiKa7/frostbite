@@ -2490,4 +2490,13 @@ export default {
   "The controller could not be read. Change buttons in the game menu instead.": "無法讀取手把。請在遊戲選單中變更按鍵。",
   "Aircraft bumper yaw (Controls) puts yaw on L1/R1, fire on Cross and the weapon wheel on Square.": "肩鍵控制飛行器偏航（操作設定）會把偏航放在 L1/R1，開火放在 × 鍵，武器輪盤放在 □ 鍵。",
   "Controller's own": "手把本身的顏色",
+  "An operation is already running": "已有操作正在進行",
+  "Stop VODKA before installing an update": "請先停止 VODKA 再安裝更新",
+  "shader-replace is already clean.": "shader-replace 中沒有需要清理的檔案。",
+  "Select a mods folder": "請選擇模組資料夾",
+  "Release is missing vodka-win64.zip": "發行版本中缺少 vodka-win64.zip",
+  "Release is missing SHA256SUMS.txt — cannot verify update integrity": "發行版本中缺少 SHA256SUMS.txt，無法驗證更新的完整性",
+  "bindings.ini line {0}: expected Key = Value": "bindings.ini 第 {0} 行：應為 Key = Value 格式",
+  "bindings.ini line {0}: invalid {1}": "bindings.ini 第 {0} 行：{1} 的值無效",
+  "bindings.ini line {0}: unsupported key {1}": "bindings.ini 第 {0} 行：不支援按鍵 {1}",
 } satisfies Record<string, string>

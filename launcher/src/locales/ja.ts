@@ -2417,4 +2417,9 @@ export default {
   "The controller could not be read. Change buttons in the game menu instead.": "コントローラーを読み取れませんでした。ゲーム内メニューでボタンを変更してください。",
   "Aircraft bumper yaw (Controls) puts yaw on L1/R1, fire on Cross and the weapon wheel on Square.": "「航空機のバンパーヨー操作」(操作)では、ヨーが L1/R1、射撃が × ボタン、武器ホイールが □ ボタンになります。",
   "Controller's own": "コントローラー本来の色",
+  "shader-replace is already clean.": "shader-replace に不要なファイルはありません。",
+  "Select a mods folder": "MOD フォルダーを選んでください",
+  "bindings.ini line {0}: expected Key = Value": "bindings.ini の {0} 行目: Key = Value の形式で書いてください",
+  "bindings.ini line {0}: invalid {1}": "bindings.ini の {0} 行目: {1} の値が無効です",
+  "bindings.ini line {0}: unsupported key {1}": "bindings.ini の {0} 行目: キー {1} には対応していません",
 } satisfies Record<string, string>

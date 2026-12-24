@@ -2503,4 +2503,8 @@ export default {
   "The controller could not be read. Change buttons in the game menu instead.": "Не удалось прочитать геймпад. Измените кнопки в меню игры.",
   "Aircraft bumper yaw (Controls) puts yaw on L1/R1, fire on Cross and the weapon wheel on Square.": "Рыскание бамперами (Управление): рыскание на L1/R1, огонь на кресте, колесо оружия на квадрате.",
   "Controller's own": "Цвет геймпада",
+  "Select a mods folder": "Выберите папку модов",
+  "bindings.ini line {0}: expected Key = Value": "bindings.ini, строка {0}: ожидается Key = Value",
+  "bindings.ini line {0}: invalid {1}": "bindings.ini, строка {0}: недопустимое значение {1}",
+  "bindings.ini line {0}: unsupported key {1}": "bindings.ini, строка {0}: клавиша {1} не поддерживается",
 } satisfies Record<string, string>

@@ -2439,4 +2439,8 @@ export default {
   "VODKA crashed, and Windows logged CPU or RAM hardware errors (WHEA-Logger) in the last 24 hours. An unstable CPU or RAM (overclock, XMP/EXPO, PBO) can cause such crashes. Reset the BIOS to defaults or lower the CPU clock, then try again. Review the PC checks in System.": "VODKA bị crash và Windows đã ghi nhận lỗi phần cứng CPU hoặc RAM (WHEA-Logger) trong 24 giờ qua. CPU hoặc RAM không ổn định (ép xung, XMP/EXPO, PBO) có thể gây ra những crash như vậy. Hãy đưa BIOS về mặc định hoặc giảm xung nhịp CPU rồi thử lại. Xem các mục kiểm tra PC trong Hệ thống.",
   "The game's memory was damaged earlier in the run (heap corruption). The address only shows where it was noticed.": "Bộ nhớ của game đã bị hỏng từ trước trong lần chạy này (hỏng heap). Địa chỉ chỉ cho biết nơi phát hiện lỗi.",
   "A game thread ran out of stack space.": "Một luồng của game đã hết dung lượng ngăn xếp.",
+  "Select a mods folder": "Hãy chọn một thư mục mod",
+  "bindings.ini line {0}: expected Key = Value": "bindings.ini, dòng {0}: cần có dạng Key = Value",
+  "bindings.ini line {0}: invalid {1}": "bindings.ini, dòng {0}: giá trị {1} không hợp lệ",
+  "bindings.ini line {0}: unsupported key {1}": "bindings.ini, dòng {0}: phím {1} không được hỗ trợ",
 } satisfies Record<string, string>

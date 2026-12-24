@@ -2465,4 +2465,13 @@ export default {
   "The controller could not be read. Change buttons in the game menu instead.": "컨트롤러를 읽을 수 없습니다. 게임 메뉴에서 버튼을 변경하세요.",
   "Aircraft bumper yaw (Controls) puts yaw on L1/R1, fire on Cross and the weapon wheel on Square.": "항공기 범퍼 요 조작(조작)을 켜면 요는 L1/R1, 발사는 X 버튼, 무기 휠은 □ 버튼이 됩니다.",
   "Controller's own": "컨트롤러 기본 색",
+  "An operation is already running": "이미 다른 작업이 실행 중입니다",
+  "Stop VODKA before installing an update": "업데이트를 설치하기 전에 VODKA를 종료하세요",
+  "shader-replace is already clean.": "shader-replace에 정리할 파일이 없습니다.",
+  "Select a mods folder": "모드 폴더를 선택하세요",
+  "Release is missing vodka-win64.zip": "릴리스에 vodka-win64.zip이 없습니다",
+  "Release is missing SHA256SUMS.txt — cannot verify update integrity": "릴리스에 SHA256SUMS.txt가 없어 업데이트의 무결성을 확인할 수 없습니다",
+  "bindings.ini line {0}: expected Key = Value": "bindings.ini {0}번째 줄: Key = Value 형식이어야 합니다",
+  "bindings.ini line {0}: invalid {1}": "bindings.ini {0}번째 줄: {1} 값이 잘못되었습니다",
+  "bindings.ini line {0}: unsupported key {1}": "bindings.ini {0}번째 줄: 지원하지 않는 키 {1}",
 } satisfies Record<string, string>

@@ -901,7 +901,7 @@ function requiredMessages() {
   const rules = read('../src-tauri/src/process/crash.rs').split('#[cfg(test)]')[0]
   for (const [, message] of rules.matchAll(/"([A-Z][^"\n]+\.)"/g)) required.add(message)
   const nativeSources = ['main', 'process', 'process/diagnose', 'runtimes', 'pcsetup', 'pcsetup/shaders',
-    'platform/windows/checks', 'save_import']
+    'platform/windows/checks', 'save_import', 'config', 'updater', 'process/runner']
     .map(name => read('../src-tauri/src/' + name + '.rs')).join('\n')
   for (const message of [
     "The graphics card shown here does not support hardware scheduling.",
@@ -919,6 +919,16 @@ function requiredMessages() {
     "The data folder in use already has saves. Nothing was imported.",
     "Choose a save folder separate from the current VODKA saves.",
     "Backup already exists. Please retry the import.",
+    "An operation is already running",
+    "Stop VODKA before installing an update",
+    "shader-replace is already clean.",
+    "vodka.exe now runs on the High performance GPU.",
+    "Choose an absolute path",
+    "This drive does not exist",
+    "Select a mods folder",
+    "Select a shader replacement folder",
+    "Release is missing vodka-win64.zip",
+    "Release is missing SHA256SUMS.txt — cannot verify update integrity",
     "AMD shader compiler crashed (0xC0000005). Update your Radeon driver. If it happens again, share launcher.log.",
     "Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share launcher.log if the crash repeats.",
     "CPU and RAM stability",
@@ -1540,6 +1550,26 @@ test('Bindings: saving a stale edit explains how to recover in each language', a
     await setLanguage(code, null)
     assert.notEqual(backendText(conflict), conflict, code)
     assert.equal(backendText(conflict), t(conflict), code)
+  }
+})
+
+test('Bindings: a line that does not read is named in each language', async () => {
+  const source = read('../src-tauri/src/bindings.rs')
+  for (const text of ['bindings.ini line {line_no}: expected Key = Value', 'bindings.ini line {line_no}: invalid key',
+    'bindings.ini line {line_no}: invalid Sensitivity', 'Unsupported key binding: {trimmed}']) {
+    assert.ok(source.includes(text), 'Native message changed: ' + text)
+  }
+  for (const code of languages) {
+    await setLanguage(code, null)
+    for (const [error, ...kept] of [
+      ['bindings.ini line 12: expected Key = Value', '12'],
+      ['bindings.ini line 12: invalid Sensitivity', '12', 'Sensitivity'],
+      ['bindings.ini line 12: invalid key: Unsupported key binding: F13', '12', 'F13'],
+    ]) {
+      const text = backendText(error)
+      assert.ok(kept.every(part => text.includes(part)), code + ' ' + text)
+      assert.doesNotMatch(text, / line \d|invalid|Unsupported|expected/, code)
+    }
   }
 })
 

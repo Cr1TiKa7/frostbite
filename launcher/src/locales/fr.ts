@@ -2490,4 +2490,13 @@ export default {
   "The controller could not be read. Change buttons in the game menu instead.": "La manette n’a pas pu être lue. Changez les boutons dans le menu du jeu.",
   "Aircraft bumper yaw (Controls) puts yaw on L1/R1, fire on Cross and the weapon wheel on Square.": "Lacet avec les gâchettes supérieures (Commandes) met le lacet sur L1/R1, le tir sur Croix et la roue d’armes sur Carré.",
   "Controller's own": "Couleur de la manette",
+  "An operation is already running": "Une opération est déjà en cours",
+  "Stop VODKA before installing an update": "Arrêtez VODKA avant d’installer une mise à jour",
+  "shader-replace is already clean.": "shader-replace est déjà propre.",
+  "Select a mods folder": "Sélectionnez un dossier de mods",
+  "Release is missing vodka-win64.zip": "vodka-win64.zip manque dans la version publiée",
+  "Release is missing SHA256SUMS.txt — cannot verify update integrity": "SHA256SUMS.txt manque dans la version publiée : impossible de vérifier l’intégrité de la mise à jour",
+  "bindings.ini line {0}: expected Key = Value": "bindings.ini, ligne {0} : format attendu Key = Value",
+  "bindings.ini line {0}: invalid {1}": "bindings.ini, ligne {0} : valeur non valide pour {1}",
+  "bindings.ini line {0}: unsupported key {1}": "bindings.ini, ligne {0} : la touche {1} n’est pas prise en charge",
 } satisfies Record<string, string>

@@ -2478,4 +2478,8 @@ export default {
   "Update archive exceeded size limit": "更新包超过大小上限",
   "Update archive exceeds size limit": "更新包超过大小上限",
   "shader-replace is already clean.": "shader-replace 目录已是干净状态。",
+  "Select a mods folder": "请选择模组文件夹",
+  "bindings.ini line {0}: expected Key = Value": "bindings.ini 第 {0} 行：应为 Key = Value 格式",
+  "bindings.ini line {0}: invalid {1}": "bindings.ini 第 {0} 行：{1} 的值无效",
+  "bindings.ini line {0}: unsupported key {1}": "bindings.ini 第 {0} 行：不支持按键 {1}",
 } satisfies Record<string, string>
