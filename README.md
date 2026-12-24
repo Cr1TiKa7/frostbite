@@ -1,6 +1,6 @@
 # VODKA fix
 
-A modified version of [VODKA](https://git.gtahub.st/skuza/vodka) 0.9.2. This version is **0.9.2-fix 1.2.2**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
+A modified version of [VODKA](https://git.gtahub.st/skuza/vodka) 0.9.2. This version is **0.9.2-fix 1.2.3**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
 
 > [!IMPORTANT]
 > **Nobody has played this version yet.** It was checked by automated tests and by reading the code only. Back up your saves before you try it, and see [Good to know](#good-to-know).
@@ -71,6 +71,7 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 
 ### Controls
 
+- Nitro can have a key of its own on keyboard, apart from the horn: **F10 → Key bindings → Nitro**, or the launcher. No key is set at first. (this fork)
 - With **Keyboard and mouse** off, the button choices for cars, boats, aircraft and drones now apply on a controller. The game did not know which seat you were in. (this fork)
 - With **Keyboard and mouse** off, `VehicleAutoCenter = off` is respected too. ([#223](https://git.gtahub.st/skuza/vodka/pulls/223), `@hombagay`)
 - The right stick works again after the mouse was moved on the weapon wheel and similar screens. ([#188](https://git.gtahub.st/skuza/vodka/pulls/188), `@Ibn_batutta`, adapted)
@@ -183,7 +184,7 @@ You need a working VODKA folder. If you have none, follow the [quick start in th
 2. Copy your VODKA folder, your saves and your launcher settings to a safe place. **Settings → Launcher → Folders** shows where your saves are. The launcher settings are in `launcher-config.json`, in `%APPDATA%\app.skuza.vodka` or beside the launcher.
 3. Download `vodka-win64.zip` and `SHA256SUMS.txt` from the [releases page](https://git.gtahub.st/ClemEsBot1/vodka/releases). Compare the checksum with `Get-FileHash -Algorithm SHA256 .\vodka-win64.zip`.
 4. Extract the ZIP over your VODKA folder and replace the files. Your runtimes and mods stay in place.
-5. Start `vodka-launcher.exe` from that folder. It should show **0.9.2-fix 1.2.2**.
+5. Start `vodka-launcher.exe` from that folder. It should show **0.9.2-fix 1.2.3**.
 
 From 1.2.1 on, the launcher tells you about later versions of this fork and installs them when you choose **Update**. It checks the download against the published checksum and backs up your saves first. **Other versions**, in the menu of the version number, goes back to an older release, 1.2.1 at the earliest, because the launchers before it cannot update. Coming from 1.2.0 or earlier, install by hand once.
 

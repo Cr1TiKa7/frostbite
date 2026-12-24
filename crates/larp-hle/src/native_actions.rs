@@ -21,6 +21,7 @@
 //!    - `SwitchShoulder` (`X`) -> `INPUT_SWITCH_SHOULDER`
 //!    - `Dive` (`Ctrl`) -> `INPUT_DIVE`
 //!    - `VehicleAim` (`Mouse2`) -> `INPUT_VEH_CAR_AIM`, `INPUT_VEH_BOAT_AIM`
+//!    - `Nitro` (unbound) -> `INPUT_VEH_CAR_BOOST`, which the pad shares with the horn
 //!
 //! Every mapping patch clones its own source set (and per-entry `states` array for
 //! `CLASS_PLAIN`) via the game's allocator (`0x4d9c140`) without mutating shared
@@ -135,6 +136,7 @@ const HASH_SWITCH_SHOULDER: u32 = 0x827e_9ee8;
 const HASH_DIVE: u32 = 0x0605_2d11;
 const HASH_VEH_CAR_AIM: u32 = 0x6777_b840;
 const HASH_VEH_BOAT_AIM: u32 = 0x92f5_f01e;
+const HASH_VEH_CAR_BOOST: u32 = 0x31cb_d5fd;
 
 // The radio station list also suppresses normal camera look.
 const RADIO_STICK_HASH: u32 = 0x69cf_4b1f;
@@ -296,10 +298,11 @@ const SLOT_VEHICLE_AIM: usize = 8;
 const SLOT_AIRCRAFT_YAW_LEFT: usize = 9;
 const SLOT_AIRCRAFT_YAW_RIGHT: usize = 10;
 const SLOT_AIRCRAFT_FIRE: usize = 11;
-const SLOT_COUNT: usize = 12;
+const SLOT_NITRO: usize = 12;
+const SLOT_COUNT: usize = 13;
 
 /// Existing-mapping actions to patch: `(control_hash, slot, label)`.
-const PATCH_TARGETS: [(u32, usize, &str); 15] = [
+const PATCH_TARGETS: [(u32, usize, &str); 16] = [
     (HASH_HUD_QUICK_SELECT_NEXT_ITEM, SLOT_WHEEL_NEXT_HUD, "INPUT_HUD_QUICK_SELECT_NEXT_ITEM"),
     (HASH_HUD_QUICK_SELECT_PREV_ITEM, SLOT_WHEEL_PREV_HUD, "INPUT_HUD_QUICK_SELECT_PREV_ITEM"),
     (HASH_VEH_HEADLIGHT_NEXT, SLOT_HEADLIGHTS, "INPUT_VEH_HEADLIGHT_NEXT"),
@@ -309,6 +312,7 @@ const PATCH_TARGETS: [(u32, usize, &str); 15] = [
     (HASH_SWITCH_SHOULDER, SLOT_SWITCH_SHOULDER, "INPUT_SWITCH_SHOULDER"),
     (HASH_DIVE, SLOT_DIVE, "INPUT_DIVE"),
     (HASH_VEH_CAR_AIM, SLOT_VEHICLE_AIM, "INPUT_VEH_CAR_AIM"),
+    (HASH_VEH_CAR_BOOST, SLOT_NITRO, "INPUT_VEH_CAR_BOOST"),
     (joaat("INPUT_VEH_FLY_YAW_LEFT"), SLOT_AIRCRAFT_YAW_LEFT, "INPUT_VEH_FLY_YAW_LEFT"),
     (joaat("INPUT_VEH_FLY_YAW_RIGHT"), SLOT_AIRCRAFT_YAW_RIGHT, "INPUT_VEH_FLY_YAW_RIGHT"),
     (joaat("INPUT_VEH_PLANE_YAW_LEFT"), SLOT_AIRCRAFT_YAW_LEFT, "INPUT_VEH_PLANE_YAW_LEFT"),
@@ -2051,6 +2055,7 @@ unsafe fn feed_slots(
         yaw_enabled && (aircraft_pad.yaw_left || vk_down(cfg.aircraft_yaw_left)), // SLOT_AIRCRAFT_YAW_LEFT
         yaw_enabled && (aircraft_pad.yaw_right || vk_down(cfg.aircraft_yaw_right)), // SLOT_AIRCRAFT_YAW_RIGHT
         aircraft_pad.fire && aircraft_fire_ready(), // SLOT_AIRCRAFT_FIRE
+        in_world && seat == Seat::Driver && !radial && vk_down(cfg.nitro), // SLOT_NITRO
     ];
 
     // SAFETY: verified `KBM_SET_SOURCE` prologue and `KBM_DEVICE` address.
@@ -2536,6 +2541,8 @@ mod tests {
         assert_eq!(joaat("INPUT_DIVE"), HASH_DIVE);
         assert_eq!(joaat("INPUT_VEH_CAR_AIM"), HASH_VEH_CAR_AIM);
         assert_eq!(joaat("INPUT_VEH_BOAT_AIM"), HASH_VEH_BOAT_AIM);
+        assert_eq!(joaat("INPUT_VEH_CAR_BOOST"), HASH_VEH_CAR_BOOST);
+        assert_eq!(slot_for_hash(HASH_VEH_CAR_BOOST), Some(SLOT_NITRO));
         assert!(MINIGAME_RIGHT_STICK_HASHES.contains(&0xbd20_44f6)); // INPUT_LOCKPICK_RIGHT_LR
         assert!(MINIGAME_RIGHT_STICK_HASHES.contains(&0x1aaa_e62a)); // INPUT_LOCKPICK_RIGHT_UD
         assert!(MINIGAME_RIGHT_STICK_HASHES.contains(&0x4fd4_e558)); // INPUT_MINIGAME_FISHING_RIGHT_AXIS_X

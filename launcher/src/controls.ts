@@ -473,6 +473,7 @@ export const keybindGroups: KeybindGroupMeta[] = [
       { key: 'SwitchShoulder', label: 'Switch shoulder', pad: 'PC key', description: 'Swaps left/right aiming shoulder without jumping (X by default).' },
       { key: 'Dive', label: 'Dive underwater', pad: 'PC key', description: 'Dives underwater while swimming (Ctrl by default).' },
       { key: 'VehicleAim', label: 'Aim from vehicle', pad: 'PC key', description: 'Aims from cars and boats without braking or opening the Weapon Wheel (RMB by default).' },
+      { key: 'Nitro', label: 'Nitro', pad: 'PC key', description: 'Uses nitro in cars that have it without sounding the horn. While you drive, the key does nothing else.' },
       { key: 'Focus', label: 'Focus / Special ability', pad: 'LS+RS', description: 'Single-button Focus / Special trigger (CapsLock or Mouse4 by default).' },
     ],
   },

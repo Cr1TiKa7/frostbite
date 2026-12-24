@@ -204,6 +204,7 @@ fn binding_words(meta: &mnk::ControlMeta) -> (&'static str, &'static str) {
         "Y" => ("Enter / Exit vehicle", help!()),
         "Handbrake" => ("Handbrake", help!("For land vehicles with keyboard vehicle controls.")),
         "Horn" => ("Horn", help!()),
+        "Nitro" => ("Nitro", help!("Without the horn. Requires Extra PC keys.")),
         "Headlights" => ("Headlights", help!("Requires Extra PC keys.")),
         "VehicleAim" => ("Aim from vehicle", help!("Requires Extra PC keys.")),
         "AircraftYawLeft" => ("Turn left", help!()),

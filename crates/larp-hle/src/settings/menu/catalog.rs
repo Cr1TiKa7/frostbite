@@ -181,7 +181,7 @@ const BINDINGS: &[Group] = &[
         bind("QuickThrow"), bind("SwitchShoulder"), bind("Focus"),
     ]),
     group("Vehicles", &[
-        bind("Y"), bind("Handbrake"), bind("Horn"), bind("Headlights"), bind("VehicleAim"),
+        bind("Y"), bind("Handbrake"), bind("Horn"), bind("Nitro"), bind("Headlights"), bind("VehicleAim"),
     ]),
     group("Aircraft", &[
         bind("AircraftYawLeft"), bind("AircraftYawRight"), bind("AircraftPitchForward"),
