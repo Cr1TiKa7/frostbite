@@ -12,8 +12,10 @@
 - **Settings → Graphics → Smooth lamp shadows** also softens their grainy edges. It is on by default, works with **Ray-traced local shadows** on Medium or higher, and can be turned off there or in F10. A change applies at the next start. The default level of the shadows, Low, looks as before. There, the grain gets weaker with less **Sharpness**.
 - **F10 asks before it switches the upscaler.** The arrows only show another one. Enter, A or Cross applies it, and so does a click on the row. Moving on without that keeps the one in use. Suggested by **u/Adventurous_Honey902** on Reddit.
 - Frame generation can be turned on under Linux again. The launcher had kept it locked to off ([#2](https://git.gtahub.st/ClemEsBot1/vodka-continued/issues/2)). Not yet confirmed in the game on Linux.
+- On Linux laptops with two graphics cards, the launcher shows the one used for games by itself, and the version of the NVIDIA driver ([#2](https://git.gtahub.st/ClemEsBot1/vodka-continued/issues/2)).
 - The desktop shortcut on Linux is called **Vodka Continued**.
 - The benchmark runs without VISE, so that add-ons do not change its results.
+- The launcher unpacks downloads with a newer version of its ZIP library, zip 9.0.5. The weaknesses reported in the old one could not be used through the launcher as far as we know.
 
 **Next:** the release after this one will be about using less of the processor.
 
