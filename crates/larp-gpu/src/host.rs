@@ -25666,6 +25666,9 @@ fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
             hInstance: instance.into(),
             lpszClassName: CLASS,
             hCursor: LoadCursorW(None, IDC_ARROW)?,
+            // The program's own icon (`apps/larp` `build_support/exe_icon.rs`
+            // `GROUP`); none in a build without it, as before.
+            hIcon: LoadIconW(Some(instance.into()), PCWSTR(std::ptr::without_provenance(1))).unwrap_or_default(),
             ..Default::default()
         };
         RegisterClassExW(&class);
