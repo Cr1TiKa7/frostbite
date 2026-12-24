@@ -75,6 +75,15 @@ pub struct Theme {
     /// Text on the warning colour.
     pub on_warn: Rgb,
     pub danger: Rgb,
+    /// The far end of the accent's gradient.
+    pub glow: Rgb,
+    /// The evening sky behind a panel's header, from top to bottom.
+    pub sky_top: Rgb,
+    pub sky_mid: Rgb,
+    pub sky_low: Rgb,
+    /// The ink of the pills on that sky, and the text on them.
+    pub night: Rgb,
+    pub day: Rgb,
 }
 
 impl Theme {
@@ -105,6 +114,12 @@ impl Theme {
         warn: Rgb::hex(0xffdf7a),
         on_warn: Rgb::hex(0x1a1200),
         danger: Rgb::hex(0xff9aa8),
+        glow: Rgb::hex(0xff6f86),
+        sky_top: Rgb::hex(0x5b2180),
+        sky_mid: Rgb::hex(0xe8437f),
+        sky_low: Rgb::hex(0xff9150),
+        night: Rgb::hex(0x2a0f45),
+        day: Rgb::hex(0xfff4e8),
     };
 
     const OBSIDIAN: Self = Self {
@@ -123,6 +138,12 @@ impl Theme {
         warn: Rgb::hex(0xbfa06c),
         on_warn: Rgb::hex(0x1a1200),
         danger: Rgb::hex(0xbf7575),
+        glow: Rgb::hex(0xc9c9c9),
+        sky_top: Rgb::hex(0x161616),
+        sky_mid: Rgb::hex(0x3c3c3c),
+        sky_low: Rgb::hex(0x7d7d7d),
+        night: Rgb::hex(0x0c0c0c),
+        day: Rgb::hex(0xf2f2f2),
     };
 
     const PAPER: Self = Self {
@@ -141,6 +162,12 @@ impl Theme {
         warn: Rgb::hex(0x7e5b20),
         on_warn: Rgb::hex(0xffffff),
         danger: Rgb::hex(0x943d3d),
+        glow: Rgb::hex(0x3a3a38),
+        sky_top: Rgb::hex(0x4c5a68),
+        sky_mid: Rgb::hex(0x8f6f66),
+        sky_low: Rgb::hex(0xcf9d7d),
+        night: Rgb::hex(0x2b2623),
+        day: Rgb::hex(0xfdfdfc),
     };
 
     const VICE: Self = Self {
@@ -159,6 +186,12 @@ impl Theme {
         warn: Rgb::hex(0xffb454),
         on_warn: Rgb::hex(0x1a1200),
         danger: Rgb::hex(0xff5c6c),
+        glow: Rgb::hex(0xff86b4),
+        sky_top: Rgb::hex(0x1d0f3a),
+        sky_mid: Rgb::hex(0x7b2a8e),
+        sky_low: Rgb::hex(0xff4d8d),
+        night: Rgb::hex(0x0b0714),
+        day: Rgb::hex(0xfff6fb),
     };
 
     const OCEAN: Self = Self {
@@ -177,6 +210,12 @@ impl Theme {
         warn: Rgb::hex(0xffc266),
         on_warn: Rgb::hex(0x1a1200),
         danger: Rgb::hex(0xff667a),
+        glow: Rgb::hex(0x5ff0c0),
+        sky_top: Rgb::hex(0x06253a),
+        sky_mid: Rgb::hex(0x0f6f86),
+        sky_low: Rgb::hex(0x3fc7bd),
+        night: Rgb::hex(0x06111a),
+        day: Rgb::hex(0xeef9ff),
     };
 
     const LEONIDA: Self = Self {
@@ -195,6 +234,12 @@ impl Theme {
         warn: Rgb::hex(0xffd166),
         on_warn: Rgb::hex(0x1a1200),
         danger: Rgb::hex(0xff4f79),
+        glow: Rgb::hex(0xffc06a),
+        sky_top: Rgb::hex(0x3b1230),
+        sky_mid: Rgb::hex(0xa62f4f),
+        sky_low: Rgb::hex(0xff7f45),
+        night: Rgb::hex(0x120a0d),
+        day: Rgb::hex(0xfff5ee),
     };
 
     const ZINC: Self = Self {
@@ -213,6 +258,12 @@ impl Theme {
         warn: Rgb::hex(0xc2a46e),
         on_warn: Rgb::hex(0x1a1200),
         danger: Rgb::hex(0xc67d81),
+        glow: Rgb::hex(0xc9c9c9),
+        sky_top: Rgb::hex(0x161616),
+        sky_mid: Rgb::hex(0x3c3c3c),
+        sky_low: Rgb::hex(0x7d7d7d),
+        night: Rgb::hex(0x0c0c0c),
+        day: Rgb::hex(0xf2f2f2),
     };
 
     const CHALK: Self = Self {
@@ -231,6 +282,12 @@ impl Theme {
         warn: Rgb::hex(0x755318),
         on_warn: Rgb::hex(0xffffff),
         danger: Rgb::hex(0x8c3838),
+        glow: Rgb::hex(0x3a3a38),
+        sky_top: Rgb::hex(0x4c5a68),
+        sky_mid: Rgb::hex(0x8f6f66),
+        sky_low: Rgb::hex(0xcf9d7d),
+        night: Rgb::hex(0x2b2623),
+        day: Rgb::hex(0xfdfdfc),
     };
 
     const INK: Self = Self {
@@ -249,6 +306,12 @@ impl Theme {
         warn: Rgb::hex(0xb8b8b8),
         on_warn: Rgb::hex(0x1a1200),
         danger: Rgb::hex(0xffffff),
+        glow: Rgb::hex(0xc9c9c9),
+        sky_top: Rgb::hex(0x161616),
+        sky_mid: Rgb::hex(0x3c3c3c),
+        sky_low: Rgb::hex(0x7d7d7d),
+        night: Rgb::hex(0x0c0c0c),
+        day: Rgb::hex(0xf2f2f2),
     };
 
     /// The launcher sends `ember;accent=#ffb64d;...`. A named preset resets
@@ -303,11 +366,18 @@ impl Theme {
                     "fg" => theme.fg = rgb,
                     "fg-muted" => theme.muted = rgb,
                     "fg-subtle" => theme.subtle = rgb,
-                    "accent" => theme.accent = rgb,
+                    // The gradient belongs to the preset. A custom accent stays plain.
+                    "accent" => (theme.accent, theme.glow) = (rgb, if rgb == theme.accent { theme.glow } else { rgb }),
                     "accent-fg" => theme.on_accent = rgb,
                     "ok" => theme.ok = rgb,
                     "warn" => theme.warn = rgb,
                     "danger" => theme.danger = rgb,
+                    "glow" => theme.glow = rgb,
+                    "sky-top" => theme.sky_top = rgb,
+                    "sky-mid" => theme.sky_mid = rgb,
+                    "sky-low" => theme.sky_low = rgb,
+                    "night" => theme.night = rgb,
+                    "day" => theme.day = rgb,
                     _ => {}
                 }
             }
@@ -411,13 +481,14 @@ mod tests {
         let css = include_str!("../../../launcher/src/theme.css");
         for name in PRESETS {
             let selector = format!(r#":root[data-theme="{name}"]"#);
-            let (_, rule) = css.split_once(&selector).unwrap_or_else(|| panic!("missing {name}"));
-            let (_, rule) = rule.split_once('{').unwrap();
-            let (body, _) = rule.split_once('}').unwrap();
+            // The tokens come first, the sky and the gradient in a later rule.
+            let rules: Vec<_> = css.split(&selector).skip(1)
+                .map(|rule| rule.split_once('{').unwrap().1.split_once('}').unwrap().0).collect();
+            assert_eq!(rules.len(), 2, "{name}");
             // Exercise every override key by starting from a different palette.
             // The launcher sends Ink as Obsidian plus every token.
             let mut spec = String::from(if name == "ink" { "obsidian" } else { "ink" });
-            for declaration in body.split(';') {
+            for declaration in rules.iter().flat_map(|body| body.split(';')) {
                 if let Some(token) = declaration.trim().strip_prefix("--") {
                     let (key, value) = token.split_once(':').unwrap();
                     assert!(Rgb::parse(value.trim()).is_some(), "{name}: {token}");
@@ -442,6 +513,7 @@ mod tests {
             }
         );
         assert_eq!(Theme::parse("zinc;accent=#abcdef;chalk"), Theme::CHALK);
+        assert_eq!(Theme::parse("ember;accent=#abcdef").glow, Rgb::hex(0xabcdef));
     }
 
     #[test]
@@ -456,6 +528,8 @@ mod tests {
         for name in PRESETS {
             let theme = Theme::parse(name);
             assert!(theme.on_accent.contrast(theme.accent) >= 4.5, "{name}");
+            assert!(theme.on_accent.contrast(theme.glow) >= 4.5, "{name}");
+            assert!(theme.day.contrast(theme.night) >= 4.5, "{name}");
             assert!(theme.on_warn.contrast(theme.warn) >= 4.5, "{name}");
             for surface in [theme.bg, theme.panel, theme.surface, theme.hover] {
                 assert!(theme.muted.contrast(surface) >= 4.5, "{name} on {surface:?}");

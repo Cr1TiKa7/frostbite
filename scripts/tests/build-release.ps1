@@ -51,8 +51,6 @@ try {
         'crates/larp-gpu/d3d12ma/LICENSE.txt', 'crates/larp-gpu/d3d12ma/NOTICES.txt')) {
         Set-FixtureFile $file 'fixture'
     }
-    $archivoLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../crates/larp-overlay/assets/OFL.txt'))
-    Set-FixtureFile 'crates/larp-overlay/assets/OFL.txt' $archivoLicense
     $outfitLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../launcher/src/fonts/OFL.txt'))
     Set-FixtureFile 'launcher/src/fonts/OFL.txt' $outfitLicense
     $nisLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../crates/larp-gpu/src/nis/LICENSE.txt'))
@@ -426,9 +424,9 @@ public class ManifestFixture {
     if ($sums -ne "$((Get-FileHash -LiteralPath $zip).Hash)  vodka-continued-win64.zip") { throw 'Incorrect sums.' }
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
-        $reader = [IO.StreamReader]::new($archive.GetEntry('licenses/Archivo-OFL.txt').Open())
+        $reader = [IO.StreamReader]::new($archive.GetEntry('licenses/Outfit-OFL.txt').Open())
         try {
-            if ($reader.ReadToEnd() -cne $archivoLicense) { throw 'Changed standalone Archivo license.' }
+            if ($reader.ReadToEnd() -cne $outfitLicense) { throw 'Changed standalone Outfit license.' }
         } finally { $reader.Dispose() }
         $reader = [IO.StreamReader]::new($archive.GetEntry('licenses/NIS-LICENSE.txt').Open())
         try {
@@ -437,7 +435,7 @@ public class ManifestFixture {
         $reader = [IO.StreamReader]::new($archive.GetEntry('licenses/D3D12MA-NOTICES.txt').Open())
         try {
             $notices = $reader.ReadToEnd()
-            if (!$notices.StartsWith('fixture') -or !$notices.Contains($archivoLicense) -or !$notices.Contains($outfitLicense) -or
+            if (!$notices.StartsWith('fixture') -or !$notices.Contains($outfitLicense) -or
                 !$notices.Contains('NVIDIA Image Scaling (NIS)') -or
                 !$notices.EndsWith(($nisLicense -replace '(?m)^// ?', '') + -join $linkedLicenses)) {
                 throw 'Missing legacy updater notices.'
@@ -514,7 +512,7 @@ public class ManifestFixture {
     if (Compare-Object @('vodka-continued-win64.zip', $linuxName, 'SHA256SUMS.txt') $assets) { throw "Unexpected combined assets: $assets" }
     $entries = @(python -B -c "import sys, tarfile; print(*tarfile.open(sys.argv[1]).getnames(), sep='\n')" $linuxArchive)
     if ($LASTEXITCODE -or 'vodka/vodka-continued-launcher' -notin $entries -or
-        'vodka/licenses/Archivo-OFL.txt' -notin $entries -or
+        'vodka/licenses/Outfit-OFL.txt' -notin $entries -or
         'vodka/licenses/NIS-LICENSE.txt' -notin $entries -or
         @($entries -like '*launcher*').Count -ne 1 -or @($entries -like '*.py').Count -ne 0 -or
         (Compare-Object @($expected | ForEach-Object { "vodka/$_" }) @($entries -like 'vodka/shader-replace/*.*'))) {

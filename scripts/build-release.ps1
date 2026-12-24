@@ -644,7 +644,7 @@ $rootFiles = @('vodka-continued.exe', 'vodka-continued-launcher.exe', 'LICENSE',
 $subfolders = @{
     'linux' = '^((setup|run|common)\.sh|README\.md)$'
     'scripts' = '^get-runtimes\.ps1$'
-    'licenses' = '^(Archivo-OFL|D3D12MA-(LICENSE|NOTICES)|NIS-LICENSE|VI-Ultrawide-CREDITS)\.txt$'
+    'licenses' = '^(Outfit-OFL|D3D12MA-(LICENSE|NOTICES)|NIS-LICENSE|VI-Ultrawide-CREDITS)\.txt$'
     'shader-replace' = '^[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface|cbvs|srvs|tsrvs|tuavs)$'
 }
 $copies = [ordered]@{
@@ -656,7 +656,7 @@ $copies = [ordered]@{
     'README.md' = 'README.md'
     'CHANGELOG.md' = 'CHANGELOG.md'
     'scripts/get-runtimes.ps1' = 'scripts\get-runtimes.ps1'
-    'licenses/Archivo-OFL.txt' = 'crates\larp-overlay\assets\OFL.txt'
+    'licenses/Outfit-OFL.txt' = 'launcher\src\fonts\OFL.txt'
     'licenses/D3D12MA-LICENSE.txt' = 'crates\larp-gpu\d3d12ma\LICENSE.txt'
     'licenses/D3D12MA-NOTICES.txt' = 'crates\larp-gpu\d3d12ma\NOTICES.txt'
     'licenses/NIS-LICENSE.txt' = 'crates\larp-gpu\src\nis\LICENSE.txt'
@@ -710,10 +710,8 @@ try {
     # Updaters only install known notice filenames. Include every further
     # license in the notices file they already install.
     $notices = Join-Path $payload 'licenses/D3D12MA-NOTICES.txt'
-    $archivo = [IO.File]::ReadAllText((Join-Path $payload 'licenses/Archivo-OFL.txt'))
-    [IO.File]::AppendAllText($notices, "`r`n`r`nArchivo`r`n`r`n$archivo")
-    # The launcher's typeface is compiled into vodka-continued-launcher.exe.
-    $outfit = [IO.File]::ReadAllText((Join-Path $repo 'launcher\src\fonts\OFL.txt'))
+    # The typeface of the launcher and of the panels in the game.
+    $outfit = [IO.File]::ReadAllText((Join-Path $payload 'licenses/Outfit-OFL.txt'))
     [IO.File]::AppendAllText($notices, "`r`n`r`nOutfit`r`n`r`n$outfit")
     $nis = [IO.File]::ReadAllText((Join-Path $payload 'licenses/NIS-LICENSE.txt'))
     $nis = $nis -replace '(?m)^// ?', ''

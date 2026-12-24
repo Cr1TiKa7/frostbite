@@ -549,7 +549,7 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
         ("scripts", Some(file)) if file.as_os_str() == "get-runtimes.ps1" && iter.next().is_none() => Some(clean),
         ("licenses", Some(file)) if iter.next().is_none() && matches!(
             file.as_os_str().to_str()?,
-            "Archivo-OFL.txt" | "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt"
+            "Outfit-OFL.txt" | "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt"
                 | "NIS-LICENSE.txt" | "VI-Ultrawide-CREDITS.txt"
         ) => Some(clean),
         ("shader-replace", Some(file)) => {
@@ -998,7 +998,7 @@ mod tests {
 
     #[test]
     fn release_allowlist_accepts_only_named_licenses_in_the_licenses_folder() {
-        for name in ["Archivo-OFL.txt", "NIS-LICENSE.txt"] {
+        for name in ["Outfit-OFL.txt", "NIS-LICENSE.txt"] {
             assert!(allowed_release_entry(&format!("licenses/{name}")).is_some());
             assert!(allowed_release_entry(&format!("licenses/{name}.bak")).is_none());
             assert!(allowed_release_entry(&format!("licenses/extra/{name}")).is_none());

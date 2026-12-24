@@ -18,6 +18,7 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 - All six themes have their own version of the sky. **Sunset** replaces the orange theme and is the default. (this fork)
 - New name and icon. `vodka.exe` is now `vodka-continued.exe` and `vodka-launcher.exe` is `vodka-continued-launcher.exe`. The original logo keeps its shape and gets a plus sign. (this fork)
 - Links to the original's website, chat and donation page are gone. **GTA Hub** at the top right opens this project. (this fork)
+- The panels in the game match the launcher: the performance panel (**F9**), the settings (**F10**) and the messages at the top of the picture. (this fork)
 - **System → Benchmark** works again. It uses the official release of [VIrage](https://github.com/VIrage-bench/VIrage), because the copy that the original offered is gone. (this fork)
 
 ### Video memory and PC memory

@@ -5,6 +5,7 @@
 The original VODKA project has shut down. This is the first release under the new name. The [README](README.md) lists everything that differs from the original.
 
 - The launcher has a new look. It opens on a **Play** page, the mouse wheel moves through the pages, and items fade in.
+- The performance panel (**F9**), the settings (**F10**) and the messages in the game have the same new look.
 - New name, icon and file names: `vodka-continued.exe`, `vodka-continued-launcher.exe` and `vodka-continued-win64.zip`. The launcher moves saved settings to the new program.
 - The links to the original's website, chat and donation page are gone. **GTA Hub** opens this project.
 - **System → Benchmark** uses the official release of VIrage.
