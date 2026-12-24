@@ -102,6 +102,17 @@ test('Aspect edits persist only resolution, keep the toggle and update grouped c
   launch.ultrawide = true
   assert.match(app.renderAspectRatioRow(), /value="default" selected>Auto \(21:9\)/)
   assert.equal(app.resolutionHints('default'), '')
+  // A size from uw-options.ini is known, also without a usable display size.
+  for (const display of [{ displayWidth: 3840, displayHeight: 2160 }, { displayWidth: 7681, displayHeight: 2160 }, {}]) {
+    app.hardware = { ...display, fixedSize: [2560, 1080] }
+    assert.match(app.renderAspectRatioRow(), /value="default" selected>Auto \(21:9\)/)
+    assert.match(select(), /Auto \(2560x1080\)/)
+  }
+  app.hardware = { displayWidth: 3840, displayHeight: 2160, fixedSize: [2560, 1080] }
+  assert.match(app.resolutionHints('default'), /Black bars: 21:9 picture on a 16:9 display/)
+  launch.ultrawide = false
+  assert.match(app.renderAspectRatioRow(), /value="default" selected>Auto \(16:9\)/)
+  launch.ultrawide = true
   app.hardware = undefined
   assert.match(app.renderAspectRatioRow(), /value="default" selected>Auto<\/option>/)
   change('3:2')

@@ -612,6 +612,20 @@ test('Auto with Ultrawide shows and budgets the native display size', () => {
   }
 })
 
+test('Auto with Ultrawide budgets the size uw-options.ini sets, on any display', () => {
+  for (const display of [{ displayWidth: 3840, displayHeight: 2160 }, { displayWidth: 7681, displayHeight: 2160 }, {}]) {
+    const known = { ...ampere, ...display }
+    const hw = { ...known, fixedSize: [2176, 1224] }
+    for (const console of ['series-s', 'series-x']) {
+      assert.equal(outputSize(console, 'default', hw, true), '2176x1224')
+      assert.equal(outputSize(console, '2560x1440', hw, true), '2560x1440')
+      assert.equal(outputSize(console, 'default', hw), outputSize(console, 'default', known))
+      assert.deepEqual(evaluateConfigFit(hw, config({ console, ultrawide: true }), {}),
+        evaluateConfigFit(hw, config({ console, ultrawide: true, resolution: '2176x1224' }), {}))
+    }
+  }
+})
+
 test('Series S at Max FPS still offers granular Trim and Undo when over budget', () => {
   const app = fixture()
   app.config = config()

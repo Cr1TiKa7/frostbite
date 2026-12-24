@@ -1094,7 +1094,7 @@ export const icons = {
 // verified memory budgets for the output that the game actually creates.
 const seriesSNative = new Set(['1280x720', '1280x800', '1664x936', '1680x1050', '1920x1080', '1920x1200', '2560x1440'])
 
-type Display = Pick<Hardware, 'displayWidth' | 'displayHeight'>
+type Display = Pick<Hardware, 'displayWidth' | 'displayHeight' | 'fixedSize'>
 
 const fallbackResolutions = [
   '5120x2160', '5120x1440', '3840x2400', '3840x2160', '3840x1600', '3840x1080',
@@ -1155,10 +1155,11 @@ const autoSizes = [
   '1920x1080', '1680x1050', '1664x936', '1280x800', '1280x720',
 ]
 
-// Same result as hardware::auto_output: Ultrawide fills the display at its own
-// size, otherwise choices are ranked in descending pixel count.
+// Same result as hardware::auto_output: Ultrawide uses the size uw-options.ini
+// sets or fills the display at its own size, otherwise choices are ranked in descending pixel count.
 export function outputSize(profile: string, resolution: string, display?: Display, ultrawide = false): string {
   if (resolution !== 'default') return resolution
+  if (ultrawide && display?.fixedSize) return display.fixedSize.join('x')
   const { displayWidth: width, displayHeight: height } = display ?? {}
   const x = profile === 'series-x'
   if (width == null || height == null) return x ? '3840x2160' : '1920x1080'
