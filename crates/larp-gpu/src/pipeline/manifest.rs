@@ -317,6 +317,17 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_WINDOW_FENCE",
     "LARP_RECORD_POOL",
     "LARP_NR_DIRECT_LEGACY",
+    // Audio decoding and pad effects (`larp-hle`): read by the sound and pad
+    // threads only.
+    "LARP_AUDIO_ASYNC",
+    "LARP_AUDIO_PRIORITY",
+    "LARP_XMA_HOLD_MS",
+    "LARP_XMA_REFILL",
+    "LARP_OPUS",
+    "LARP_HAPTICS_GAIN_DB",
+    "LARP_HAPTICS_LOG",
+    "LARP_PAD_EFFECTS_LOG",
+    "LARP_SDL_PATH",
     // Input and prompts. Keep these exact so an unrelated new switch
     // still participates in the identity by default.
     "LARP_HIDE_PAD_CURSOR",
@@ -1428,6 +1439,8 @@ mod tests {
             "LARP_DEPTH_READ_STICKY",
             "LARP_STAGED_MEMO", "LARP_TRANSIENT_TABLE_CACHE", "LARP_BUNDLE_RECORD_CACHE", "LARP_DSP_SIMD", "LARP_COALESCE_MIXED_BARRIERS",
             "LARP_TEXEVENT_THREADS", "LARP_XMA_SIMD",
+            "LARP_AUDIO_ASYNC", "LARP_AUDIO_PRIORITY", "LARP_XMA_HOLD_MS", "LARP_XMA_REFILL", "LARP_OPUS",
+            "LARP_HAPTICS_GAIN_DB", "LARP_HAPTICS_LOG", "LARP_PAD_EFFECTS_LOG", "LARP_SDL_PATH",
             "LARP_SUBRENDER_LPT", "LARP_SUBRENDER_FAST_POP", "LARP_SUBRENDER_A2_FIRST",
             "LARP_SUBRENDER_BOOST_PRIORITY", "LARP_SUBRENDER_SKIP_YIELD", "LARP_SUBRENDER_DEFER_WAKE",
             "LARP_LPT_HOIST_DEP", "LARP_LPT_DYNAMIC_POP",
@@ -1443,6 +1456,7 @@ mod tests {
             assert_eq!(entries.get(&name(1)), Some(&name(2)));
         }
         for key in [
+            "LARP_AUDIO_UNKNOWN", "LARP_XMA_UNKNOWN", "LARP_HAPTICS_UNKNOWN",
             "LARP_INPUT_SCRIPT_2", "LARP_DS_UNKNOWN", "LARP_MIP_BIAS", "LARP_SHADER_REPLACE", "LARP_DLSS_INT8",
             "LARP_MODS_DIR", "LARP_MODS_DIR_ONLY", "LARP_NO_MODS", "LARP_MNK",
             "LARP_CAPTURE_UNKNOWN", "LARP_CAPTURE_WORLD_UNKNOWN", "LARP_CAPTUREX",
