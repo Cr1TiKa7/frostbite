@@ -174,7 +174,7 @@ pub(super) fn diagnose_exit(
     // Use the same rule for the Play card and the launcher log, before
     // falling back to generic access violation or paging file advice.
     let message = match &crash {
-        Some(card) if matches!(card.id, "rtss-dlss-fg" | "gpu-wait" | "gpu-waited" | "watchdog" | "nvidia-driver") => {
+        Some(card) if matches!(card.id, "rtss-dlss-fg" | "native-mod" | "gpu-wait" | "gpu-waited" | "watchdog" | "nvidia-driver") => {
             card.message()
         }
         // Keep the original diagnosis in launcher.log even when the UI offers recovery.

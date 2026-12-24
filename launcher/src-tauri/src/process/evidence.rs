@@ -47,6 +47,13 @@ pub(super) fn archive_breakpoint(header: &str) -> bool {
         .is_some_and(|hash| hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
+/// The file name in `mod <name> loaded (<path>).`, which the runtime prints
+/// for every native mod it loaded (apps/larp/src/mods.rs).
+fn loaded_mod(line: &str) -> Option<&str> {
+    let (_, path) = line.strip_prefix("mod ")?.strip_suffix(").")?.split_once(" loaded (")?;
+    path.rsplit(['\\', '/']).next().filter(|file| !file.is_empty())
+}
+
 /// The title's own crash reporter stops at this breakpoint, on its own
 /// thread, after another unhandled exception of the same process (#4901,
 /// #5072). That earlier exception is the fault; this one only follows it.
@@ -261,6 +268,16 @@ impl FaultStack {
         }
     }
 
+    /// Whether one of these loaded mods is on the stack. The list matters:
+    /// `xinput1_4.dll` can be a mod or Windows' own.
+    pub(super) fn native_mod(&self, mods: &[String]) -> bool {
+        self.frames.iter().any(|frame| {
+            frame
+                .split_once("+0x")
+                .is_some_and(|(module, _)| mods.iter().any(|m| m.eq_ignore_ascii_case(module)))
+        })
+    }
+
     pub(super) fn rtss_dlss_fg(&self) -> bool {
         self.frames.windows(3).any(|frames| {
             frames
@@ -288,6 +305,8 @@ pub(super) struct Diagnostics {
     pub(super) stack: FaultStack,
     pub(super) terminal: Option<StartupError>,
     pub(super) image_error: Option<crash::ImageError>,
+    /// File names of the native mods the runtime loaded, in lower case.
+    pub(super) mods: Vec<String>,
     /// The runtime printed that it does not know the selected executable.
     pub(super) unknown_build: bool,
     pub(super) shader_pack_error: Option<String>,
@@ -357,6 +376,9 @@ impl Diagnostics {
         }
         self.observe_panic(line, lower);
         let trimmed = lower.trim();
+        if let Some(file) = loaded_mod(trimmed) {
+            self.mods.push(file.to_owned());
+        }
         let import_trap = kind == Kind::Play && trapped_import(&line.text).is_some();
         let gpu_failure = trimmed.starts_with("larp: host gpu failure:");
         let continuation = std::mem::replace(&mut self.pending_removal, gpu_failure);

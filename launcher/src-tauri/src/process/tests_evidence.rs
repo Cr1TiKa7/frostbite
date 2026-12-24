@@ -1200,6 +1200,41 @@ const RTSS_AV: &[&str] = &[
 ];
 
 #[test]
+fn a_loaded_mod_on_the_crash_stack_is_named_as_a_possible_cause() {
+    // skuza-oss/vodka#3534, one of three such crashes.
+    const LOADED: &str = r"Mod MeerabTV loaded (C:\VODKA\mods\MeerabTV.dll).";
+    const CRASH: &[&str] = &[
+        "larp: unhandled exception 0xc0000005 at VCRUNTIME140.dll+0x1c21e (write 0x186b030000: reserved, never committed)",
+        "  rax 0x0",
+        "  #0  VCRUNTIME140.dll+0x1c21e",
+        "  #1  MeerabTV.dll+0x1139a",
+        "  #2  MeerabTV.dll+0xe232",
+    ];
+    let card = |first: &str, crash: &[&str]| {
+        let d = diagnostics(&[&[first], crash].concat());
+        crash::classify(Some(0xc000_0005_u32 as i32), &d, &d.fault.join("\n"), &d.stack, None, None)
+    };
+    let id = |first: &str, crash: &[&str]| card(first, crash).id;
+    assert_eq!(id(LOADED, CRASH), "native-mod");
+    for other in [
+        "",
+        "Mod MeerabTV did not load (Windows error 126): running without it.",
+        "INFO title: Mod MeerabTV loaded (MeerabTV.dll).",
+        "Mod Other loaded (/mods/Other.dll).",
+    ] {
+        assert_eq!(id(other, CRASH), "access", "{other}");
+    }
+    // Loaded, but not on the stack; and the title's own watchdog.
+    assert_eq!(id(LOADED, &CRASH[..3]), "access");
+    let watchdog = "larp: unhandled exception 0xc0000005 at larp-image-b99f876b74d4a77f.dll+0x23cf683 (write 0x0)";
+    assert_eq!(id(LOADED, &[&[watchdog], &CRASH[1..]].concat()), "watchdog");
+    // The known mission script faults keep their own advice.
+    let mission = "larp: unhandled exception 0xc0000005 at larp-image-b99f876b74d4a77f.dll+0x3de5cea";
+    assert_eq!(id(LOADED, &[&[mission], &CRASH[1..]].concat()), "mission-call");
+    assert!(card(LOADED, CRASH).message().starts_with("A native mod was running"));
+}
+
+#[test]
 fn rtss_frames_are_bounded_and_separate_from_title_output() {
     let mut lines = RTSS_AV.to_vec();
     lines.push("  title said: loading");

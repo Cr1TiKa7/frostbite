@@ -79,6 +79,7 @@ struct Evidence<'a> {
     /// The log had one, but not its end.
     card_waited: bool,
     offset: Option<u64>,
+    native_mod: bool,
 }
 
 struct Rule(
@@ -140,6 +141,15 @@ fn long_card_timeout(e: &Evidence<'_>) -> bool {
         .is_some_and(|s| s >= 20)
 }
 
+// A mod that hooks a function is on the stack of every caller, so it can be
+// innocent. The card shows an unknown cause as a possible one.
+const MOD_CAUSE: &str = "A native mod was running in the part of the game that crashed.";
+const MOD_STEPS: &[&str] = &[
+    "Turn off Native mods on the Mods page and play the same part again.",
+    "If the crash is gone, turn the mods back on one at a time.",
+    LOGS,
+];
+
 // Specific evidence precedes code-only fallbacks. One row per rule, first match wins.
 #[rustfmt::skip]
 const RULES: &[Rule] = &[
@@ -164,6 +174,7 @@ const RULES: &[Rule] = &[
     Rule("watchdog", |e| e.watchdog, Likely, "The game may have timed out waiting for a frame or shader compilation.", &["Try Play again to reuse completed shaders.", "Close memory-intensive apps."]),
     Rule("rtss-dlss-fg", |e| e.rtss_dlss_fg, Likely, RTSS_CAUSE, RTSS_STEPS),
     Rule("nvidia-driver", |e| e.module == Some("nvwgf2umx.dll") && e.offset.is_some_and(|at| NVIDIA_SITES.contains(&at)), Likely, "The game crashed inside the NVIDIA driver. This address matches a fault in the background shader compiler in driver 621.47.", &["Try another NVIDIA driver version.", "Turning off frame generation may make this crash less likely."]),
+    Rule("native-mod", |e| e.native_mod && !matches!(e.script_fault, Some(0x3de5cea | 0x3de5030)), Unknown, MOD_CAUSE, MOD_STEPS),
     Rule("amd-compiler", |e| e.code == ACCESS && e.module == Some("amdxc64.dll"), Likely, "The crash occurred in the AMD shader compiler.", &[UPDATE, PROFILE]),
     Rule("frame-gen", |e| e.code == ACCESS && matches!(e.module, Some("nvwgf2umx.dll" | "sl.interposer.dll" | "mfgunlocker.dll" | "amd_fidelityfx_framegeneration_dx12.dll")), Likely, "The crash occurred in a graphics driver or frame generation component.", &[FRAME_GEN, SYSTEM]),
     Rule("d3d12core", |e| e.code == ACCESS && e.module == Some("d3d12core.dll"), Unknown, "The crash occurred in the Direct3D 12 runtime (D3D12Core.dll).", &[if crate::platform::WRAPPED { "Check the runner and vkd3d-proton in System." } else { "Install the latest graphics driver." }, LOGS, SYSTEM]),
@@ -218,6 +229,9 @@ pub(super) fn classify(
             && stack.rtss_dlss_fg(),
         card_wait: super::card_wait_at_fault(tail).is_some_and(|s| s >= 20),
         card_waited: diagnostics.waited_on_card(),
+        native_mod: fault == ACCESS
+            && matches!(super::last_unhandled(&lower), Some((ACCESS, _)))
+            && stack.native_mod(&diagnostics.mods),
         module,
         offset: site.map(|(_, offset)| offset),
         header: lower_header.strip_prefix("larp: ").unwrap_or(&lower_header),
