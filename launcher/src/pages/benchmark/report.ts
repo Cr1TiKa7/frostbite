@@ -133,7 +133,7 @@ export async function renderReport(
     text(`${locale.number(fps)} FPS`, x, y + 74, `700 32px ${theme.display}`, color)
     text(`P95  ${locale.number(p95)} ms`, x + 260, y + 72, `600 18px ${theme.sans}`, theme.fg)
     text(`P99  ${locale.number(p99)} ms`, x + 450, y + 72, `600 18px ${theme.sans}`, theme.fg)
-    const meta = [`VODKA ${run.vodka}`, `VIrage ${run.virage}`, ...(run.adapter ? [run.adapter] : [])]
+    const meta = [`Vodka Continued ${run.vodka}`, `VIrage ${run.virage}`, ...(run.adapter ? [run.adapter] : [])]
     // Shrink the type until the settings and versions fit the card: nothing is cut.
     let size = 16
     let settings: string[] = []

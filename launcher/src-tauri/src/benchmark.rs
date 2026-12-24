@@ -24,30 +24,32 @@ use crate::{
     settings::{self, DEFAULT, SETTINGS, Values},
 };
 
-const VERSION: &str = "0.7.3.post1";
-const PACKAGE: &str = "virage-v0.7.3.post1-win-x64";
-// Built from audited VIrage v0.7.3 source (commit 051e97ea + shutdown/warmup fixes)
-// and pinned to the GTA Hub release that ships this package.
-const SHA256: &str = "6cf62eefc08fa4f4b754e2d645f490c2cffeb32c93f35244c0749e9d197d1423";
+const VERSION: &str = "0.7.3";
+const PACKAGE: &str = "virage-v0.7.3-win-x64";
+// VIrage's own release. The hash is the one in its SHA256SUMS.
+const SHA256: &str = "157326c0b9a89ea5d6f0e2a7c1322a75779559e3c521ba218e2f1e714ef6be3d";
 
 const PACKAGE_URL: &str =
-    "https://git.gtahub.st/skuza/vodka/releases/download/v0.9.0/virage-v0.7.3.post1-win-x64.zip";
+    "https://github.com/VIrage-bench/VIrage/releases/download/v0.7.3/virage-v0.7.3-win-x64.zip";
 
+/// GitHub serves release files from here, under the number of VIrage's repository.
 fn package_redirect(url: &str) -> bool {
-    let Some((id, file)) = url.strip_prefix("https://lucia.st/git/skuza/vodka/v0.9.0/")
-        .and_then(|path| path.split_once('/')) else {
-        return false;
-    };
-    !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && file == format!("{PACKAGE}.zip")
+    url.starts_with("https://release-assets.githubusercontent.com/github-production-release-asset/1479997384/")
 }
 
 #[test]
-fn benchmark_package_only_accepts_its_gtahub_attachment() {
-    let target = format!("https://lucia.st/git/skuza/vodka/v0.9.0/18745/{PACKAGE}.zip");
-    assert!(package_redirect(&target));
-    assert!(!package_redirect(&target.replace("lucia.st", "example.org")));
-    assert!(!package_redirect(&target.replace("v0.9.0", "v0.9.1")));
-    assert!(!package_redirect(&target.replace(PACKAGE, "other")));
+fn benchmark_package_only_accepts_virages_own_release_files() {
+    let target = "https://release-assets.githubusercontent.com/github-production-release-asset/1479997384/3ee18721?sig=x";
+    assert!(package_redirect(target));
+    for other in [
+        target.replace("https:", "http:"),
+        target.replace(".com/", ".com.example.org/"),
+        target.replace("1479997384", "1479997385"),
+        target.replace("release-assets.", "user@release-assets."),
+    ] {
+        assert!(!package_redirect(&other), "{other}");
+    }
+    assert!(PACKAGE_URL.ends_with(&format!("/v{VERSION}/{PACKAGE}.zip")));
 }
 const DISTURBED: &str = "Benchmark was disturbed by background load or window focus loss.";
 const DOWNLOAD_LIMIT: u64 = 256 * 1024 * 1024;
@@ -283,7 +285,7 @@ pub fn overview(base: &Path, control: &Control, cache_dir: &Path) -> Overview {
         })
         .collect();
     runs.sort_by(|a, b| (&b.meta.started, &b.id).cmp(&(&a.meta.started, &a.id)));
-    let virage_installed = is_installed(base);
+    let virage_installed = complete(&base.join("benchmark-tools").join(PACKAGE));
     Overview {
         active,
         // Active runs poll history. Avoid scanning the cache during measurements.
@@ -326,12 +328,6 @@ pub fn delete_run(base: &Path, id: &str, control: &Control) -> Result<()> {
     );
     fs::remove_dir_all(run_directory(base, id)?)?;
     Ok(())
-}
-
-/// The original project's downloads are gone, and this package with them. The
-/// launcher offers the benchmark only where an earlier version installed it.
-pub(crate) fn is_installed(base: &Path) -> bool {
-    complete(&base.join("benchmark-tools").join(PACKAGE))
 }
 
 fn complete(dir: &Path) -> bool {
@@ -801,7 +797,7 @@ pub fn run(
                 status: "running".into(),
                 message: None,
                 settings: snapshot,
-                vodka: crate::updater::CURRENT_VERSION.to_owned(),
+                vodka: crate::updater::DISPLAY_VERSION.to_owned(),
                 virage: VERSION.to_owned(),
                 adapter: adapter.clone(),
             };
@@ -1210,5 +1206,16 @@ mod tests {
         assert_eq!(overrides.get("upscaler").map(String::as_str), Some("dlss"));
         assert!(!overrides.contains_key("upscaler_mode"));
         assert!(!overrides.contains_key("frame_rate"));
+    }
+
+    #[test]
+    #[ignore = "Downloads VIrage from GitHub"]
+    fn the_published_package_installs() {
+        let base = tempfile::tempdir().unwrap();
+        let installed = install(base.path(), &CancellationToken::new()).unwrap().unwrap();
+        assert!(complete(&installed));
+        for track in TRACKS {
+            assert!(["tracks", "tracks/zones"].iter().any(|dir| installed.join(dir).join(format!("{track}.toml")).is_file()), "{track}");
+        }
     }
 }
