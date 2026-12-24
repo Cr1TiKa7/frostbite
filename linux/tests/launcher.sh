@@ -240,7 +240,7 @@ env -u LARP_FSR_PATH bash "$run" "$game"
 grep -Fxq "Z:${package//\//\\}\\fsr" "$RECORD.paths"
 env -u LARP_FSR_PATH bash "$run" --prepare balanced "$game"
 grep -Fxq "Z:${package//\//\\}\\fsr" "$RECORD.paths"
-LARP_FSR_PATH= bash "$run" "$game"
+LARP_FSR_PATH='' bash "$run" "$game"
 [[ -z $(head -n 1 "$RECORD.paths") ]]
 
 # Absolute Linux overrides pass through the same Z: mapping as the game.
@@ -334,6 +334,7 @@ cat > "$scratch/bin/cargo" <<'STUB'
 set -eu
 [[ $DXC == /* && $RUSTUP_TOOLCHAIN == 1.98.1 ]] || exit 1
 printf '%s\n' "$*" > "$RECORD.cargo"
+printf core > "$CARGO_TARGET_DIR/x86_64-pc-windows-msvc/release/vodka.exe"
 STUB
 chmod +x "$scratch/bin/"{rustup,cargo}
 unset RUSTUP_TOOLCHAIN DXC
@@ -343,4 +344,5 @@ bash "$build" --check-deps
 [[ ! -e $RECORD.cargo ]]
 bash "$build"
 grep -Fxq 'xwin build --locked --release --target x86_64-pc-windows-msvc -p larp' "$RECORD.cargo"
+[[ $(<"$bin/vodka-continued.exe") == core ]]
 echo 'Linux launcher checks passed.'
