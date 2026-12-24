@@ -153,7 +153,7 @@ test('each editable launcher, title, path and binding setting has exactly one se
     ...padActions.map((_, at) => padKey(at)),
     ...actions, ...Object.keys(bindingDefaults),
     'theme', 'palette', 'language', 'uiScale', 'version', 'experimental', 'keybinds', 'buttons', 'preset', 'driverProfile',
-    'rememberWindowState', 'playtime', 'desktopShortcut', 'aspectRatio',
+    'rememberWindowState', 'playtime', 'desktopShortcut', 'aspectRatio', 'quitGame', 'longPage',
   ]
   const keys = sections.flatMap(s => s.keys)
   assert.equal(keys.length, new Set(keys).size)
@@ -470,7 +470,7 @@ function resetFixture() {
     boot: { defaultLaunch: { console: 'series-s', resolution: 'default' } },
     values: { frame_rate: '30', draw_scale: '85%', bvh_quality: 'high' }, pendingSettingWrites: { frame_rate: '60' },
     bindingDefaults, bindingChanged, bindingsState: { ...bindingDefaults, invertY: true, keys: defaultKeys },
-    hasCustomTokenOverrides: () => false, detectActivePreset: () => 'ember', readUiScale: () => 'auto',
+    hasCustomTokenOverrides: () => false, detectActivePreset: () => 'ember', readUiScale: () => 'auto', fixedPages: () => false,
     activeConsoleProfile: () => 'series-x', clearTrimUndo(all) { state.cleared = all },
     confirmSection: async () => false, saveConfig: () => calls.push('config'),
     flushSettingWrites: () => calls.push({ ...state.pendingSettingWrites }), drawSettingsTabContent() {},

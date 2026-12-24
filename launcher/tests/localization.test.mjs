@@ -985,7 +985,7 @@ test('startup recovery renders localized notices and opens only the relevant des
     }
   }
   const state = {
-    primaryTab: () => state.tab, primary: ['Play', 'Settings', 'Saves', 'Mods', 'System'], fadePage() {}, showPage() {}, backToTop() {}, updateChrome() {}, noteMenuOpener() {}, subTab: 'Health', subTabs: {}, navigate: () => false,
+    primaryTab: () => state.tab, primary: ['Play', 'Settings', 'Saves', 'Mods', 'System'], fadePage() {}, showPage() {}, fixedPages: () => false, backToTop() {}, updateChrome() {}, noteMenuOpener() {}, subTab: 'Health', subTabs: {}, navigate: () => false,
     Element, capturedButton: null, drawSettingsTabContent() {}, settingsTab: "keybinds", async refreshPcChecks() {}, updateSystemBadge() {},
     app: { addEventListener(type, handler) { handlers[type] = handler } },
     document: {

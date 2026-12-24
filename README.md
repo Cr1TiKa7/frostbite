@@ -32,11 +32,12 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 ### The launcher
 
 - New look. The launcher opens on a **Play** page with an evening bay, the current graphics setup, display, shader state and expected video memory. The other pages share its colours and rounded controls, and short lists of choices show every option at once. (this fork)
-- All pages are one long page. You scroll from **Play** through **Settings**, **Saves** and **Mods** to **System** without a stop, and the menu shows where you are. (this fork)
+- All pages are one long page. You scroll from **Play** through **Settings**, **Saves** and **Mods** to **System** without a stop, and the menu shows where you are. **Settings → Launcher → One long page** switches back to separate pages. (this fork)
 - All six themes have their own version of the sky. **Sunset** replaces the orange theme and is the default. (this fork)
 - New name and icon. `vodka.exe` is now `vodka-continued.exe` and `vodka-launcher.exe` is `vodka-continued-launcher.exe`. The original logo keeps its shape and gets a plus sign. (this fork)
 - Links to the original's website, chat and donation page are gone. **GTA Hub** at the top right opens this project. (this fork)
 - The panels in the game match the launcher: the performance panel (**F9**), the settings (**F10**) and the messages at the top of the picture. (this fork)
+- **Settings → Game → Quit Game in the pause menu** adds that entry to the game's own menu. It is off by default. When you turn it on, the launcher asks and then downloads two add-ons by other authors from their own pages: [NativeQuit](https://github.com/0xAuro/NativeQuit) 0.4.4 by 0xAuro and the mod loader [VISE](https://github.com/letilav0/VISE) 0.9.10 by letilav0. They are not part of this package. VISE is set up so that frame generation keeps working. Windows only. (this fork)
 - **System → Benchmark** works again. It uses the official release of [VIrage](https://github.com/VIrage-bench/VIrage), because the copy that the original offered is gone. (this fork)
 
 ### Video memory and PC memory

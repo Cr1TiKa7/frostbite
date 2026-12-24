@@ -34,14 +34,14 @@ export const groups: Partial<Record<SettingsTab, Group[]>> = {
   ],
   buttons: controllerGroups.map(({ label, keys }): Group => [label, keys]),
   game: [
-    ['General', ['gameLanguage', 'skipIntro']],
+    ['General', ['gameLanguage', 'skipIntro', 'quitGame']],
     ['Camera', ['first_person', 'first_person_fov']],
     ['Fixes', ['steadierSound', 'weatherFix', 'rainFix', 'rain_fix']],
     ['Owned content', ['ultimateEdition', 'viceCityPack']],
   ],
   launcher: [
     ['Appearance', ['language', 'uiScale', 'theme', 'palette']],
-    ['Behavior', ['autoMinimize', 'autoRuntimes', 'rememberWindowState', 'playtime', 'desktopShortcut', 'version']],
+    ['Behavior', ['autoMinimize', 'autoRuntimes', 'longPage', 'rememberWindowState', 'playtime', 'desktopShortcut', 'version']],
     ['Folders', ['gameDir', 'larpExe', 'dataDir', 'cacheDir', 'bindings']],
   ],
   advanced: [

@@ -933,6 +933,15 @@ fn toggle_vise_item(state: State<'_, Launcher>, config: Config, kind: String, na
     change_mod(&state, || mods::set_vise_item_enabled(&config, &kind, &name, enabled))
 }
 
+// The first time, this downloads both add-ons.
+#[tauri::command]
+async fn set_quit_game(state: State<'_, Launcher>, config: Config, enabled: bool) -> Reply<()> {
+    let state = state.inner().clone();
+    async_runtime::spawn_blocking(move || change_mod(&state, || mods::quit_game::set(&config, enabled)))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 fn open_mods_folder(state: State<'_, Launcher>, config: Config, kind: String) -> Reply<()> {
     let dir = {
@@ -1117,6 +1126,7 @@ fn main() {
             open_mods_folder,
             toggle_vise,
             toggle_vise_item,
+            set_quit_game,
             mods::updates::link_mod,
             mods::updates::check_mod_update,
             open_link,

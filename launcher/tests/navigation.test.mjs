@@ -48,7 +48,7 @@ function fixture() {
     esc: String, tx: String, document: { querySelector: () => ({ focus: () => calls.push('focus row') }) },
     boot: { platform: { actions: ['benchmark'] } },
     tab: 'Play', subTab: 'Health', icons: {}, canvas, system, panes, frame, calls,
-    showPage: (name, smooth) => { state.shown = name + (smooth ? ' smoothly' : '') }, backToTop: () => calls.push('top'), positionProfileBar() {},
+    showPage: (name, smooth) => { state.shown = name + (smooth ? ' smoothly' : '') }, backToTop: () => calls.push('top'), positionProfileBar() {}, fixedPages: () => !!state.fixed, positionMarks: () => calls.push('marks'),
     playPage: page('play'), settingsPage: page('settings'), benchmarkPage: page('benchmark'), savesPage: page('saves'),
     modsPage: page('mods'), systemPage: page('system'), logsPage: page('logs'),
     pathStates: { dataDir: { state: 'ok' } },
@@ -141,6 +141,14 @@ test('the main menu scrolls to a page, keeps the section of System and reads wha
   s.selectTab('Play')
   s.selectTab('System')
   assert.deepEqual([s.tab, s.subTab], ['System', 'Health'], 'links go to the overview')
+})
+
+test('with fixed pages, a new page places its tab mark and fades in', () => {
+  const s = Object.assign(fixture(), { fixed: true })
+  s.openPage('Saves')
+  assert.deepEqual(s.calls.splice(0), ['saves', 'marks', 'fade'])
+  s.openPage('Saves')
+  assert.deepEqual(s.calls, [])
 })
 
 test('same-page and cross-page section selection show the panel named by Reset', async () => {

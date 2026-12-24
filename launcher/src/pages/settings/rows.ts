@@ -14,6 +14,7 @@ import { state } from '../../state'
 import { esc } from '../../ui'
 import { renderKeybindsTab } from '../keybinds'
 import { renderRemapNote, renderRemapRow } from '../remap'
+import { renderQuitGameRow } from '../quit-game'
 import { renderLauncherRows } from '../settings-launcher-rows'
 import { renderPresetRow, consoleField, renderConsoleProfileControl } from './presets'
 import type { Section } from './sections'
@@ -111,6 +112,7 @@ function fields(keys: string[], filtering = false): string {
     switch (key) {
       case 'preset': return renderPresetRow()
       case 'console': return renderLaunchFieldRow(consoleField, renderConsoleProfileControl())
+      case 'quitGame': return renderQuitGameRow()
       case 'experimental': return renderSubviewLink('experimental')
       case 'buttons': return renderSubviewLink('buttons')
       case 'shaderReplace': return renderPathSettingRow('shaderReplace')

@@ -9,27 +9,30 @@ registerHooks({
     return next(specifier, context)
   },
 })
-const { backToTop, pageAt, showPage, watchPages } = await import('../src/long-page.ts')
+const { backToTop, fixedPages, pageAt, setFixedPages, showPage, watchPages } = await import('../src/long-page.ts')
 
 /** A scroll area of 600 with pages below each other, as far as long-page.ts looks at it. */
-function setup(heights) {
-  const heard = {}, places = [], observers = {}
+function setup(heights, fixed = false) {
+  const heard = {}, places = [], observers = {}, stored = { 'vodka.fixedPages': fixed ? '1' : '0' }
+  const shown = name => canvas.dataset.pages !== 'fixed' || pages.find(page => page.dataset.page === name)?.current
   const canvas = {
     dataset: {}, clientHeight: 600, at: 0, isConnected: true, style: { setProperty() {} }, smooth: [],
     get scrollTop() { return this.at },
-    set scrollTop(value) { this.at = Math.max(0, Math.min(value, Object.values(heights).reduce((a, b) => a + b) - 600)) },
+    set scrollTop(value) { this.at = Math.max(0, Math.min(value, Object.keys(heights).filter(shown).reduce((sum, key) => sum + heights[key], 0) - 600)) },
     scrollTo({ top }) { this.smooth.push(top) },
     getBoundingClientRect: () => ({ top: 72 }),
     addEventListener(type, handler) { (heard[type] ??= []).push(handler) },
     querySelectorAll: () => pages,
   }
   const names = Object.keys(heights)
-  const top = name => names.slice(0, names.indexOf(name)).reduce((sum, key) => sum + heights[key], 0)
+  const top = name => names.slice(0, names.indexOf(name)).filter(shown).reduce((sum, key) => sum + heights[key], 0)
   const pages = names.map(name => ({
-    dataset: { page: name }, isConnected: true, closest() { return this },
+    dataset: { page: name }, isConnected: true, closest() { return this }, classList: { toggle(_, on) { this.page.current = on } },
     getBoundingClientRect: () => ({ top: 72 + top(name) - canvas.at }),
   }))
+  for (const page of pages) page.classList.page = page
   Object.assign(globalThis, {
+    localStorage: { getItem: key => stored[key] ?? null, setItem: (key, value) => { stored[key] = value } },
     document: { hidden: false, getElementById: id => id === 'canvas' ? canvas : pages.find(page => 'page-' + page.dataset.page === id) },
     window: { onscrollend: null, matchMedia: () => ({ matches: false }), clearTimeout() {}, setTimeout: () => 1 },
     ResizeObserver: class { constructor(run) { observers.size = run } observe() {} },
@@ -129,4 +132,27 @@ test('switching a section returns to the start of the page only from further dow
   s.scroll(400)
   backToTop()
   assert.equal(s.canvas.scrollTop, 400)
+})
+
+test('fixed pages show one at a time, and scrolling never leaves it', () => {
+  const s = setup(heights(), true)
+  assert.equal(s.canvas.dataset.pages, 'fixed')
+  assert.deepEqual(s.pages.filter(page => page.current).map(page => page.dataset.page), ['Play'])
+  showPage('Settings', true)
+  assert.deepEqual([s.canvas.scrollTop, s.canvas.smooth.length], [0, 0], 'the menu switches at once')
+  s.scroll(2200)
+  assert.deepEqual(s.places, [])
+  showPage('Saves')
+  assert.deepEqual(s.pages.filter(page => page.current).map(page => page.dataset.page), ['Saves'])
+  assert.equal(s.canvas.scrollTop, 0)
+})
+
+test('switching between both keeps the place in the page', () => {
+  const s = setup(heights())
+  s.scroll(1500)
+  setFixedPages(true)
+  assert.equal(fixedPages(), true)
+  assert.deepEqual([s.canvas.dataset.pages, s.canvas.scrollTop], ['fixed', 900])
+  setFixedPages(false)
+  assert.deepEqual([s.canvas.dataset.pages, s.canvas.scrollTop], ['long', 1500])
 })

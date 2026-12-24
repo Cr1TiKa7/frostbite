@@ -1,6 +1,7 @@
 import { pinKeys, type Pin } from '../../runner-settings'
 import { refreshDisplays } from '../../displays'
 import { flashSaved } from '../../feedback'
+import { fixedPages, setFixedPages } from '../../long-page'
 import { activeConsoleProfile, consoleProfileEdit } from '../../graphics-presets'
 import { clearTrimUndo } from '../../vram-fit'
 import { t } from '../../i18n'
@@ -11,6 +12,7 @@ import { applyUiScale, readUiScale, writeUiScale } from '../../scale'
 import { state } from '../../state'
 import { views } from '../../views'
 import { persistBindings, refreshBindings } from '../keybinds'
+import { setQuitGame } from '../quit-game'
 import { remapActionMoved, stageRemapReset } from '../remap'
 import { bindingDefaults, bindingChanged, resetBinding } from './bindings'
 import { settingsSections, type Section } from './sections'
@@ -34,6 +36,10 @@ export function changedSettings(sections: Section[]): Set<string> {
         if (readUiScale() !== 'auto') changed.add(key)
       } else if (key === 'rememberWindowState') {
         if (state.config.rememberWindowState === false) changed.add(key)
+      } else if (key === 'longPage') {
+        if (fixedPages()) changed.add(key)
+      } else if (key === 'quitGame') {
+        if (state.mods?.quitGame?.enabled) changed.add(key)
       } else if (key === 'bindings' || key === 'shaderReplace') {
         // Required install paths have no factory value. Optional overrides do.
         if (state.config.paths[key]) changed.add(key)
@@ -148,7 +154,9 @@ export async function resetSetting(key: string, hooks: ResetHooks): Promise<void
     await hooks.changePath(key, '')
     return
   }
-  if (key === 'rememberWindowState') {
+  if (key === 'quitGame') return setQuitGame(false)
+  if (key === 'longPage') setFixedPages(false)
+  else if (key === 'rememberWindowState') {
     await saveConfig(undefined, { key, value: true })
     flashSaved(t('Saved'))
   } else if (key === 'uiScale') {

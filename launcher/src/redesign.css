@@ -491,6 +491,15 @@
 #page-Settings > .pane {
   padding: 0;
 }
+/* Fixed pages: the menu switches between them, and each has the window to itself. */
+#canvas[data-pages='fixed'] .page:not(.current),
+[data-home='true'] #canvas[data-pages='fixed']:has(> #page-Play.current) > .after-play {
+  display: none;
+}
+#canvas[data-pages='fixed'] .after-play .page,
+[data-home='false'] #canvas[data-pages='fixed'] #page-Play {
+  min-height: calc(var(--view, 100%) - var(--bar));
+}
 /* The sections of a page stay in reach while it scrolls by. */
 .page .tabs {
   position: sticky;

@@ -53,7 +53,7 @@ import {
   resolveEffectiveTokens,
 } from './palette'
 import { fadeIn } from './fade'
-import { backToTop, showPage, watchPages } from './long-page'
+import { backToTop, fixedPages, showPage, watchPages } from './long-page'
 import { changePath, pickPath, refreshReady } from './paths'
 import { refreshSettings, saveConfig, scheduleColorSave } from './persistence'
 import {
@@ -651,6 +651,7 @@ function selectTab(destination: string, focus = false, smooth = false): void {
 
 function goTo(next: Tab, sub: string, focus: boolean, smooth: boolean): void {
   const switched = sub !== state.subTab
+  const turned = fixedPages() && primaryTab() !== (next === 'Logs' || next === 'Benchmark' ? 'System' : next)
   if (state.tab !== next || switched) {
     state.subTab = sub
     state.tab = next
@@ -672,6 +673,11 @@ function goTo(next: Tab, sub: string, focus: boolean, smooth: boolean): void {
     if (state.tab === 'Mods') void refreshMods()
   }
   showPage(primaryTab(), smooth)
+  if (turned) {
+    // The tabs of a page that was not shown have no size to place their mark by.
+    positionMarks()
+    fadePage()
+  }
   if (focus) el('tab-' + primaryTab())?.focus()
 }
 
@@ -1210,6 +1216,7 @@ connectViews({
   drawSettingsTabContent,
   syncSettingsCounts,
   refreshSettingsViewPreservingFocus,
+  refreshMods,
 })
 
 export {

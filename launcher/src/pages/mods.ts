@@ -7,6 +7,7 @@ import { saveConfig } from '../persistence'
 import { el, profileEditBlocked, tx } from '../render'
 import { state } from '../state'
 import { type Page, views } from '../views'
+import { redrawQuitGame } from './quit-game'
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 import { confirmAction } from '../confirm'
@@ -32,6 +33,7 @@ async function refreshMods(): Promise<void> {
     if (id !== state.modsRequest || root !== state.config.paths.larpExe || extra !== state.config.paths.modsDir) return
     state.mods = next
     views.renderPane('Mods')
+    redrawQuitGame()
   } catch (error) {
     if (id === state.modsRequest && state.tab === 'Mods') setNotice(error, true)
   }

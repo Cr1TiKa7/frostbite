@@ -21,6 +21,7 @@ type Views = {
   drawSettingsTabContent(): void
   syncSettingsCounts(): void
   refreshSettingsViewPreservingFocus(): void
+  refreshMods(): Promise<void>
 }
 
 let views: Views

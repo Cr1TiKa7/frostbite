@@ -210,7 +210,8 @@ function defaultText(row: HTMLElement, key: string): string {
       ? bindingDefaults[key as keyof typeof bindingDefaults]
       : undefined
   if (typeof value === 'boolean') return switchLabels(key)[Number(value)]
-  if (key === 'rememberWindowState') return t('On')
+  if (key === 'rememberWindowState' || key === 'longPage') return t('On')
+  if (key === 'quitGame') return t('Off')
   if (key.startsWith('pad:')) return remapDefaultName(key)
   if (key === 'theme') return t('Sunset')
   if (key === 'preset') return t('Balanced')

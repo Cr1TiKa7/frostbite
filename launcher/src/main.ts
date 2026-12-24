@@ -21,6 +21,8 @@ import {
 import { appendLogs, refreshLogs, setAutoScroll, showProcessResult } from './pages/logs'
 import { cancelRemapCapture, resetRemapAction, startRemapCapture } from './pages/remap'
 import { changeMods, refreshMods, setMod } from './pages/mods'
+import { setQuitGame } from './pages/quit-game'
+import { setFixedPages } from './long-page'
 import {
   ingestLogMetrics,
   resetLiveMetrics,
@@ -294,6 +296,12 @@ function wireEvents(): void {
         if (state.changedOnly) drawSettingsTabContent()
         else syncSettingsCounts()
       })
+    } else if (target.dataset.launcher === 'longPage' && target instanceof HTMLInputElement) {
+      setFixedPages(!target.checked)
+      if (state.changedOnly) drawSettingsTabContent()
+      else syncSettingsCounts()
+    } else if (target.dataset.launcher === 'quitGame' && target instanceof HTMLInputElement) {
+      void setQuitGame(target.checked)
     } else if (target.dataset.kbRange && state.changedOnly) {
       drawSettingsTabContent()
     } else if (target.dataset.launcherLanguage) {

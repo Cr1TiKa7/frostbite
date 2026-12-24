@@ -822,6 +822,7 @@ fn isolate_mods(runner: &mut Command, mods: &Path) {
     runner
         .env("LARP_MODS_DIR", mods)
         .env("LARP_MODS_DIR_ONLY", "1")
+        .env("VISE_XINPUT_NO_BOOTSTRAP", "1")
         .env_remove("LARP_NO_MODS");
 }
 
@@ -855,6 +856,7 @@ mod tests {
         isolate_mods(&mut runner, Path::new("benchmark-mods"));
         assert_eq!(env_value(&runner, "LARP_MODS_DIR"), Some("benchmark-mods"));
         assert_eq!(env_value(&runner, "LARP_MODS_DIR_ONLY"), Some("1"));
+        assert_eq!(env_value(&runner, "VISE_XINPUT_NO_BOOTSTRAP"), Some("1"));
         assert!(
             runner
                 .get_envs()

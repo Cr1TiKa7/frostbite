@@ -1,6 +1,7 @@
 // All main pages lie below each other in one scroll area, so the reader can go
 // from one to the next without a stop. This module knows which page the reader is
 // in, takes the main menu to a page, and keeps the place while other pages change.
+// Players who prefer separate pages can show just the current one.
 import { el } from './render'
 import type { Tab } from './types'
 
@@ -20,6 +21,12 @@ let past = 0
 let gliding = false
 let glideTimer: number | undefined
 let entered: (page: Tab) => void = () => {}
+
+const FIXED_KEY = 'vodka.fixedPages'
+
+export function fixedPages(): boolean {
+  try { return localStorage.getItem(FIXED_KEY) === '1' } catch { return false }
+}
 
 const pageOf = (name: Tab) => el('page-' + name)
 const canvasNow = () => el('canvas')
@@ -55,6 +62,7 @@ function follow(): void {
   if (!canvas || !here?.isConnected || gliding) return
   past = canvas.scrollTop - hereTop
   settle()
+  if (fixedPages()) return
   // A short page that the menu opened stays the current one until the reader scrolls.
   if (Math.abs(past) < 2) return
   const pages = [...canvas.querySelectorAll<HTMLElement>('[data-page]')]
@@ -79,9 +87,10 @@ export function showPage(name: Tab, smooth = false): void {
   if (!canvas || !page) return
   window.clearTimeout(glideTimer)
   here = page
+  markHere(canvas)
   hereTop = topOf(page, canvas)
   past = 0
-  gliding = smooth && 'onscrollend' in window && Math.abs(canvas.scrollTop - hereTop) > 1 &&
+  gliding = smooth && !fixedPages() && 'onscrollend' in window && Math.abs(canvas.scrollTop - hereTop) > 1 &&
     !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!gliding) {
     canvas.scrollTop = hereTop
@@ -89,6 +98,24 @@ export function showPage(name: Tab, smooth = false): void {
   }
   canvas.scrollTo({ top: hereTop, behavior: 'smooth' })
   glideTimer = window.setTimeout(arrive, 1500)
+}
+
+/** With fixed pages, only the marked one is shown. redesign.css does the rest. */
+function markHere(canvas: HTMLElement): void {
+  canvas.dataset.pages = fixedPages() ? 'fixed' : 'long'
+  for (const page of canvas.querySelectorAll('[data-page]')) page.classList.toggle('current', page === here)
+}
+
+export function setFixedPages(on: boolean): void {
+  try { localStorage.setItem(FIXED_KEY, on ? '1' : '0') } catch { /* This session only shows the default. */ }
+  const canvas = canvasNow()
+  if (!canvas || !here) return
+  // The switch itself stays under the pointer.
+  const at = canvas.scrollTop - topOf(here, canvas)
+  gliding = false
+  markHere(canvas)
+  canvas.scrollTop = topOf(here, canvas) + at
+  remember(canvas)
 }
 
 /** Show the start of the current page again if the reader is past it. */
@@ -103,6 +130,7 @@ export function backToTop(): void {
 export function watchPages(start: Tab, onEnter: (page: Tab) => void): void {
   const canvas = canvasNow()!
   here = pageOf(start)!
+  markHere(canvas)
   gliding = false
   entered = onEnter
   remember(canvas)
