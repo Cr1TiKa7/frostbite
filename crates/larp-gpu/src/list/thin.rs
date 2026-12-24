@@ -75,11 +75,8 @@ pub(crate) fn on() -> bool {
         let asked = std::env::var("LARP_DEFER_LISTS").ok().map(|v| v.trim().to_ascii_lowercase());
         let auto = asked.as_deref() == Some("auto");
         // Default ON in VODKA (benchmarked +6.8% city FPS, 100% GPU util); opt out via `LARP_DEFER_LISTS=0`/`off`.
-        let enabled = match asked.as_deref() {
-            Some("0" | "off" | "false" | "no") => false,
-            _ => true,
-        };
-        if !enabled {
+        if let Some(line) = switched_off(asked.as_deref()) {
+            tracing::info!("{line}");
             return false;
         }
         // Asked for but no host device yet: said, so a tester does not take a run without it
@@ -92,6 +89,31 @@ pub(crate) fn on() -> bool {
         start();
         true
     })
+}
+
+/// The log line for a run whose `LARP_DEFER_LISTS` (lower case) turns
+/// deferred lists off, `None` when they stay on. Said, since the line
+/// [`start`] logs names `LARP_DEFER_LISTS=1` whatever was asked for: without
+/// this one a tester cannot tell `0` arrived.
+fn switched_off(asked: Option<&str>) -> Option<String> {
+    let value = asked.filter(|v| matches!(*v, "0" | "off" | "false" | "no"))?;
+    Some(format!("deferred lists: off (LARP_DEFER_LISTS={value}), list calls are recorded on the title's own threads"))
+}
+
+#[cfg(test)]
+mod switch_tests {
+    use super::switched_off;
+
+    #[test]
+    fn a_run_without_deferred_lists_says_so() {
+        for off in ["0", "off", "false", "no"] {
+            let line = switched_off(Some(off)).expect("turned off");
+            assert!(line.starts_with("deferred lists: off") && line.contains(&format!("LARP_DEFER_LISTS={off})")), "{line}");
+        }
+        for on in [None, Some(""), Some("1"), Some("auto"), Some("on")] {
+            assert_eq!(switched_off(on), None, "{on:?}");
+        }
+    }
 }
 
 mod adapt;
