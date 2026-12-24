@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 - Smooth pages
+
+- The launcher's pages slide into each other when you scroll or use the menu. Before, the next page replaced the last one at once.
+- A page turns sooner after you reach its end.
+
 ## 1.0.0 - Vodka Continued
 
 The original VODKA project has shut down. This is the first release under the new name. The [README](README.md) lists everything that differs from the original.

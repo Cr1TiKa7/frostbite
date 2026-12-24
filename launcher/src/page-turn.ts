@@ -1,13 +1,15 @@
 // The wheel moves through the main pages as if they were one long page, and
 // the items of a page fade in when it opens.
 
-/** Long enough that the roll that reaches the end of a page does not also turn it. */
-const REST_MS = 450
+/** A short stop at the end of a long page, so that it does not turn unnoticed. */
+const REST_MS = 220
+/** How long a page that has nothing to scroll stays at least. */
+const STAY_MS = 650
 /** One notch of a mouse wheel. Touchpads add up smaller steps. */
 const NOTCH = 80
 
-/** The rest of the roll that turned a page must not scroll the new one. */
-const HOLD_MS = 300
+/** Until the new page is in place, the rest of the roll does not scroll it. */
+const HOLD_MS = 340
 
 /** Decides when wheel movement at the end of a page turns to the next one. */
 export class PageTurn {
@@ -36,13 +38,13 @@ export class PageTurn {
       this.gliding = true
       return 0
     }
-    if (this.gliding || now - this.busy < REST_MS) return 0
+    if (this.gliding || now - this.busy < REST_MS || now - this.turned < STAY_MS) return 0
     if (pause > 300 || Math.sign(this.sum) !== Math.sign(delta)) this.sum = 0
     this.sum += delta
     if (Math.abs(this.sum) < NOTCH) return 0
     const turn = this.sum > 0 ? 1 : -1
     this.sum = 0
-    this.busy = this.turned = now
+    this.turned = now
     this.gliding = true
     return turn
   }
@@ -55,6 +57,29 @@ export function canScroll(target: Element | null, root: Element, delta: number):
     if (room > 1 && /auto|scroll/.test(getComputedStyle(node).overflowY)) return true
   }
   return false
+}
+
+let sliding: ViewTransition | undefined
+
+/**
+ * Change the page while the old one moves out of the way and the new one follows,
+ * as if both were parts of one long page. `down` is the way the reader goes.
+ * The movement itself is in redesign.css.
+ */
+export function slide(down: boolean, change: () => void): void {
+  if (!document.startViewTransition || document.hidden ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) return change()
+  sliding?.skipTransition()
+  const root = document.documentElement
+  root.dataset.turn = down ? 'down' : 'up'
+  const turn = sliding = document.startViewTransition(change)
+  // Skipped by a newer one, or by a window that is no longer visible.
+  turn.ready.catch(() => {})
+  void turn.finished.finally(() => {
+    if (sliding !== turn) return
+    sliding = undefined
+    delete root.dataset.turn
+  })
 }
 
 const FADE_MS = 180

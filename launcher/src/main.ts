@@ -77,7 +77,7 @@ import {
   redrawFilteredSettings,
   renderPane,
   runAction,
-  selectTab, navigate, selectSub, fadePage,
+  selectTab, navigate, selectSub, fadePage, openPage,
   setPaletteOpen,
   startBootSplash,
   syncWindowMaxState,
@@ -99,6 +99,7 @@ import {
   type ProcessKind,
   type RuntimeProgress,
   type SettingsTab,
+  type Tab,
   type UpdateProgress,
 } from './types'
 import { navigationIndex } from './ui'
@@ -176,7 +177,8 @@ function wireEvents(): void {
       } else if (button.dataset.tab) {
         state.capturingBind = null
         state.capturingRemap = null
-        selectTab(button.dataset.tab, button.getAttribute('role') !== 'tab')
+        if (button.getAttribute('role') === 'tab') openPage(button.dataset.tab as Tab)
+        else selectTab(button.dataset.tab, true)
       } else if (button.dataset.onboard) {
         await runFirstRunAction(button, pickPath, launchProcess)
       } else if (button.dataset.shortcut) {

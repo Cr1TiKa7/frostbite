@@ -1934,6 +1934,90 @@
   font: 500 14px/1.4 var(--font-sans);
 }
 
+/* ---------------------------------------------------------- page changes */
+/* page-turn.ts sets data-turn while a page moves. Only then do the parts get
+ * names, in the order they lie on top of each other. The menu stays in place. */
+:root[data-turn] {
+  view-transition-name: none;
+}
+[data-turn] .scene { view-transition-name: sky; }
+[data-turn] #page-title { view-transition-name: page-title; }
+[data-turn] #section-tabs { view-transition-name: section-tabs; }
+[data-turn] #canvas { view-transition-name: page; }
+[data-turn] .actionbar { view-transition-name: footer; }
+[data-turn] .top { view-transition-name: menu; }
+[data-turn] .titlebar { view-transition-name: window-buttons; }
+::view-transition {
+  /* The new page takes clicks and the wheel at once. */
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.3, 0.75, 0.25, 1);
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.3, 0.75, 0.25, 1);
+  mix-blend-mode: normal;
+}
+:root[data-turn='down'] { --leave: -100%; --enter: 100%; }
+:root[data-turn='up'] { --leave: 100%; --enter: -100%; }
+@keyframes page-leave {
+  to { transform: translateY(var(--leave)); }
+}
+@keyframes page-enter {
+  from { transform: translateY(var(--enter)); }
+}
+@keyframes part-leave {
+  to { opacity: 0; transform: translateY(calc(var(--leave) * 0.6)); }
+}
+@keyframes part-enter {
+  from { opacity: 0; transform: translateY(calc(var(--enter) * 0.6)); }
+}
+::view-transition-group(page),
+::view-transition-group(sky) {
+  overflow: clip;
+}
+::view-transition-old(page) { animation-name: page-leave; }
+::view-transition-new(page) { animation-name: page-enter; }
+::view-transition-old(page-title),
+::view-transition-old(section-tabs) { animation-name: part-leave; }
+::view-transition-new(page-title),
+::view-transition-new(section-tabs) { animation-name: part-enter; }
+::view-transition-old(footer) { animation: none; opacity: 0; }
+::view-transition-new(footer) { animation: none; opacity: 1; }
+/* Both footers end at the window's lower edge. */
+::view-transition-old(footer),
+::view-transition-new(footer) { inset-block: auto 0; }
+/* The heading and the Play button lie on the sky, so they go up and come down with it. */
+@keyframes view-leaves {
+  55%, to { opacity: 0; }
+  to { transform: translateY(calc(-1 * var(--sky-travel, 420px))); }
+}
+@keyframes view-returns {
+  from { opacity: 0; transform: translateY(calc(-1 * var(--sky-travel, 420px))); }
+  40% { opacity: 0; }
+}
+@keyframes bar-enters { from { transform: translateY(100%); } }
+@keyframes bar-leaves { to { transform: translateY(100%); } }
+:root[data-view]::view-transition-group(footer) { animation-name: none; }
+:root[data-view='leaves']::view-transition-old(footer) { animation: view-leaves 420ms cubic-bezier(0.3, 0.75, 0.25, 1) both; opacity: 1; }
+:root[data-view='leaves']::view-transition-new(footer) { animation: bar-enters 420ms cubic-bezier(0.3, 0.75, 0.25, 1) both; }
+:root[data-view='returns']::view-transition-old(footer) { animation: bar-leaves 420ms cubic-bezier(0.3, 0.75, 0.25, 1) both; opacity: 1; }
+:root[data-view='returns']::view-transition-new(footer) { animation: view-returns 420ms cubic-bezier(0.3, 0.75, 0.25, 1) both; }
+/* The bay rises out of the window and comes back down, instead of being squeezed. */
+::view-transition-old(sky),
+::view-transition-new(sky) {
+  height: 100%;
+  object-fit: none;
+  object-position: 50% 100%;
+}
+::view-transition-old(menu),
+::view-transition-old(window-buttons) { animation: none; opacity: 0; }
+::view-transition-new(menu),
+::view-transition-new(window-buttons) { animation: none; opacity: 1; }
+
 /* --------------------------------------------------------- small windows */
 @media (max-width: 1000px) {
   .tab-track {

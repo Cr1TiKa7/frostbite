@@ -52,7 +52,7 @@ import {
   normalizeHex,
   resolveEffectiveTokens,
 } from './palette'
-import { PageTurn, canScroll, fadeIn } from './page-turn'
+import { PageTurn, canScroll, fadeIn, slide } from './page-turn'
 import { changePath, pickPath, refreshReady } from './paths'
 import { scene } from './scene'
 import { refreshSettings, saveConfig, scheduleColorSave } from './persistence'
@@ -499,7 +499,7 @@ function updateHints(): void {
 export function navigate(event: KeyboardEvent): boolean {
   if (event.isComposing || event.altKey || state.editingProfile) return false
   if (event.ctrlKey && /^[1-5]$/.test(event.key)) {
-    selectTab(primary[Number(event.key) - 1], true)
+    openPage(primary[Number(event.key) - 1], true)
   } else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && /^[qe]$/i.test(event.key) &&
       !(event.target as Element).closest('input:not([type=range],[type=checkbox]), textarea, select, :is([contenteditable], :popover-open)')) {
     const items = [...document.querySelectorAll<HTMLButtonElement>('.tab-track [role=tab]')]
@@ -673,13 +673,13 @@ function selectTab(destination: string, focus = false): void {
   }
 }
 
-/** `moved` is how far the main menu went. The items come from that side. */
+/** `moved` is how far the main menu went. The items come from that side, unless the page itself slides in. */
 export function fadePage(moved: number): void {
   const home = el('app-frame')?.dataset.home === 'true'
   fadeIn([
     moved ? el('page-title') : null, el('pane'),
     ...(home ? ['foot-status', 'home-facts'].map(id => el(id)) : []),
-  ], moved < 0 ? -1 : 1)
+  ], document.documentElement.dataset.turn ? 0 : moved < 0 ? -1 : 1)
 }
 
 const pageTurn = new PageTurn()
@@ -689,7 +689,7 @@ function turnPage(event: WheelEvent): void {
   if (event.defaultPrevented || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey ||
       !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
   if (state.editingProfile || state.paletteOpen || document.querySelector('dialog[open], :popover-open')) return
-  const frame = event.currentTarget as Element
+  const frame = el('app-frame')!
   const delta = event.deltaMode === 0 ? event.deltaY : event.deltaY * 40
   const scroller = el('settings-scroll') ?? el('canvas')
   const scrolls = [event.target as Element, scroller].some(node => canScroll(node, frame, delta))
@@ -699,9 +699,30 @@ function turnPage(event: WheelEvent): void {
   const next = primary[primary.indexOf(primaryTab()) + turn]
   if (!next) return
   event.preventDefault()
-  selectTab(next)
-  // Going back continues from the end of the page before.
-  if (turn < 0) for (const id of ['canvas', 'settings-scroll']) el(id)?.scrollTo(0, 1e6)
+  slideTo(next, () => {
+    // Going back continues from the end of the page before.
+    if (turn < 0) for (const id of ['canvas', 'settings-scroll']) el(id)?.scrollTo(0, 1e6)
+  })
+}
+
+function slideTo(next: Tab, then: () => void, focus = false): void {
+  const [from, to] = [primaryTab(), next].map(tab => primary.indexOf(tab))
+  // The view on Play moves with the page. Between the others the footer stays.
+  const view = document.documentElement.dataset
+  if (el('app-frame')!.dataset.home === 'true') view.view = 'leaves'
+  else if (next === 'Play' && !state.firstRunPending) view.view = 'returns'
+  else delete view.view
+  slide(to > from, () => {
+    selectTab(next, focus)
+    fitShell()
+    then()
+  })
+}
+
+/** The main menu and its shortcuts. Links elsewhere need the page at once. */
+export function openPage(name: Tab, focus = false): void {
+  if (name === primaryTab()) selectTab(name, focus)
+  else slideTo(name, () => {}, focus)
 }
 
 export function redrawFilteredSettings(): void {
@@ -1050,8 +1071,12 @@ function fitScene(): void {
   const facts = el('home-facts')
   const frame = el('app-frame')
   if (!facts?.offsetHeight || !frame) return
-  const below = frame.getBoundingClientRect().bottom - facts.getBoundingClientRect().top
-  frame.style.setProperty('--below-scene', Math.round(below) + 'px')
+  const { bottom, height } = frame.getBoundingClientRect()
+  const below = Math.round(bottom - facts.getBoundingClientRect().top)
+  frame.style.setProperty('--below-scene', below + 'px')
+  // How far the lower edge of the sky moves when another page opens.
+  const strip = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--strip')) || 0
+  document.documentElement.style.setProperty('--sky-travel', Math.max(0, Math.round(height - below - strip)) + 'px')
 }
 
 function fitShell(): void {
