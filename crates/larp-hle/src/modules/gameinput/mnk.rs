@@ -1260,26 +1260,41 @@ fn parse_at_startup(file: &str) -> Result<Bindings, String> {
         Ok(b) => return Ok(b),
         Err(error) => error,
     };
-    let mut kept = String::new();
     for (i, line) in file.trim_start_matches('\u{FEFF}').lines().enumerate() {
-        if decode_bindings(line).is_ok() {
-            kept.push_str(line);
-        } else {
-            let (out, input) = line.split('#').next().and_then(|l| l.split_once('=')).unwrap_or((line, ""));
+        if decode_bindings(line).is_err() {
+            let out = line.split(['#', '=']).next().unwrap_or("");
             if out.trim().eq_ignore_ascii_case("Enabled") {
                 return Err(error);
             }
-            let keys: Vec<_> = input.split(',').filter(|k| key(k).is_some()).collect();
-            let readable = format!("{out}={}", keys.join(","));
-            // Only actions take key lists. Never shorten another setting's value.
-            if !keys.is_empty() && matches!(decode_bindings(&readable), Ok((_, true, _))) {
-                kept.push_str(&readable);
-            }
             tracing::warn!(line = i + 1, text = line.trim(), "bindings.ini: ignoring what does not read on this line");
         }
-        kept.push('\n');
     }
-    parse(&kept)
+    parse(&readable_lines(file))
+}
+
+/// `file` with each unreadable line turned into a comment, followed by the
+/// keys of its list that do read.
+fn readable_lines(file: &str) -> String {
+    let eol = if file.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut kept = String::new();
+    for line in file.trim_start_matches('\u{FEFF}').lines() {
+        if decode_bindings(line).is_ok() {
+            kept.push_str(line);
+        } else {
+            kept.push_str("# ");
+            kept.push_str(line);
+            let (out, input) = line.split('#').next().and_then(|l| l.split_once('=')).unwrap_or((line, ""));
+            let keys: Vec<_> = input.split(',').map(str::trim).filter(|k| key(k).is_some()).collect();
+            let readable = format!("{} = {}", out.trim(), keys.join(", "));
+            // Only actions take key lists. Never shorten another setting's value.
+            if !keys.is_empty() && matches!(decode_bindings(&readable), Ok((_, true, _))) {
+                kept.push_str(eol);
+                kept.push_str(&readable);
+            }
+        }
+        kept.push_str(eol);
+    }
+    kept
 }
 
 impl Bindings {
@@ -1924,9 +1939,19 @@ fn save_edit(edit: impl FnOnce(&str) -> Result<String, String>) -> Result<PathBu
     let mut raw = live.raw_text.lock().unwrap_or_else(|e| e.into_inner());
     let previous = crate::settings::read_ini(&live.path).map_err(|e| e.to_string())?;
     let disk = previous.as_deref().unwrap_or(&raw);
+    let unchanged = disk == *raw;
+    // Startup ran without the unreadable lines of this file. Save it the way
+    // it was read, or one such line would refuse every edit made in game.
+    let readable;
+    let disk = if unchanged && decode_bindings(disk).is_err() {
+        readable = readable_lines(disk);
+        &readable
+    } else {
+        disk
+    };
     // Only expand the unchanged settings-only file that was loaded at boot.
     // An external editor may currently be writing a different, incomplete map.
-    let text = if disk == *raw && matches!(decode_bindings(disk), Ok((_, false, _))) {
+    let text = if unchanged && matches!(decode_bindings(disk), Ok((_, false, _))) {
         edit(&with_default_keys(disk))?
     } else {
         edit(disk)?
@@ -4141,6 +4166,12 @@ pub(crate) mod tests {
         // A live edit still keeps the previous map.
         assert!(parse_bindings(file, true).is_err());
 
+        // What the next save writes: the same map, and nothing the player typed is lost.
+        let kept = readable_lines(&file.replace('\n', "\r\n"));
+        assert_eq!(kept, "NativeAim = 0\r\n# MoveUp = I, F13 # forward\r\nMoveUp = I\r\n# A = F13\r\nB = C\r\n\
+            # Sensitivity = fast, 2\r\n# noise\r\n");
+        assert_eq!(parse_bindings(&kept, true).unwrap().axes[5], [b'I']);
+
         // Nothing usable left: the default keys, as for a file without actions.
         assert_eq!(parse_at_startup("A = F13").unwrap().axes[5], [b'W']);
         // Never turn input on against a file that says, or may say, off.
@@ -4278,6 +4309,13 @@ pub(crate) mod tests {
         assert_eq!(path.parent(), Some(std::env::temp_dir().as_path()));
         let forward = || load_bindings().unwrap().axes[5].clone();
         assert_eq!(forward(), vec![b'W']);
+        // The line startup left out must not block every later save. It stays
+        // in the file as a comment, and an unreadable new edit is still refused.
+        set_aim_sensitivity(0.0013).unwrap();
+        assert_eq!(aim_sensitivity(), 0.0013);
+        assert_eq!(forward(), vec![b'W']);
+        let saved = "MoveUp = W\n# A = F13\nAimSensitivity = 0.0013\n";
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), saved);
         std::fs::write(&path, "MoveUp = bogus\n").unwrap();
         std::thread::sleep(Duration::from_millis(800));
         assert_eq!(forward(), vec![b'W']);
