@@ -565,6 +565,7 @@ export default {
   "The game may have timed out waiting for a frame or shader compilation.": "Game có thể đã hết thời gian chờ khung hình hoặc quá trình biên dịch shader.",
   "The game or one of its components could not handle a C++ exception.": "Game hoặc một trong các thành phần của game không xử lý được ngoại lệ C++.",
   "Windows lost the drive with the game files while the game was running. Restart the PC, then check the drive's connection, temperature and firmware.": "Windows đã mất kết nối với ổ đĩa chứa tệp game khi game đang chạy. Hãy khởi động lại PC, rồi kiểm tra kết nối, nhiệt độ và firmware của ổ đĩa.",
+  "The crash occurred in the Direct3D 12 runtime (D3D12Core.dll).": "Sự cố xảy ra trong runtime Direct3D 12 (D3D12Core.dll).",
   "The game repeatedly failed to read an archive.": "Game liên tục không đọc được một kho lưu trữ.",
   "The game stopped at a breakpoint or a failed internal check.": "Game đã dừng tại một điểm ngắt hoặc một phép kiểm tra nội bộ thất bại.",
   "The game tried to access invalid memory. The cause is unknown.": "Game cố truy cập vùng nhớ không hợp lệ. Chưa rõ nguyên nhân.",

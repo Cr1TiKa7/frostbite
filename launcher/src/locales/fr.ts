@@ -534,6 +534,7 @@ export default {
   "If the game still crashes, try disabling Frame Generation.": "Si le jeu plante encore, essayez de désactiver la génération d’images.",
   "The crash occurred in a graphics driver or frame generation component.": "Le plantage s’est produit dans un pilote graphique ou un composant de génération d’images.",
   "The crash occurred in the AMD shader compiler.": "Le compilateur de shaders AMD a planté.",
+  "The crash occurred in the Direct3D 12 runtime (D3D12Core.dll).": "Le plantage s’est produit dans le runtime Direct3D 12 (D3D12Core.dll).",
   "The game closed unexpectedly. The exit code alone does not explain why.": "Le jeu s’est fermé de façon inattendue. Le code de sortie seul n’en indique pas la cause.",
   "The game could not start its HTTP client (libHttpClient.GDK.dll!HCInitialize).": "Le jeu n’a pas pu lancer son client HTTP (libHttpClient.GDK.dll!HCInitialize).",
   "The game could not use hardware ray tracing.": "Le jeu n’a pas pu utiliser le ray tracing matériel.",

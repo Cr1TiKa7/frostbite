@@ -572,6 +572,7 @@ export default {
   "If the game still crashes, try disabling Frame Generation.": "Falls das Spiel weiter abstürzt, deaktiviere testweise die Frame-Generierung.",
   "The crash occurred in a graphics driver or frame generation component.": "Der Absturz trat im Grafiktreiber oder in einer Komponente zur Frame-Generierung auf.",
   "The crash occurred in the AMD shader compiler.": "Der AMD-Shader-Compiler ist abgestürzt.",
+  "The crash occurred in the Direct3D 12 runtime (D3D12Core.dll).": "Der Absturz trat in der Direct3D-12-Laufzeit (D3D12Core.dll) auf.",
   "The game closed unexpectedly. The exit code alone does not explain why.": "Das Spiel wurde unerwartet beendet. Der Exitcode allein erklärt die Ursache nicht.",
   "The game could not start its HTTP client (libHttpClient.GDK.dll!HCInitialize).": "Das Spiel konnte den HTTP-Client nicht starten (libHttpClient.GDK.dll!HCInitialize).",
   "The game could not use hardware ray tracing.": "Das Spiel konnte kein Hardware-Raytracing nutzen.",

@@ -190,7 +190,7 @@ pub(super) fn diagnose_exit(
 
 /// The Play cards that only say where the game crashed. An unstable CPU or RAM
 /// can crash it at any place, in the GPU driver too.
-const HARDWARE_CRASHES: [&str; 4] = ["access", "instruction", "amd-compiler", "frame-gen"];
+const HARDWARE_CRASHES: [&str; 5] = ["access", "instruction", "amd-compiler", "frame-gen", "d3d12core"];
 
 /// An access violation or illegal instruction within a day of WHEA-Logger CPU
 /// or RAM errors can come from unstable hardware (skuza-oss/vodka#3505 on GitHub).
@@ -444,6 +444,10 @@ pub(super) fn diagnose_run(
         (name.starts_with("larp-image-") && name.ends_with(".dll")).then_some(offset)
     });
     match hex {
+        0xC000_0374 => format!(
+            "{} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.",
+            kind.label()
+        ),
         0xC000_001D => {
             let location = site
                 .map(|(name, offset)| format!(" at {name}+0x{offset:x}"))
@@ -462,6 +466,18 @@ pub(super) fn diagnose_run(
             } else {
                 "Shader preparation crashed (0xC0000005). Click Prepare Shaders again: finished shaders are kept, so it continues where it stopped. If it keeps crashing, update your GPU driver, set your Windows pagefile to System Managed, and close other heavy apps."
             }.into()
+        }
+        0xC000_0005 if module == "d3d12core.dll" => {
+            let offset = site.map_or(0, |(_, offset)| offset);
+            let details = if crate::platform::WRAPPED {
+                "Include the runner and vkd3d-proton versions."
+            } else {
+                "Include the graphics driver version."
+            };
+            format!(
+                "{} stopped on an access violation in d3d12core.dll+0x{offset:x} (0xC0000005). Share launcher.log and crashes.log. {details}",
+                kind.label()
+            )
         }
         0xC000_0005 => {
             if matches!(game_offset, Some(0x2215c35 | 0x23cf683)) {
@@ -618,6 +634,25 @@ fn reported_code(tail: &str) -> Option<i32> {
     (token.len() == 8)
         .then(|| u32::from_str_radix(token, 16).ok().map(|c| c as i32))
         .flatten()
+}
+
+#[cfg(test)]
+#[test]
+fn heap_corruption_and_d3d12core_faults_have_their_own_messages() {
+    let tail = "larp: unhandled exception 0xc0000005 at D3D12Core.dll+0x1d36be (read 0x8)";
+    for kind in [Kind::Play, Kind::Shaders] {
+        let heap = diagnose_run(kind, Some(0xC000_0374_u32 as i32), None, "");
+        assert!(heap.contains("heap corruption") && heap.contains(kind.label()));
+    }
+    let code = Some(0xC000_0005_u32 as i32);
+    let fault = diagnose_run(Kind::Play, code, None, tail);
+    assert!(fault.contains("d3d12core.dll+0x1d36be"));
+    assert!(!fault.contains("frame generation"));
+    // Preparation keeps its advice to resume.
+    assert!(diagnose_run(Kind::Shaders, code, None, tail).contains("Click Prepare Shaders again"));
+    // A stack frame is not the place of the fault.
+    let stack = diagnose_run(Kind::Play, code, None, "#0 d3d12core.dll+0x1d36be");
+    assert!(!stack.contains("d3d12core.dll"));
 }
 
 #[cfg(test)]

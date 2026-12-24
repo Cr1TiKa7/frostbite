@@ -531,6 +531,7 @@ export default {
   "If the game still crashes, try disabling Frame Generation.": "それでもクラッシュする場合は、フレーム生成を無効にしてみてください。",
   "The crash occurred in a graphics driver or frame generation component.": "グラフィックスドライバーまたはフレーム生成コンポーネントでクラッシュが発生しました。",
   "The crash occurred in the AMD shader compiler.": "AMD シェーダーコンパイラーでクラッシュが発生しました。",
+  "The crash occurred in the Direct3D 12 runtime (D3D12Core.dll).": "Direct3D 12 ランタイム (D3D12Core.dll) でクラッシュが発生しました。",
   "The game closed unexpectedly. The exit code alone does not explain why.": "ゲームが予期せず終了しました。終了コードだけでは原因がわかりません。",
   "The game could not start its HTTP client (libHttpClient.GDK.dll!HCInitialize).": "ゲームが HTTP クライアントを開始できませんでした (libHttpClient.GDK.dll!HCInitialize)。",
   "The game could not use hardware ray tracing.": "ゲームがハードウェア レイトレーシングを使用できませんでした。",

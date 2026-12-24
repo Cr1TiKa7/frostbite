@@ -538,6 +538,7 @@ export default {
   "If the game still crashes, try disabling Frame Generation.": "如果遊戲仍然當機，請嘗試關閉畫格生成。",
   "The crash occurred in a graphics driver or frame generation component.": "當機發生在顯示卡驅動程式或影格生成元件中。",
   "The crash occurred in the AMD shader compiler.": "AMD 著色器編譯器當機。",
+  "The crash occurred in the Direct3D 12 runtime (D3D12Core.dll).": "當機發生在 Direct3D 12 執行階段 (D3D12Core.dll) 中。",
   "The game closed unexpectedly. The exit code alone does not explain why.": "遊戲意外關閉。光憑結束代碼無法判斷原因。",
   "The game could not start its HTTP client (libHttpClient.GDK.dll!HCInitialize).": "遊戲無法啟動 HTTP 用戶端（libHttpClient.GDK.dll!HCInitialize）。",
   "The game could not use hardware ray tracing.": "遊戲無法使用硬體光線追蹤。",

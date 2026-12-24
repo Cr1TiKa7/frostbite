@@ -166,6 +166,7 @@ const RULES: &[Rule] = &[
     Rule("nvidia-driver", |e| e.module == Some("nvwgf2umx.dll") && e.offset.is_some_and(|at| NVIDIA_SITES.contains(&at)), Likely, "The game crashed inside the NVIDIA driver. This address matches a fault in the background shader compiler in driver 621.47.", &["Try another NVIDIA driver version.", "Turning off frame generation may make this crash less likely."]),
     Rule("amd-compiler", |e| e.code == ACCESS && e.module == Some("amdxc64.dll"), Likely, "The crash occurred in the AMD shader compiler.", &[UPDATE, PROFILE]),
     Rule("frame-gen", |e| e.code == ACCESS && matches!(e.module, Some("nvwgf2umx.dll" | "sl.interposer.dll" | "mfgunlocker.dll" | "amd_fidelityfx_framegeneration_dx12.dll")), Likely, "The crash occurred in a graphics driver or frame generation component.", &[FRAME_GEN, SYSTEM]),
+    Rule("d3d12core", |e| e.code == ACCESS && e.module == Some("d3d12core.dll"), Unknown, "The crash occurred in the Direct3D 12 runtime (D3D12Core.dll).", &[if crate::platform::WRAPPED { "Check the runner and vkd3d-proton in System." } else { "Install the latest graphics driver." }, LOGS, SYSTEM]),
     Rule("mission-call", |e| e.script_fault == Some(0x3de5cea), Likely, "The game crashed while running a mission script.", &[BACK_UP_SAVES, "If this happened during the catering delivery, an earlier save may help. Load a save from before the previous mission, replay that mission, save, then restart the game."]),
     Rule("mission-read", |e| e.script_fault == Some(0x3de5030), Likely, "The game crashed while running a mission script.", &["Try the mission again.", BACK_UP_SAVES, "This crash seems more common on hard disks. One player got past it on an SSD. Try copying the game to an SSD and running it from there. Please include the crash log in your report.", LOGS]),
     Rule("access", |e| e.code == ACCESS, Unknown, "The game tried to access invalid memory. The cause is unknown.", &[LOGS, SYSTEM]),
@@ -395,6 +396,23 @@ mod tests {
             .id,
             "watchdog"
         );
+    }
+
+    #[test]
+    fn d3d12core_fault_has_its_own_card_only_where_the_header_names_it() {
+        let header = "larp: unhandled exception 0xc0000005 at D3D12Core.dll+0x1d36be (read 0x8)";
+        for exit in [ACCESS, FAST_FAIL] {
+            let crash = card(exit, &[header], None);
+            assert_eq!((crash.id, crash.confidence), ("d3d12core", Unknown), "{exit:x}");
+            assert_eq!(crash.faulting_module.as_deref(), Some("d3d12core.dll"));
+            assert_eq!(crash.faulting_offset, Some(0x1d36be));
+            let advice = if crate::platform::WRAPPED { "vkd3d-proton" } else { "graphics driver" };
+            assert!(crash.next_steps[0].contains(advice));
+        }
+        // A stack frame is not the place of the fault.
+        assert_eq!(card(ACCESS, &["#0 d3d12core.dll+0x1d36be"], None).id, "access");
+        let other = "larp: unhandled exception 0xc0000005 at other.dll+0x18";
+        assert_eq!(card(ACCESS, &[other, "  #0 d3d12core.dll+0x1d36be"], None).id, "access");
     }
 
     #[test]

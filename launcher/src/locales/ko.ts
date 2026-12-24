@@ -537,6 +537,7 @@ export default {
   "If the game still crashes, try disabling Frame Generation.": "계속 비정상 종료되면 프레임 생성을 꺼 보세요.",
   "The crash occurred in a graphics driver or frame generation component.": "그래픽 드라이버 또는 프레임 생성 구성 요소에서 비정상 종료가 발생했습니다.",
   "The crash occurred in the AMD shader compiler.": "AMD 셰이더 컴파일러가 비정상 종료되었습니다.",
+  "The crash occurred in the Direct3D 12 runtime (D3D12Core.dll).": "Direct3D 12 런타임(D3D12Core.dll)에서 충돌이 발생했습니다.",
   "The game closed unexpectedly. The exit code alone does not explain why.": "게임이 예기치 않게 종료되었습니다. 종료 코드만으로는 원인을 알 수 없습니다.",
   "The game could not start its HTTP client (libHttpClient.GDK.dll!HCInitialize).": "게임에서 HTTP 클라이언트를 시작할 수 없었습니다(libHttpClient.GDK.dll!HCInitialize).",
   "The game could not use hardware ray tracing.": "게임에서 하드웨어 레이 트레이싱을 사용할 수 없었습니다.",

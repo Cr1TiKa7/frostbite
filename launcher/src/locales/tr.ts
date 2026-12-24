@@ -537,6 +537,7 @@ export default {
   "If the game still crashes, try disabling Frame Generation.": "Oyun hâlâ çöküyorsa Kare Oluşturma özelliğini kapatmayı deneyin.",
   "The crash occurred in a graphics driver or frame generation component.": "Çökme, grafik sürücüsünde veya kare oluşturma bileşeninde meydana geldi.",
   "The crash occurred in the AMD shader compiler.": "AMD shader derleyicisi çöktü.",
+  "The crash occurred in the Direct3D 12 runtime (D3D12Core.dll).": "Çökme, Direct3D 12 çalışma zamanında (D3D12Core.dll) oluştu.",
   "The game closed unexpectedly. The exit code alone does not explain why.": "Oyun beklenmedik şekilde kapandı. Çıkış kodu tek başına nedeni açıklamıyor.",
   "The game could not start its HTTP client (libHttpClient.GDK.dll!HCInitialize).": "Oyun HTTP istemcisini başlatamadı (libHttpClient.GDK.dll!HCInitialize).",
   "The game could not use hardware ray tracing.": "Oyun donanım destekli ışın izlemeyi kullanamadı.",

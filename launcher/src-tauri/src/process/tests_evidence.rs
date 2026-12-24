@@ -1076,7 +1076,7 @@ fn hardware_error_hint_needs_a_crash_code_and_logged_whea_errors() {
     assert_eq!(hardware_error_hint(access, None, || false), None);
     // These cards only say where it crashed. The launcher shows the card and not
     // the message, so the hint is a step on it, before the request for a report.
-    for id in ["access", "instruction", "amd-compiler", "frame-gen"] {
+    for id in ["access", "instruction", "amd-compiler", "frame-gen", "d3d12core"] {
         let code = if id == "instruction" { illegal } else { access };
         let mut shown = card(id);
         let before = steps(&shown);
