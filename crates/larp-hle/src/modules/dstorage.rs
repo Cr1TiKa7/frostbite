@@ -901,6 +901,9 @@ fn scheduler() -> Option<&'static Scheduler> {
         );
         #[cfg(feature = "diagnostics")]
         larp_gpu::on_report(stats::report);
+        larp_gpu::pager::install_reclaim_probe(|at, len| {
+            SCHEDULER.get().is_none_or(|s| s.may_write(at, len))
+        });
         if let Some(report) = policy.ram_pressure_handler() {
             larp_gpu::on_ram_pressure(report);
         }
@@ -1740,12 +1743,30 @@ pub fn destination_in_flight(at: usize, len: usize) -> bool {
     in_flight(&scheduler.lock(), at, len)
 }
 
+impl Scheduler {
+    /// The sweep holds the pager lock. Leave a destination alone until
+    /// we can check every queue without waiting.
+    fn may_write(&self, at: usize, len: usize) -> bool {
+        let Ok(lanes) = self.lanes.try_lock() else { return true };
+        scan_destinations(&lanes, at, len, |batch| batch.try_lock().ok())
+    }
+}
+
 fn in_flight(lanes: &Lanes, at: usize, len: usize) -> bool {
+    scan_destinations(lanes, at, len, |batch| Some(batch.lock().unwrap_or_else(|e| e.into_inner())))
+}
+
+fn scan_destinations(
+    lanes: &Lanes,
+    at: usize,
+    len: usize,
+    lock: impl Fn(&Mutex<Batch>) -> Option<MutexGuard<'_, Batch>>,
+) -> bool {
     let end = at.saturating_add(len.max(1));
     let meets = |d: Option<(usize, usize)>| d.is_some_and(|(a, n)| a < end && at < a.saturating_add(n.max(1)));
     lanes.lanes.values().any(|l| {
         let pending = {
-            let batch = l.unsubmitted.lock().unwrap_or_else(|e| e.into_inner());
+            let Some(batch) = lock(&l.unsubmitted) else { return true };
             batch.destinations.any(batch.commands.len(), at, end, |range| {
                 batch.commands[range]
                     .iter()
@@ -3617,6 +3638,32 @@ mod queue_tests {
         scheduler.enqueue(1, &pending, read(0x5000));
         assert!(pending.lock().unwrap().commands.is_empty());
         assert!(!in_flight(&scheduler.lock(), 0x2000, 0x4000));
+    }
+
+    #[test]
+    fn reclaim_probe_keeps_busy_and_pending_destinations() {
+        let mut lanes = test_lanes(STAGING);
+        let lane = Lane::new(0, 4);
+        let pending = lane.unsubmitted.clone();
+        lanes.lanes.insert(1, lane);
+        let scheduler = Scheduler { lanes: Mutex::new(lanes), work: Condvar::new(), finished: Condvar::new() };
+        let lanes = scheduler.lock();
+        assert!(scheduler.may_write(0x1000, 64));
+        drop(lanes);
+        let batch = pending.lock().unwrap();
+        assert!(scheduler.may_write(0x1000, 64));
+        drop(batch);
+        assert!(!scheduler.may_write(0x1000, 64));
+        let request = Request { destination: 0x1000 as *mut c_void, ..test_req(64, 0) };
+        scheduler.enqueue(1, &pending, Command::Read(QueuedRequest::new(request), None));
+        assert!(scheduler.may_write(0x103f, 1));
+        assert!(!scheduler.may_write(0x1040, 1));
+        scheduler.lock().submit(1);
+        assert!(scheduler.may_write(0x1000, 64));
+        let job = scheduler.lock().start().unwrap();
+        assert!(scheduler.may_write(0x1000, 64));
+        scheduler.lock().finish(&job, Ok(()));
+        assert!(!scheduler.may_write(0x1000, 64));
     }
 
     fn compare_destination_scans(lanes: &Lanes) {
