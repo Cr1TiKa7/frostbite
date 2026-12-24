@@ -55,6 +55,11 @@ try {
     Set-FixtureFile 'crates/larp-overlay/assets/OFL.txt' $archivoLicense
     $nisLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../crates/larp-gpu/src/nis/LICENSE.txt'))
     Set-FixtureFile 'crates/larp-gpu/src/nis/LICENSE.txt' $nisLicense
+    $linkedLicenses = foreach ($library in 'opus-1.5.2', 'libdeflate-1.27') {
+        $text = [IO.File]::ReadAllText((Join-Path $PSScriptRoot "../../third-party/$library/COPYING"))
+        Set-FixtureFile "third-party/$library/COPYING" $text
+        "`r`n`r`n$library`r`n`r`n$text"
+    }
     $package = 'name = "larp-launcher"' + "`n" + 'version = "1.2.3"'
     Set-FixtureFile 'apps/larp/Cargo.toml' @'
 [package]
@@ -418,7 +423,9 @@ public class ManifestFixture {
             $notices = $reader.ReadToEnd()
             if (!$notices.StartsWith('fixture') -or !$notices.Contains($archivoLicense) -or
                 !$notices.Contains('NVIDIA Image Scaling (NIS)') -or
-                !$notices.EndsWith(($nisLicense -replace '(?m)^// ?', ''))) { throw 'Missing legacy updater notices.' }
+                !$notices.EndsWith(($nisLicense -replace '(?m)^// ?', '') + -join $linkedLicenses)) {
+                throw 'Missing legacy updater notices.'
+            }
         } finally { $reader.Dispose() }
         $scripts = @($archive.Entries.FullName -like 'linux/*')
         if (Compare-Object $linux $scripts) { throw "Unexpected Linux files: $scripts" }
