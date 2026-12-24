@@ -606,6 +606,7 @@ impl Pending {
             expected.is_some(),
             expected.as_deref().is_some_and(super::blobs::on_disk),
         );
+        let decision = super::manifest::tried(decision, &self.key);
         let skip = decision == super::manifest::Warm::Skip;
         let warmed = warm_or_make(
             skip,

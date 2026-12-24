@@ -1,6 +1,6 @@
 # VODKA fix
 
-A modified version of [VODKA](https://git.gtahub.st/skuza/vodka) 0.9.2. This version is **0.9.2-fix 1.2.1**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
+A modified version of [VODKA](https://git.gtahub.st/skuza/vodka) 0.9.2. This version is **0.9.2-fix 1.2.2**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
 
 > [!IMPORTANT]
 > **Nobody has played this version yet.** It was checked by automated tests and by reading the code only. Back up your saves before you try it, and see [Good to know](#good-to-know).
@@ -29,6 +29,8 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 
 - All shaders that one frame needs now share a single second of waiting. Before, a frame could wait for several slow ones in turn. A few essential shaders keep their own limits. (this fork)
 - The game no longer slows down for as long as one very slow shader takes to build. It stops waiting for it after a second and leaves it to the background. (this fork)
+- **Prepare Shaders** reads only the game files that hold shaders. It went through about 44 GB of other files before. (this fork)
+- The first start after an update is as fast as any other, if the update does not touch the code that prepares shaders. Every update made the game go through all its shaders again. Each start checks a few hundred of them. (this fork)
 - A finished shader reaches the picture at once and is saved to disk afterwards. It could wait up to five seconds for a busy disk queue. ([#53](https://git.gtahub.st/skuza/vodka/pulls/53), `@Ibn_batutta`)
 - When a frame needs several textures, those that can be finished right away come first, and only then does it wait for the rest. ([#220](https://git.gtahub.st/skuza/vodka/pulls/220), `@Ibn_batutta`)
 - Tidying up texture memory blocks the loading threads for a shorter time. ([#39](https://git.gtahub.st/skuza/vodka/pulls/39), `@Ibn_batutta`)
@@ -137,7 +139,7 @@ These changes explain a problem better. They do not repair it.
 
 Watch for these while you play:
 
-- **The first start can take longer.** Coming from the original, the changed road shaders and the list of prepared shaders are made again. Keep your shader cache.
+- **The first start can take longer.** Coming from the original or from a version before 1.2.2, the list of prepared shaders is made again, and coming from the original the changed road shaders too. Keep your shader cache.
 - **Objects may appear a moment late.** That is the price of shorter freezes. An object that stays missing is worth a report.
 - **One wait has no limit.** The first time the shader for distant window lights is built, the game waits until it is ready.
 - **Flickering, wrong colours or textures that load again** can point to the memory changes. Sharing can be switched off, see below.
@@ -178,7 +180,7 @@ You need a working VODKA folder. If you have none, follow the [quick start in th
 2. Copy your VODKA folder, your saves and your launcher settings to a safe place. **Settings → Launcher → Folders** shows where your saves are. The launcher settings are in `launcher-config.json`, in `%APPDATA%\app.skuza.vodka` or beside the launcher.
 3. Download `vodka-win64.zip` and `SHA256SUMS.txt` from the [releases page](https://git.gtahub.st/ClemEsBot1/vodka/releases). Compare the checksum with `Get-FileHash -Algorithm SHA256 .\vodka-win64.zip`.
 4. Extract the ZIP over your VODKA folder and replace the files. Your runtimes and mods stay in place.
-5. Start `vodka-launcher.exe` from that folder. It should show **0.9.2-fix 1.2.1**.
+5. Start `vodka-launcher.exe` from that folder. It should show **0.9.2-fix 1.2.2**.
 
 From 1.2.1 on, the launcher tells you about later versions of this fork and installs them when you choose **Update**. It checks the download against the published checksum and backs up your saves first. **Other versions**, in the menu of the version number, goes back to an older release, 1.2.1 at the earliest, because the launchers before it cannot update. Coming from 1.2.0 or earlier, install by hand once.
 

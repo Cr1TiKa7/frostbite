@@ -1,7 +1,7 @@
 //! Release guard for v0.7.2 (eeb86ae). Run after building larp with the release DXC.
 //! Set VODKA_SHADER_REPLACE_DIR to check a staged package instead of the build tree.
 //! Before building, use `-- --skip shipped_replacements` to check just the source invariants.
-//! A new executable still changes the manifest identity. These checks guard the
+//! New pipeline code (build.rs) still changes the manifest identity. These checks guard the
 //! formats and key inputs, not actual driver acceptance or a warm launch.
 
 use std::collections::BTreeMap;
@@ -165,7 +165,7 @@ fn pipeline_keys() {
     pin(
         "warm identity",
         [
-            section(MANIFEST, "impl Parts {", "fn exe_hash()"),
+            section(MANIFEST, "impl Parts {", "/// The loaded module `name`"),
             // Off, the marked block leaves nothing out:
             // `material_masks_are_left_out_only_where_raw_reflections_are_asked_for`.
             &stock(section(
@@ -174,7 +174,7 @@ fn pipeline_keys() {
                 "fn folder()",
             )),
         ],
-        "1119186be6a310fdb4205c91bf77116f48e532130ce80f2c46a630494e8a8b49",
+        "a1b7062b7d237ecd02e8f9b04d9ca69a55d4ec20135b0b6242dbc894b45b5a86",
     );
     pin(
         "pipeline keys",
