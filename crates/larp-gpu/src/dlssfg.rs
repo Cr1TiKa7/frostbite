@@ -78,6 +78,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::{Acquire, Re
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
+use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Direct3D12::{
     D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_FENCE_FLAG_NONE, D3D12_HEAP_FLAG_NONE, D3D12_HEAP_PROPERTIES,
     D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_DESC, D3D12_RESOURCE_DIMENSION_TEXTURE2D,
@@ -1483,13 +1484,35 @@ fn cadence_due(previous: Option<Instant>, entered: Instant, step: Duration) -> I
     paced.clamp(entered + floor, ideal + step / 2)
 }
 
-fn focused_window(swap_chain: &IDXGISwapChain3) -> bool {
-    // SAFETY: query the live chain and compare window handles without taking focus.
-    unsafe {
-        swap_chain.GetHwnd().ok().is_none_or(|hwnd| {
-            let fg = windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow();
-            fg.0.is_null() || fg == hwnd
-        })
+fn swap_window(swap_chain: &IDXGISwapChain3) -> Option<HWND> {
+    // SAFETY: the presenter owns the live swap chain.
+    unsafe { swap_chain.GetHwnd() }.ok()
+}
+
+fn focused_window(window: Option<HWND>) -> bool {
+    window.is_none_or(|hwnd| {
+        // SAFETY: compare window handles without taking focus.
+        let fg = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+        fg.0.is_null() || fg == hwnd
+    })
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum DlssWindow {
+    Minimized,
+    Background,
+    Focused,
+    Regained,
+}
+
+fn dlss_window(was_focused: &AtomicBool, minimized: bool, focused: bool) -> DlssWindow {
+    if minimized || !focused {
+        was_focused.store(false, Relaxed);
+        if minimized { DlssWindow::Minimized } else { DlssWindow::Background }
+    } else if was_focused.load(Relaxed) {
+        DlssWindow::Focused
+    } else {
+        DlssWindow::Regained
     }
 }
 
@@ -2165,7 +2188,7 @@ pub(crate) fn present(
     }
     p.window = (window, format);
     TITLE_FRAMES.fetch_add(1, Relaxed);
-    let step = p.cadence.arrive(arrival, focused_window(swap_chain));
+    let step = p.cadence.arrive(arrival, focused_window(swap_window(swap_chain)));
     let inputs = take_submitted();
     // Why this frame is presented as it is, if it is.
     let aside = |p: &mut Presenting, counter: &AtomicU64| {
@@ -2601,6 +2624,18 @@ fn streamline_frame(
         RESERVED_EACH.store(0, Relaxed);
         off(earlier, &FAILED[Generator::Dlss.index()], reason)
     };
+    // A minimized swap chain has no visible frames to interpolate. Pause before
+    // tagging this frame and keep the DLSS resources for the first frame back.
+    static WAS_FOCUSED: AtomicBool = AtomicBool::new(true);
+    let window_handle = swap_window(swap_chain);
+    // SAFETY: IsIconic only queries the state of the swap chain's window.
+    let minimized = window_handle.is_some_and(|hwnd| unsafe {
+        windows::Win32::UI::WindowsAndMessaging::IsIconic(hwnd).as_bool()
+    });
+    let visibility = dlss_window(&WAS_FOCUSED, minimized, focused_window(window_handle));
+    if visibility == DlssWindow::Minimized {
+        return off(&mut earlier, &STEPPED_ASIDE, "minimized");
+    }
     if plain {
         return off(&mut earlier, &STEPPED_ASIDE, "plain");
     }
@@ -2617,14 +2652,8 @@ fn streamline_frame(
         }
         return failed(&mut earlier, "no_reflex");
     }
-    // Track window focus so Alt-Tabbing never permanently exhausts SL_STUCK_TRIES
-    // and regaining focus immediately re-arms Streamline DLSS-G.
-    let focused = focused_window(swap_chain);
-    static WAS_FOCUSED: AtomicBool = AtomicBool::new(true);
-    let focus_regained = focused && !WAS_FOCUSED.swap(true, Relaxed);
-    if !focused {
-        WAS_FOCUSED.store(false, Relaxed);
-    }
+    let focused = visibility != DlssWindow::Background;
+    let focus_regained = visibility == DlssWindow::Regained;
     if focus_regained {
         *earlier = None;
     }
@@ -2838,6 +2867,9 @@ fn streamline_frame(
         result
     };
     let active_count = if focus_regained {
+        // A skipped frame cannot re-arm DLSS-G. Consume the transition only
+        // once tagging succeeded and we can actually issue the Off call.
+        WAS_FOCUSED.store(true, Relaxed);
         let Some(rearmed) = rearm(count, POST_REARM_GRACE) else {
             // Focus recovery already cleared the previous view and tried Off.
             // Do not send a second slDLSSGSetOptions on this frame (#227).
@@ -2860,7 +2892,7 @@ fn streamline_frame(
         };
         active
     };
-    SL_WAS_ON.store(true, Relaxed);
+    let resumed = !SL_WAS_ON.swap(true, Relaxed);
     if active_count != count {
         SL_EACH.store(active_count, Relaxed);
         GENERATED_EACH.store(active_count, Relaxed);
@@ -2939,9 +2971,9 @@ fn streamline_frame(
         STUCK.store(0, Relaxed);
         TRIES.store(0, Relaxed);
         *held(&LAST_RETRY) = None;
-    } else if !focused {
-        // While Alt-Tabbed / unfocused, DWM pauses DLSS-G frame pacing;
-        // never burn retry attempts while unfocused.
+    } else if resumed || !focused {
+        // DWM can pause pacing while unfocused. The first interval back from
+        // Off is also ineligible. Break the streak without resetting cooldown.
         STUCK.store(0, Relaxed);
     } else if TRIES.load(Relaxed) < SL_STUCK_TRIES {
         let stuck = STUCK.fetch_add(1, Relaxed) + 1;
@@ -3455,6 +3487,30 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn minimized_dlss_pauses_then_rearms_once_on_focus() {
+        use super::{DlssWindow::*, Relaxed, dlss_window};
+        let was_focused = AtomicBool::new(true);
+        let frame = |minimized, focused| dlss_window(&was_focused, minimized, focused);
+        assert_eq!(frame(false, true), Focused);
+        // GetForegroundWindow can transiently return null, which counts as focused.
+        for focus in [true, false, true] {
+            assert_eq!(frame(true, focus), Minimized);
+        }
+        // The first restored frame was skipped before it could re-arm.
+        assert_eq!(frame(false, true), Regained);
+        assert_eq!(frame(false, true), Regained);
+        was_focused.store(true, Relaxed);
+        assert_eq!(frame(false, true), Focused);
+        // A visible window on a second monitor can still generate while unfocused.
+        assert_eq!(frame(false, false), Background);
+        assert_eq!(frame(true, false), Minimized);
+        assert_eq!(frame(false, false), Background);
+        assert_eq!(frame(false, true), Regained);
+        was_focused.store(true, Relaxed);
+        assert_eq!(frame(false, true), Focused);
     }
 
     #[test]
