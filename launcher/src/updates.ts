@@ -76,7 +76,7 @@ function drawUpdateUi(): void {
     const label = state.updateInstalling ? t('Updating…') : state.updateChecking ? t('Checking…')
       : available ? t('Update v{0}', available.latestVersion) : state.boot.platform?.updateMode === 'manual' ? t('Updates') : t('Check for updates')
     rail.innerHTML = `<bdi dir="ltr" class="rail-update-ver">v${esc(version)}</bdi><span class="rail-update-label">${esc(label)}</span>`
-    rail.title = `VODKA v${version} · ${label}`
+    rail.title = `Vodka Continued v${version} · ${label}`
     rail.setAttribute('aria-label', rail.title)
   }
   const review = el<HTMLButtonElement>('menu-update')
@@ -105,7 +105,7 @@ function drawUpdateUi(): void {
       <div class="update-banner-head">
         ${icons.download}
         <div class="update-banner-copy">
-          <strong>${tx('VODKA {0} is available', available.latestVersion)}</strong>
+          <strong>${tx('Vodka Continued {0} is available', available.latestVersion)}</strong>
           <small>${esc(releaseSummary(available))}</small>
         </div>
         <div class="update-banner-actions">
@@ -162,7 +162,7 @@ async function checkForUpdates(manual: boolean): Promise<void> {
       try { state.dismissedVersion = localStorage.getItem(laterKey) ?? '' } catch { /* session only */ }
     }
     if (manual) showCheckResult(info.updateAvailable
-      ? t('VODKA {0} is available', info.latestVersion)
+      ? t('Vodka Continued {0} is available', info.latestVersion)
       : t("You're up to date"))
   } catch (error) {
     if (manual) showCheckResult(backendText(String(error)), true)
@@ -185,7 +185,7 @@ function showUpdate(): void {
   dialog.setAttribute('aria-labelledby', 'version-title')
   const size = info.assetSize ? ` · ${formatBytes(info.assetSize)}` : ''
   dialog.innerHTML = `
-    <h2 id="version-title">${tx('VODKA {0} is available', info.latestVersion)}${esc(size)}</h2>
+    <h2 id="version-title">${tx('Vodka Continued {0} is available', info.latestVersion)}${esc(size)}</h2>
     <p>${tx('Installed v{0}', info.currentVersion)}</p>
     <p>${tx('VODKA will verify the download against the SHA-256 checksum from {0}.', info.source ?? 'git.gtahub.st')}</p>
     <div class="release-notes" tabindex="0" dir="auto">${esc(info.notes.trim() || info.releaseName)}</div>
@@ -281,7 +281,7 @@ async function showPreviousVersions(): Promise<void> {
     next.onclick = () => {
       const version = picker.value
       if (!versions.some(v => v.latestVersion === version)) return
-      title.textContent = t('Install VODKA v{0}?', version)
+      title.textContent = t('Install Vodka Continued v{0}?', version)
       status.textContent = t('This replaces VODKA and its launcher. Your game and saves stay in place. Older versions may ignore newer settings.')
       closeDropdown(dialog)
       picker.parentElement!.hidden = true

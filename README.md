@@ -1,6 +1,6 @@
 # Vodka Continued
 
-The original VODKA project has shut down. This is a modified version of VODKA 0.9.2 that goes on without it. It was called *VODKA fix* before. This version is **0.9.2-fix 1.3.0**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
+The original VODKA project has shut down. Vodka Continued goes on from its last version. This is **1.0.0**, the first release under the new name. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
 
 > [!IMPORTANT]
 > **Tested on one PC only**, with an RTX 4070 SUPER. Other graphics cards, Linux and most settings were checked by automated tests and by reading the code only. Back up your saves before you try it, and see [Good to know](#good-to-know).
@@ -151,7 +151,7 @@ These changes explain a problem better. They do not repair it.
 
 Watch for these while you play:
 
-- **The first start can take longer.** Coming from the original or from a version before 1.2.2, the list of prepared shaders is made again, and coming from the original the changed road shaders too. Keep your shader cache.
+- **The first start can take longer.** Coming from the original or from an early version of this fork, the list of prepared shaders is made again, and coming from the original the changed road shaders too. Keep your shader cache.
 - **Objects may appear a moment late.** That is the price of shorter freezes. An object that stays missing is worth a report.
 - **One wait has no limit.** The first time the shader for distant window lights is built, the game waits until it is ready.
 - **Flickering, wrong colours or textures that load again** can point to the memory changes. Sharing can be switched off, see below.
@@ -193,12 +193,12 @@ You need a working VODKA folder. If you have none, follow the [quick start in th
 2. Copy your VODKA folder, your saves and your launcher settings to a safe place. **Settings → Launcher → Folders** shows where your saves are. The launcher settings are in `launcher-config.json`, in `%APPDATA%\app.skuza.vodka` or beside the launcher.
 3. Download `vodka-continued-win64.zip` and `SHA256SUMS.txt` from the [releases page](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases). Compare the checksum with `Get-FileHash -Algorithm SHA256 .\vodka-continued-win64.zip`.
 4. Extract the ZIP over your VODKA folder and replace the files. Your runtimes and mods stay in place.
-5. Start `vodka-continued-launcher.exe` from that folder. It should show **0.9.2-fix 1.3.0**.
+5. Start `vodka-continued-launcher.exe` from that folder. It should show **v1.0.0**.
 6. Delete `vodka.exe` and `vodka-launcher.exe` if they are still in the folder. They are the old programs under their old names. Point your own shortcuts, and anything that watches for `vodka.exe`, to the new names. If you raised the driver's shader heap or chose the graphics card for `vodka.exe`, **System → Health** offers it again for the new name.
 
-**Coming from any version before 1.3.0, install this one by hand once.** The project's address has changed, and the older launchers only look at the old one. They do not show this update.
+**Coming from the original or from an earlier version of this fork, install this one by hand once.** The project's address has changed, and the older launchers only look at the old one. They do not show this update.
 
-From 1.3.0 on, the launcher tells you about later versions and installs them when you choose **Update**. It checks the download against the published checksum and backs up your saves first. **Other versions**, in the menu of the version number, goes back to an older release, 1.3.0 at the earliest. Go back further by hand, with the files from the releases page.
+From 1.0.0 on, the launcher tells you about later versions and installs them when you choose **Update**. It checks the download against the published checksum and backs up your saves first. **Other versions**, in the menu of the version number, goes back to an older release, 1.0.0 at the earliest. Go back further by hand, with the files from the releases page.
 
 Installing a release of the original by hand replaces this fork's changes.
 

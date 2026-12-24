@@ -797,7 +797,7 @@ pub fn run(
                 status: "running".into(),
                 message: None,
                 settings: snapshot,
-                vodka: crate::updater::DISPLAY_VERSION.to_owned(),
+                vodka: crate::updater::CURRENT_VERSION.to_owned(),
                 virage: VERSION.to_owned(),
                 adapter: adapter.clone(),
             };

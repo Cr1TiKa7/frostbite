@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0 - Vodka Continued
+
+The original VODKA project has shut down. This is the first release under the new name. The [README](README.md) lists everything that differs from the original.
+
+- The launcher has a new look. It opens on a **Play** page, the mouse wheel moves through the pages, and items fade in.
+- New name, icon and file names: `vodka-continued.exe`, `vodka-continued-launcher.exe` and `vodka-continued-win64.zip`. The launcher moves saved settings to the new program.
+- The links to the original's website, chat and donation page are gone. **GTA Hub** opens this project.
+- **System → Benchmark** uses the official release of VIrage.
+- Versions start again at 1.0.0. Earlier versions of this fork do not find this update, so install it by hand once.
+
+The entries below are those of the original project.
+
 ## 0.9.2 - Flat frame pacing, DualSense support, mod profiles and Vietnamese
 
 ⚠️ AMD Radeon support is experimental (RDNA 2 or newer). Even high-end GPUs may crash, show missing textures or fail to start. Start with FSR and frame generation off.

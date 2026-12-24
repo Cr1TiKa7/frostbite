@@ -309,7 +309,7 @@ fn main() -> Result<()> {
         .as_ref()
         .is_ok_and(|cli| cli.command.starts_title())
         .then(larp_hle::modules::xmem::reserve_low4g_cushion);
-    larp_gpu::overlay::set_version(concat!(env!("CARGO_PKG_VERSION"), "-fix ", include_str!("../../../FIX_VERSION")));
+    larp_gpu::overlay::set_version(env!("CARGO_PKG_VERSION"));
     larp_core::logging::init();
     struct LogFlushGuard;
     impl Drop for LogFlushGuard {

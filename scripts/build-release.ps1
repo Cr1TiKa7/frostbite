@@ -281,10 +281,7 @@ function Assert-BuildId([string]$Name, [byte[]]$Bytes, [string]$Expected) {
 # The launcher refuses an update whose package does not name the release it was
 # published as (launcher/src-tauri/src/updater/history.rs, RELEASE_MARK).
 function Assert-ReleaseMark([byte[]]$Bytes, [string]$Version) {
-    $file = Join-Path $repo 'FIX_VERSION'
-    $fix = if ([IO.File]::Exists($file)) { [IO.File]::ReadAllText($file) } else { '' }
-    if ($fix -cnotmatch '\A(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\z') { throw 'FIX_VERSION must be three numbers without a line break.' }
-    $mark = "VODKA-FIX-RELEASE:v$Version-vram.$fix;"
+    $mark = "VODKA-CONTINUED-RELEASE:$Version;"
     if (-not [Text.Encoding]::GetEncoding(28591).GetString($Bytes).Contains($mark)) {
         throw "vodka-continued-launcher.exe does not contain '$mark'. Launchers would refuse this update."
     }

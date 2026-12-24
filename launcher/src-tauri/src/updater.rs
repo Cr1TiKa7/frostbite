@@ -50,11 +50,6 @@ const MIRROR_FILES: [&str; 2] = [
 pub const ASSET_NAME: &str = "vodka-continued-win64.zip";
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
-/// The release tag of this build without its `v`, which updates compare. SemVer
-/// orders the numbers after `vram` by value, so 1.10.0 comes after 1.9.0.
-const RELEASE_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "-vram.", include_str!("../../../FIX_VERSION"));
-/// What the player sees.
-pub const DISPLAY_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "-fix ", include_str!("../../../FIX_VERSION"));
 
 const MAX_RELEASE_ZIP: u64 = 256 * 1024 * 1024;
 const MAX_RELEASE_MEMBER: u64 = 128 * 1024 * 1024;
@@ -410,7 +405,7 @@ fn download_verified_zip(
     emit_progress(
         app,
         "downloading",
-        format!("Downloading VODKA v{}…", info.latest_version),
+        format!("Downloading Vodka Continued v{}…", info.latest_version),
         0,
         info.asset_size,
     );
@@ -456,7 +451,7 @@ fn download_verified_zip(
             emit_progress(
                 app,
                 "downloading",
-                format!("Downloading VODKA v{}…", info.latest_version),
+                format!("Downloading Vodka Continued v{}…", info.latest_version),
                 downloaded,
                 total,
             );
@@ -802,7 +797,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
         None => check()?,
     };
     if version.is_none() && !info.update_available {
-        bail!("VODKA v{} is already up to date", info.current_version);
+        bail!("Vodka Continued v{} is already up to date", info.current_version);
     }
 
     let current_exe = std::env::current_exe().context("Locating current launcher executable")?;
@@ -826,7 +821,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
     emit_progress(
         app,
         "installing",
-        format!("Installing VODKA v{}…", info.latest_version),
+        format!("Installing Vodka Continued v{}…", info.latest_version),
         0,
         None,
     );
@@ -1583,9 +1578,9 @@ mod tests {
     #[test]
     fn forgejo_redirects_only_to_the_requested_release_attachment() {
         for (tag, id, name) in [
-            ("v0.9.2-vram.1.2.1", "16108", CHECKSUMS_NAME),
-            ("v0.9.2-vram.1.2.1", "16105", ASSET_NAME),
-            ("v0.9.2-vram.1.2.0", "14986", CHECKSUMS_NAME),
+            ("vodka-continued-1.2.1", "16108", CHECKSUMS_NAME),
+            ("vodka-continued-1.2.1", "16105", ASSET_NAME),
+            ("vodka-continued-1.2.0", "14986", CHECKSUMS_NAME),
         ] {
             let original = url(&format!(
                 "https://git.gtahub.st/ClemEsBot1/vodka-continued/releases/download/{tag}/{name}"
@@ -1602,15 +1597,15 @@ mod tests {
 
     #[test]
     fn mirror_redirects_require_exact_release_tags() {
-        for tag in ["v0.9.2-vram.1.2.10", "v1.10.0-vram.10.0.0"] {
+        for tag in ["vodka-continued-1.2.10", "vodka-continued-10.0.0"] {
             let original = url(&format!("{RELEASE_PAGE}/download/{tag}/{ASSET_NAME}"));
             let next = url(&format!("{}{tag}/1/{ASSET_NAME}", MIRROR_FILES[0]));
             assert!(allowed_redirect(&[original], &next));
         }
         for tag in [
-            "0.9.2-vram.1.2.1", "v0.9.2", "v0.9.2-rc.1", "v0.9.2-vram", "v0.9.2-vram.1.2",
-            "v0.9.2-vram.1.2.1.0", "v0.9.2-vram.1.2.01", "v0.9.2-vram.1.2.+1", "v0.9.2-vram.1.2.1-beta",
-            "v0.9.2-vram.1.2.1+meta", "v0.9-vram.1.2.1", "v0.9.2-fix.1.2.1",
+            "vodka-continued-1.2", "vodka-continued-1.2.1.0", "vodka-continued-1.2.01", "vodka-continued-1.2.+1",
+            "vodka-continued-1.2.1-beta", "vodka-continued-1.2.1+meta", "vodka-continued-v1.2.1", "Vodka-continued-1.2.1",
+            "vodka-continued-", "vodka-continued", "v1.2.1", "1.2.1", "v0.9.2-vram.1.2.1",
         ] {
             let next = url(&format!("{}{tag}/1/{ASSET_NAME}", MIRROR_FILES[0]));
             assert!(!allowed_response_url(&next), "{tag}");
@@ -1619,7 +1614,7 @@ mod tests {
 
     #[test]
     fn the_original_project_cannot_supply_updates() {
-        let tag = "v0.9.2-vram.1.2.1";
+        let tag = "vodka-continued-1.2.1";
         let ours = url(&format!("{RELEASE_PAGE}/download/{tag}/{ASSET_NAME}"));
         let theirs = url(&format!("https://lucia.st/git/skuza/vodka/{tag}/1/{ASSET_NAME}"));
         assert!(!allowed_redirect(&[ours], &theirs));
@@ -1629,30 +1624,30 @@ mod tests {
     #[test]
     fn mirror_redirect_cannot_switch_host_release_or_file() {
         let previous = [url(
-            "https://git.gtahub.st/ClemEsBot1/vodka-continued/releases/download/v0.9.2-vram.1.2.1/SHA256SUMS.txt",
+            "https://git.gtahub.st/ClemEsBot1/vodka-continued/releases/download/vodka-continued-1.2.1/SHA256SUMS.txt",
         )];
         for target in [
-            "http://lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
-            "https://lucia.st.evil.example/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
-            "https://lucia.st@evil.example/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
-            "https://user:pass@lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
-            "https://lucia.st:8443/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
-            "https://lucia.st/git/other/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
-            "https://lucia.st/git/ClemEsBot1/vodka-other/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
-            "https://lucia.st/git/other/vodka-continued/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
-            "https://lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/bad/SHA256SUMS.txt",
-            "https://lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1//SHA256SUMS.txt",
-            "https://lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt/extra",
-            "https://lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt?other",
+            "http://lucia.st/git/ClemEsBot1/vodka/vodka-continued-1.2.1/16108/SHA256SUMS.txt",
+            "https://lucia.st.evil.example/git/ClemEsBot1/vodka/vodka-continued-1.2.1/16108/SHA256SUMS.txt",
+            "https://lucia.st@evil.example/git/ClemEsBot1/vodka/vodka-continued-1.2.1/16108/SHA256SUMS.txt",
+            "https://user:pass@lucia.st/git/ClemEsBot1/vodka/vodka-continued-1.2.1/16108/SHA256SUMS.txt",
+            "https://lucia.st:8443/git/ClemEsBot1/vodka/vodka-continued-1.2.1/16108/SHA256SUMS.txt",
+            "https://lucia.st/git/other/vodka/vodka-continued-1.2.1/16108/SHA256SUMS.txt",
+            "https://lucia.st/git/ClemEsBot1/vodka-other/vodka-continued-1.2.1/16108/SHA256SUMS.txt",
+            "https://lucia.st/git/other/vodka-continued/vodka-continued-1.2.1/16108/SHA256SUMS.txt",
+            "https://lucia.st/git/ClemEsBot1/vodka/vodka-continued-1.2.1/bad/SHA256SUMS.txt",
+            "https://lucia.st/git/ClemEsBot1/vodka/vodka-continued-1.2.1//SHA256SUMS.txt",
+            "https://lucia.st/git/ClemEsBot1/vodka/vodka-continued-1.2.1/16108/SHA256SUMS.txt/extra",
+            "https://lucia.st/git/ClemEsBot1/vodka/vodka-continued-1.2.1/16108/SHA256SUMS.txt?other",
         ] {
             let next = url(target);
             assert!(!allowed_redirect(&previous, &next), "{target}");
             assert!(!allowed_response_url(&next), "{target}");
         }
         for target in [
-            "https://lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.0/14986/SHA256SUMS.txt",
-            "https://lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16105/vodka-continued-win64.zip",
-            "https://github.com/ClemEsBot1/vodka-fix/releases/download/v0.9.2-vram.1.2.1/SHA256SUMS.txt",
+            "https://lucia.st/git/ClemEsBot1/vodka/vodka-continued-1.2.0/14986/SHA256SUMS.txt",
+            "https://lucia.st/git/ClemEsBot1/vodka/vodka-continued-1.2.1/16105/vodka-continued-win64.zip",
+            "https://github.com/ClemEsBot1/vodka-fix/releases/download/vodka-continued-1.2.1/SHA256SUMS.txt",
         ] {
             assert!(!allowed_redirect(&previous, &url(target)), "{target}");
         }
@@ -1660,15 +1655,15 @@ mod tests {
 
     #[test]
     fn mirror_attachment_is_terminal_and_cannot_serve_metadata_or_github() {
-        let attachment = url("https://lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt");
+        let attachment = url("https://lucia.st/git/ClemEsBot1/vodka/vodka-continued-1.2.1/16108/SHA256SUMS.txt");
         for original in [
             "https://git.gtahub.st/api/v1/repos/ClemEsBot1/vodka/releases/latest",
-            "https://github.com/ClemEsBot1/vodka-fix/releases/download/v0.9.2-vram.1.2.1/SHA256SUMS.txt",
+            "https://github.com/ClemEsBot1/vodka-fix/releases/download/vodka-continued-1.2.1/SHA256SUMS.txt",
         ] {
             assert!(!allowed_redirect(&[url(original)], &attachment));
         }
         let mirror =
-            url("https://git.gtahub.st/ClemEsBot1/vodka/releases/download/v0.9.2-vram.1.2.1/SHA256SUMS.txt");
+            url("https://git.gtahub.st/ClemEsBot1/vodka/releases/download/vodka-continued-1.2.1/SHA256SUMS.txt");
         assert!(!allowed_redirect(&[mirror.clone(), attachment], &mirror));
     }
 
