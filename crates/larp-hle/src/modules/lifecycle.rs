@@ -253,9 +253,10 @@ pub(crate) fn end_title(why: &'static str, then: Box<dyn FnOnce() + Send>) {
         end();
     };
     let late = finish.clone();
+    let refused = finish.clone();
     // Not on the calling thread: titles hand the suspend to their window
     // thread and wait for it inside the routine.
-    std::thread::spawn(move || {
+    let suspending = on_thread(std::thread::Builder::new(), move || {
         larp_tracy::thread_name("larp: title suspend routines");
         super::placement::title_thread();
         for (_, routine, context) in suspend {
@@ -263,10 +264,25 @@ pub(crate) fn end_title(why: &'static str, then: Box<dyn FnOnce() + Send>) {
         }
         finish("suspended");
     });
-    std::thread::spawn(move || {
+    if !suspending {
+        // The routines cannot run, but the saves already submitted still can.
+        refused("no thread for the suspend routines");
+        return;
+    }
+    on_thread(std::thread::Builder::new(), move || {
         std::thread::sleep(SUSPEND_DEADLINE);
         late("did not finish suspending in time");
     });
+}
+
+/// Runs `run` on a thread of its own; false if Windows refuses one (the
+/// system is out of commit memory), where `thread::spawn` would panic and so
+/// end the process inside the title's call.
+fn on_thread(thread: std::thread::Builder, run: impl FnOnce() + Send + 'static) -> bool {
+    thread
+        .spawn(run)
+        .inspect_err(|error| tracing::error!(%error, "title: no thread to end it on"))
+        .is_ok()
 }
 
 /// Set in the environment of a relaunched `larp`: an inherited handle
@@ -518,6 +534,18 @@ mod close_tests {
     use std::time::Instant;
 
     const CHILD: &str = "VODKA_TEST_WINDOW_LOST";
+
+    #[test]
+    fn a_refused_thread_is_reported_and_does_not_panic() {
+        let (ran, runs) = std::sync::mpsc::channel();
+        let refused = ran.clone();
+        // No address space holds this stack.
+        let huge = std::thread::Builder::new().stack_size(1 << 47);
+        assert!(!on_thread(huge, move || refused.send("refused").unwrap()));
+        assert!(on_thread(std::thread::Builder::new(), move || ran.send("ran").unwrap()));
+        assert_eq!(runs.recv_timeout(Duration::from_secs(5)), Ok("ran"));
+        assert!(runs.recv_timeout(Duration::from_secs(5)).is_err());
+    }
 
     #[test]
     fn lost_window_suspends_once_and_has_a_deadline() {
