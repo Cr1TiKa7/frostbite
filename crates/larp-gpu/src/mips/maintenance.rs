@@ -231,17 +231,9 @@ fn candidates(lock: &RwLock<Option<Mips>>, sparse: &[u64], caller: Caller) -> Op
     });
     if has_sparse_kept {
         drop(guard);
-        let mut write = caller.acquire_write(lock)?;
-        if let Some(m) = write.as_mut() {
-            let dropped = m
-                .store
-                .drop_where(crate::frame::current(), |s| rank(s.hosted.heap()).is_some());
-            COMPACTED[2].fetch_add(dropped, Relaxed);
-            if std::ptr::eq(lock, &MIPS) {
-                sync_kept_bytes(m);
-            }
-        }
-        drop(write);
+        // The last reference can retire a resource synchronously. Release
+        // it between locks so storage can look up destinations and land reads.
+        drop(take_sparse_kept(lock, caller, |s| rank(s.hosted.heap()).is_some())?);
         guard = caller.acquire_read(lock)?;
     }
     let m = guard.as_ref()?;
@@ -287,6 +279,23 @@ fn candidates(lock: &RwLock<Option<Mips>>, sparse: &[u64], caller: Caller) -> Op
     // though the map groups aliases in arbitrary iteration order.
     order.sort_unstable_by_key(|group| (group.rank, group.handles[0].handle));
     Some(order)
+}
+
+// Recheck under the write lock. A texture may have gained a user
+// since the shared scan, or another kept texture may now occupy its heap.
+fn take_sparse_kept(
+    lock: &RwLock<Option<Mips>>,
+    caller: Caller,
+    which: impl Fn(&Stored) -> bool,
+) -> Option<Vec<Arc<Hosted>>> {
+    let mut write = caller.acquire_write(lock)?;
+    let m = write.as_mut()?;
+    let removed = m.store.take_where(crate::frame::current(), which);
+    COMPACTED[2].fetch_add(removed.len() as u64, Relaxed);
+    if std::ptr::eq(lock, &MIPS) {
+        sync_kept_bytes(m);
+    }
+    Some(removed)
 }
 
 enum Attempt {

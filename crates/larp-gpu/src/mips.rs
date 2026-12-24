@@ -2790,10 +2790,10 @@ struct Store {
 fn dropped_mips_share_only_matching_retirement_points() {
     let mut store = Store::default();
     for _ in 0..1024 {
-        store.note_drop(7, 10, 64);
+        Store::note_drop(&mut store.going, 7, 10, 64);
     }
-    store.note_drop(8, 10, 32);
-    store.note_drop(8, 11, 16);
+    Store::note_drop(&mut store.going, 8, 10, 32);
+    Store::note_drop(&mut store.going, 8, 11, 16);
     assert_eq!(store.going.len(), 3);
     for (finished, frame, expected) in [(6, 14, 65584), (7, 13, 48), (8, 13, 16), (8, 14, 0)] {
         let pending: u64 = store.going.iter()
@@ -2805,15 +2805,15 @@ fn dropped_mips_share_only_matching_retirement_points() {
 
 impl Store {
     // trim only needs the total bytes for each retirement point.
-    fn note_drop(&mut self, started: u64, frame: u64, bytes: u64) {
-        if let Some((last, at, total)) = self.going.back_mut()
+    fn note_drop(going: &mut VecDeque<(u64, u64, u64)>, started: u64, frame: u64, bytes: u64) {
+        if let Some((last, at, total)) = going.back_mut()
             && *last == started && *at == frame
             && let Some(sum) = total.checked_add(bytes)
         {
             *total = sum;
             return;
         }
-        self.going.push_back((started, frame, bytes));
+        going.push_back((started, frame, bytes));
     }
 
     /// The texture of `name` for a change of a handle of description `key`
@@ -2948,45 +2948,44 @@ impl Store {
         }
     }
 
+    /// Detach matching kept textures in eviction order. The caller holds
+    /// their references until it has released the handles lock.
+    /// (LarpCity PR #5691: heap compaction.)
+    fn take_where(&mut self, frame: u64, which: impl Fn(&Stored) -> bool) -> Vec<Arc<Hosted>> {
+        let mut removed = Vec::new();
+        self.kept.retain(|_, name| {
+            let std::collections::hash_map::Entry::Occupied(entry) = self.by_name.entry(*name) else {
+                return true;
+            };
+            if !which(entry.get()) {
+                return true;
+            }
+            let s = entry.remove();
+            Self::account_drop(&mut self.kept_bytes, &mut self.going, frame, s.bytes);
+            removed.push(s.hosted);
+            false
+        });
+        removed
+    }
+
     /// The least recently kept texture leaves the store (counted): its
     /// bytes, none with nothing kept.
-    /// The kept textures `which` picks leave the store (counted, as
-    /// [`Store::drop_oldest`]'s): how many.
-    /// (LarpCity PR #5691: heap compaction.)
-    fn drop_where(&mut self, frame: u64, which: impl Fn(&Stored) -> bool) -> u64 {
-        let picked: Vec<u64> = self
-            .kept
-            .iter()
-            .filter(|(_, name)| self.by_name.get(name).is_some_and(&which))
-            .map(|(&since, _)| since)
-            .collect();
-        let mut dropped = 0;
-        for since in picked {
-            if let Some(name) = self.kept.remove(&since) {
-                self.drop_named(frame, name);
-                dropped += 1;
-            }
-        }
-        dropped
-    }
-
     fn drop_oldest(&mut self, frame: u64) -> Option<u64> {
         let (_, name) = self.kept.pop_first()?;
-        self.drop_named(frame, name)
+        let s = self.by_name.remove(&name)?;
+        Self::account_drop(&mut self.kept_bytes, &mut self.going, frame, s.bytes);
+        Some(s.bytes)
     }
 
-    /// Kept texture `name`, out of [`Store::kept`] already, leaves the store
-    /// (counted): its bytes.
+    /// Account for one texture while walking the kept list in place.
     /// (LarpCity PR #5691: heap compaction.)
-    fn drop_named(&mut self, frame: u64, name: Name) -> Option<u64> {
-        let s = self.by_name.remove(&name)?;
-        self.kept_bytes = self.kept_bytes.saturating_sub(s.bytes);
-        self.note_drop(crate::host::started(), frame, s.bytes);
+    fn account_drop(kept_bytes: &mut u64, going: &mut VecDeque<(u64, u64, u64)>, frame: u64, bytes: u64) {
+        *kept_bytes = kept_bytes.saturating_sub(bytes);
+        Self::note_drop(going, crate::host::started(), frame, bytes);
         add(DROPPED, 1);
-        add(DROPPED_BYTES, s.bytes);
+        add(DROPPED_BYTES, bytes);
         crate::cardmem::add(crate::cardmem::KEPT_DROPPED, 1);
-        crate::cardmem::add(crate::cardmem::KEPT_DROPPED_BYTES, s.bytes);
-        Some(s.bytes)
+        crate::cardmem::add(crate::cardmem::KEPT_DROPPED_BYTES, bytes);
     }
 }
 
