@@ -80,12 +80,16 @@ pub(super) struct Sample {
     pub largest_ms: f64,
 }
 
+fn requested(threshold_us: u64, detail: Option<&str>) -> bool {
+    // cmd keeps the space before && when setting an environment variable.
+    threshold_us != 0 && larp_core::switch::is_on(detail)
+}
+
 pub(super) fn enabled() -> Option<&'static Totals> {
     static DETAIL: OnceLock<Option<Totals>> = OnceLock::new();
     DETAIL.get_or_init(|| {
-        (super::hitch_threshold_us() != 0
-            && std::env::var("LARP_LOG_HITCH_DETAIL").as_deref() == Ok("1"))
-            .then(Totals::default)
+        let detail = std::env::var("LARP_LOG_HITCH_DETAIL").ok();
+        requested(super::hitch_threshold_us(), detail.as_deref()).then(Totals::default)
     }).as_ref()
 }
 
@@ -153,6 +157,17 @@ impl Totals {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hitch_detail_reads_every_on_value_only_with_reports_on() {
+        for value in ["1", "1 ", " 1\t", "on", "true"] {
+            assert!(requested(65_000, Some(value)));
+            assert!(!requested(0, Some(value)));
+        }
+        for value in [None, Some(""), Some("0"), Some("  "), Some("1 extra")] {
+            assert!(!requested(65_000, value));
+        }
+    }
 
     #[test]
     fn report_wait_sources_per_interval_and_rank_accumulated_reasons() {

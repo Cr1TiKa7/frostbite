@@ -4135,6 +4135,11 @@ fn host_for(usage: HostUse) -> Result<&'static Host, &'static str> {
         crate::stall::start_writer();
         let host = create(usage, select_device)?;
         if usage == HostUse::Gameplay {
+            tracing::info!(
+                hitch_ms = hitch_threshold_us() / 1_000,
+                submission_detail = hitch_detail::enabled().is_some(),
+                "hitch reporting (LARP_HITCH_MS, LARP_LOG_HITCH_DETAIL)"
+            );
             sample_shadow_ram(false);
             crate::ram::start();
         }
