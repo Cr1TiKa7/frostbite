@@ -2911,7 +2911,7 @@ impl Store {
         read: impl FnOnce() -> (u64, Option<crate::cardmem::Figures>),
     ) {
         if self.looked == Some((frame, sample)) {
-            self.trim_to_limit(frame);
+            self.trim_to_limit(frame, 0);
             return;
         }
         let (sample, figures) = read();
@@ -2921,36 +2921,30 @@ impl Store {
         let Some((limit, asked)) = kept_budget(figures, kept_cap()) else {
             premise(KEPT_NO_BUDGET, || "the system reports no budget for the card's memory: nothing is kept".into());
             self.limit = 0;
-            self.trim_to_limit(frame);
+            self.trim_to_limit(frame, 0);
             return;
         };
         self.limit = limit;
-        self.trim_to_limit(frame);
+        self.trim_for_budget(frame, asked, kept_holes);
+    }
+
+    fn trim_for_budget(&mut self, frame: u64, asked: u64, holes: impl FnOnce() -> Option<u64>) {
         let going: u64 = self.going.iter().map(|g| g.2).sum();
-        if going >= asked || self.kept.is_empty() {
-            return;
-        }
-        static CREDIT: OnceLock<Option<String>> = OnceLock::new();
-        let setting = CREDIT.get_or_init(|| std::env::var("LARP_KEPT_HOLES_CREDIT").ok());
-        let dedicated = crate::host::host().map_or(0, |h| h.adapter_memory());
-        let holes = if credits_holes(dedicated, setting.as_deref()) {
-            let Some([heaps, taken]) = crate::texheap::bytes() else { return };
-            heaps.saturating_sub(taken)
+        let excess = self.kept_bytes.saturating_sub(self.limit);
+        // A cap eviction can free its heap space immediately. Sample holes
+        // before dropping anything, then credit each eviction just once.
+        let short = if self.limit != 0 && !self.kept.is_empty() && asked.saturating_sub(going) > excess {
+            holes().map_or(0, |free| kept_deficit(asked, going, free))
         } else {
             0
         };
-        let mut short = kept_deficit(asked, going, holes);
-        while short > 0 {
-            let Some(bytes) = self.drop_oldest(frame) else { break };
-            short = short.saturating_sub(bytes);
-        }
+        self.trim_to_limit(frame, short);
     }
 
-    fn trim_to_limit(&mut self, frame: u64) {
-        while self.limit == 0 || self.kept_bytes > self.limit {
-            if self.drop_oldest(frame).is_none() {
-                break;
-            }
+    fn trim_to_limit(&mut self, frame: u64, mut short: u64) {
+        while self.limit == 0 || self.kept_bytes > self.limit || short > 0 {
+            let Some(bytes) = self.drop_oldest(frame) else { break };
+            short = short.saturating_sub(bytes);
         }
     }
 
@@ -3006,6 +3000,17 @@ fn credits_holes(_dedicated: u64, setting: Option<&str>) -> bool {
         Some("0") => false,
         _ => true,
     }
+}
+
+fn kept_holes() -> Option<u64> {
+    static CREDIT: OnceLock<Option<String>> = OnceLock::new();
+    let setting = CREDIT.get_or_init(|| std::env::var("LARP_KEPT_HOLES_CREDIT").ok());
+    let dedicated = crate::host::host().map_or(0, |h| h.adapter_memory());
+    if !credits_holes(dedicated, setting.as_deref()) {
+        return Some(0);
+    }
+    let [heaps, taken] = crate::texheap::bytes()?;
+    Some(heaps.saturating_sub(taken))
 }
 
 fn kept_deficit(asked: u64, going: u64, holes: u64) -> u64 {
@@ -5518,6 +5523,38 @@ mod kept_limit_tests {
         assert!(store.kept.is_empty() && store.by_name.is_empty());
         assert_eq!(store.kept_bytes, 0);
         assert_eq!(store.going.iter().map(|g| g.2).sum::<u64>(), 2 * bytes);
+    }
+
+    #[test]
+    fn a_cap_eviction_cannot_supply_the_same_space_twice() {
+        let unit = 16 << 20;
+        for (existing, expected) in [(0, 1), (unit, 2)] {
+            let mut store = super::Store::default();
+            for tick in 1..=3 {
+                keep(&mut store, tick, unit);
+            }
+            let oldest = std::sync::Arc::downgrade(&store.by_name[&store.kept[&1]].hosted);
+            store.limit = 2 * unit;
+            // The heap keeps its other allocations. The oldest texture's
+            // space becomes a hole as soon as its last reference goes.
+            store.trim_for_budget(10, 2 * unit, || {
+                Some(existing + if oldest.strong_count() == 0 { unit } else { 0 })
+            });
+            assert_eq!(store.kept_bytes, expected * unit);
+            assert_eq!(store.kept.keys().copied().collect::<Vec<_>>(), (4 - expected..=3).collect::<Vec<_>>());
+            assert_eq!(store.going.iter().map(|g| g.2).sum::<u64>(), (3 - expected) * unit);
+        }
+    }
+
+    #[test]
+    fn missing_heap_stats_still_enforce_the_kept_limit() {
+        let mut store = super::Store::default();
+        keep(&mut store, 1, 64);
+        keep(&mut store, 2, 64);
+        store.limit = 64;
+        store.trim_for_budget(10, 128, || None);
+        assert_eq!(store.kept_bytes, 64);
+        assert!(store.kept.contains_key(&2));
     }
 
     #[test]
