@@ -8230,14 +8230,22 @@ impl State {
     /// setup cost.
     pub(crate) fn replay(&mut self, list: &HostList) {
         crate::cardzones::own(list, crate::cardzones::START);
+        self.begin_part();
+        self.raw_list = list.id();
+        self.mark_replay_needed(false);
+    }
+
+    /// Drops what stands for the host list before the cut only. The slots
+    /// views were made at stay with the state until its last part has run.
+    fn begin_part(&mut self) {
         self.part += 1;
         self.place_slab.clear();
+        // A hit skips `readable`, which the new host list has to be asked.
+        self.byte_views.clear();
         self.invalidate_bundle_views();
-        self.raw_list = list.id();
         for block in &mut self.upload_blocks {
             block.copy = None;
         }
-        self.mark_replay_needed(false);
     }
 
     /// Something not of ours recorded into `list` and left it in a state of
@@ -22997,5 +23005,22 @@ mod promoted_stage_cache_tests {
         sent.begin(false, (2, 0, 0, 0));
         assert_eq!(sent.valid[0], 0);
         assert_eq!(sent.slot_kind(false, 5), None);
+    }
+
+    #[test]
+    fn a_cut_asks_again_for_buffer_views_and_keeps_the_slots() {
+        let mut state = State::default();
+        let shown = HostViewKey::Raw { heap: 7, resource: 0x1004, offset: 64, len: 256, write_shadow: true };
+        // Chunk 0 holds the heap's null constants.
+        state.list_views.insert((7, 0), 3);
+        state.host_views.insert(shown, 103);
+        state.byte_views.insert((7, [9; 4], 0), 12);
+
+        state.begin_part();
+
+        assert_eq!(state.part, 1);
+        assert!(state.byte_views.is_empty());
+        assert_eq!(state.list_views[&(7, 0)], 3);
+        assert_eq!(state.host_views[&shown], 103);
     }
 }
