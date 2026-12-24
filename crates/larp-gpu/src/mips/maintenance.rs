@@ -320,9 +320,10 @@ struct Refusals {
     // (heap, hosted identity) -> (pool revision, retry frame). At most
     // four additions per frame, retained for at most sixteen frames.
     seen: HashMap<(u64, usize), (u64, u64)>,
-    // A visit to another allocator page must not erase the continuation
-    // for this one. Each cursor holds only numeric identities.
-    resume_after: Vec<Option<(u64, usize)>>,
+    // Pressure can change which placements succeed. Keep a position per
+    // page and pressure state so alternating states each reach the tail.
+    // Only numeric identities are retained, never texture references.
+    resume_after: HashMap<(usize, Pressure), (u64, usize)>,
 }
 
 /// Per-pass compaction work slice. When VRAM is healthy (`!over_target` and
@@ -394,18 +395,14 @@ impl Refusals {
     ) -> Vec<Placement> {
         if self.pressure != sparse.pressure {
             self.seen.clear();
-            self.resume_after.clear();
             self.pressure = sparse.pressure;
         }
         self.seen.retain(|_, &mut (_, retry)| retry > frame);
         let identity = |group: &Group| (group.hosted.heap(), Arc::as_ptr(&group.hosted) as usize);
         // If the prefix is larger than the retry window (or mutates
         // every frame), expiring the oldest refusals could starve the tail.
-        if self.resume_after.len() <= sparse.page {
-            self.resume_after.resize(sparse.page + 1, None);
-        }
-        let cursor = &mut self.resume_after[sparse.page];
-        if let Some(last) = cursor.take()
+        let page = (sparse.page, sparse.pressure);
+        if let Some(last) = self.resume_after.remove(&page)
             && let Some(i) = order.iter().position(|group| identity(group) == last)
         {
             order.rotate_left(i + 1);
@@ -423,9 +420,6 @@ impl Refusals {
                 Err(reason) => {
                     failures += 1;
                     last_refused = Some(key);
-                    if failures == COMPACT_MOST_REFUSED {
-                        *cursor = Some(key);
-                    }
                     let delay = reason.retry_after();
                     if delay != 0 {
                         self.seen.insert(key, (revision, frame.saturating_add(delay)));
@@ -435,9 +429,10 @@ impl Refusals {
             }
         });
         if let Some(key) = last_refused
-            && limits.deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            && (failures == COMPACT_MOST_REFUSED
+                || limits.deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline))
         {
-            *cursor = Some(key);
+            self.resume_after.insert(page, key);
         }
         placed
     }
@@ -644,6 +639,33 @@ mod refusal_tests {
         let placed = history.place(groups(&sources), &sparse, 2, attempt);
         assert_eq!(placed.len(), 1);
         assert_eq!(placed[0].source.hosted.heap(), 5);
+    }
+
+    #[test]
+    fn alternating_pressure_keeps_separate_positions_on_the_same_page() {
+        let mut history = Refusals::default();
+        let mut sparse = snapshot(&[1, 2, 3, 4, 5]);
+        let sources = sparse.ids.iter().copied().map(Hosted::for_compaction_test).collect::<Vec<_>>();
+        for frame in 0..4 {
+            sparse.pressure.over_target = frame % 2 == 1;
+            let mut tried = Vec::new();
+            let placed = history.place(groups(&sources), &sparse, frame, |h| {
+                tried.push(h.heap());
+                if h.heap() == 5 && sparse.pressure.over_target {
+                    Ok(Attempt::Placed(Hosted::for_compaction_test(6), 1, 4096))
+                } else {
+                    Err(Refusal::NoFit)
+                }
+            });
+            // Each state gets its own first pass. Both must reach the tail
+            // on their next visit, even if only one can place it.
+            if frame < 2 {
+                assert_eq!(tried, [1, 2, 3, 4]);
+            } else {
+                assert_eq!(tried[0], 5);
+            }
+            assert_eq!(placed.len(), usize::from(frame == 3));
+        }
     }
 
     #[test]

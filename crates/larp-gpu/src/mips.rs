@@ -3201,7 +3201,7 @@ unsafe extern "C" {
     fn larp_d3d12ma_last_refusal() -> u32;
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
 struct Pressure {
     level: u32,
     over_target: bool,
