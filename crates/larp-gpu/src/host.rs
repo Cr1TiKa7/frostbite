@@ -338,6 +338,14 @@ static SMALL_COMPUTE_LISTS: Mutex<Vec<SmallList>> = Mutex::new(Vec::new());
 type CopyList = (u64, Option<crate::allocators::Lease>, ID3D12GraphicsCommandList);
 static COPY_LISTS: Mutex<Vec<CopyList>> = Mutex::new(Vec::new());
 
+/// Hold readback upload destinations until the submission frontier passes,
+/// independently of whether a completed command list is ever reused.
+fn retire_readback_holds<T: 'static>(held: Vec<T>) {
+    if !held.is_empty() {
+        retire(held);
+    }
+}
+
 /// Keeps `small`, closed and sent ahead of submission `number`, with the
 /// copies it names ([`SMALL_LISTS`]).
 fn keep_small(number: u64, small: Small, held: Vec<std::sync::Arc<crate::shadow::Shadow>>) {
@@ -14086,7 +14094,8 @@ impl Host {
             }
             held.push(send.copy);
         }
-        keep_small(number, (lease, list), held);
+        retire_readback_holds(held);
+        keep_small(number, (lease, list), Vec::new());
     }
 
     /// Drain before recording queue dependencies. When an earlier drain
@@ -26504,6 +26513,33 @@ mod lazy_touch_and_submit_tests {
         assert!(completed_leases(pool.iter_mut().map(|(n, l)| (*n, l)), 2).is_empty());
         assert_eq!(pool[1].1, Some(33));
         assert_eq!(completed_leases(pool.iter_mut().map(|(n, l)| (*n, l)), 3), [33]);
+    }
+
+    #[test]
+    fn readback_holds_retire_without_pool_reuse() {
+        if crate::descriptor::stage::run_isolated(
+            "host::lazy_touch_and_submit_tests::readback_holds_retire_without_pool_reuse",
+        ) {
+            return;
+        }
+        use std::sync::Arc;
+        let copy = Arc::new(42u32);
+        let weak = Arc::downgrade(&copy);
+        STARTED.store(2, Ordering::Release);
+        FINISHED.store(0, Ordering::Release);
+        retire_readback_holds(vec![copy]);
+        STARTED.store(3, Ordering::Release);
+        FINISHED.store(1, Ordering::Release);
+        bury(1);
+        assert_eq!(weak.strong_count(), 1);
+        FINISHED.store(2, Ordering::Release);
+        bury(2);
+        assert_eq!(weak.strong_count(), 0);
+        FINISHED.store(3, Ordering::Release);
+        let copy = Arc::new(7u32);
+        let weak = Arc::downgrade(&copy);
+        retire_readback_holds(vec![copy]);
+        assert_eq!(weak.strong_count(), 0);
     }
 
     #[test]
