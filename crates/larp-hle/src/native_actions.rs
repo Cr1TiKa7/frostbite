@@ -744,6 +744,28 @@ pub fn install_for(blake3_hex: &str, base: usize) {
 // Input-update hook (runs on the game's own input-update thread)
 // ---------------------------------------------------------------------------
 
+// The input hook catches Rust panics. Balance the title's recursive lock
+// on that path too, on the same thread that acquired it.
+#[must_use]
+struct ControlLock {
+    address: usize,
+    unlock: extern "win64" fn(usize),
+    _thread: std::marker::PhantomData<*mut ()>,
+}
+
+impl ControlLock {
+    fn acquire(address: usize, lock: extern "win64" fn(usize), unlock: extern "win64" fn(usize)) -> Self {
+        lock(address);
+        Self { address, unlock, _thread: std::marker::PhantomData }
+    }
+}
+
+impl Drop for ControlLock {
+    fn drop(&mut self) {
+        (self.unlock)(self.address);
+    }
+}
+
 unsafe extern "C" fn input_update(_regs: *mut Regs) {
     let base = BASE.load(Ordering::Acquire);
     if base == 0 {
@@ -778,7 +800,8 @@ unsafe extern "C" fn input_update(_regs: *mut Regs) {
         unsafe {
             let lock: extern "win64" fn(usize) = std::mem::transmute(base + LOCK_FN);
             let unlock: extern "win64" fn(usize) = std::mem::transmute(base + UNLOCK_FN);
-            lock(base + SYSTEM_LOCK);
+            // Release the engine state before the title lock, including on unwind.
+            let _controls = ControlLock::acquire(base + SYSTEM_LOCK, lock, unlock);
             let mut st = engine_state();
             let header = controls_header(base as u64);
             st.observe_layout_table(world, header);
@@ -864,8 +887,6 @@ unsafe extern "C" fn input_update(_regs: *mut Regs) {
             if AIRCRAFT_FIRE_READY.swap(fire_ready, Ordering::AcqRel) != fire_ready {
                 tracing::info!(active = fire_ready, "native actions: aircraft fire route changed");
             }
-            drop(st);
-            unlock(base + SYSTEM_LOCK);
         }
 
         if subscribed {
@@ -2052,6 +2073,31 @@ unsafe fn feed_slots(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn control_lock_releases_on_return_and_unwind() {
+        use std::sync::atomic::AtomicUsize;
+        static DEPTH: AtomicUsize = AtomicUsize::new(0);
+
+        extern "win64" fn lock(address: usize) {
+            DEPTH.fetch_add(address, Ordering::Relaxed);
+        }
+        extern "win64" fn unlock(address: usize) {
+            DEPTH.fetch_sub(address, Ordering::Relaxed);
+        }
+
+        for fail in [false, true, false] {
+            let result = std::panic::catch_unwind(|| {
+                let _controls = ControlLock::acquire(1, lock, unlock);
+                assert_eq!(DEPTH.load(Ordering::Relaxed), 1);
+                if fail {
+                    panic!("interrupted input scan");
+                }
+            });
+            assert_eq!(result.is_err(), fail);
+            assert_eq!(DEPTH.load(Ordering::Relaxed), 0);
+        }
+    }
 
     #[test]
     fn layout_scan_uses_active_single_pad_inputs_and_prefers_the_original_button() {
