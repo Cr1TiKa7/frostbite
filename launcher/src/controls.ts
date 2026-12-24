@@ -473,7 +473,6 @@ export const keybindGroups: KeybindGroupMeta[] = [
       { key: 'SwitchShoulder', label: 'Switch shoulder', pad: 'PC key', description: 'Swaps left/right aiming shoulder without jumping (X by default).' },
       { key: 'Dive', label: 'Dive underwater', pad: 'PC key', description: 'Dives underwater while swimming (Ctrl by default).' },
       { key: 'VehicleAim', label: 'Aim from vehicle', pad: 'PC key', description: 'Aims from cars and boats without braking or opening the Weapon Wheel (RMB by default).' },
-      { key: 'Nitro', label: 'Nitro', pad: 'PC key', description: 'Uses nitro in cars that have it without sounding the horn. While you drive, the key does nothing else.' },
       { key: 'Focus', label: 'Focus / Special ability', pad: 'LS+RS', description: 'Single-button Focus / Special trigger (CapsLock or Mouse4 by default).' },
     ],
   },
@@ -481,6 +480,7 @@ export const keybindGroups: KeybindGroupMeta[] = [
     title: 'Vehicles and aircraft',
     actions: [
       { key: 'Horn', label: 'Horn', pad: 'LS', description: '' },
+      { key: 'Nitro', label: 'Nitro', pad: 'LS', description: 'Hold for nitro in cars that have it. While you drive, the key does nothing else.' },
       { key: 'Handbrake', label: 'Handbrake', pad: 'Car A', description: 'Car handbrake while driving; Space stays Jump on foot and boats.' },
       { key: 'AircraftYawLeft', label: 'Aircraft yaw left', pad: 'Air X', description: 'Rudder yaw left while flying planes, helicopters, or blimps (Q by default).' },
       { key: 'AircraftYawRight', label: 'Aircraft yaw right', pad: 'Air B', description: 'Rudder yaw right while flying planes, helicopters, or blimps (E by default).' },

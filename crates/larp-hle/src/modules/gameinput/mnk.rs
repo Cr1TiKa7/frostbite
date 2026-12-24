@@ -553,8 +553,6 @@ pub(crate) struct NativeActionSettings {
     pub switch_shoulder: u8,
     pub dive: u8,
     pub vehicle_aim: u8,
-    /// Nitro on a key of its own. While driving a land vehicle the key does nothing else.
-    pub nitro: u8,
     // Filled only for the current pilot seat, never persisted as fixed keys.
     pub aircraft_yaw_left: u8,
     pub aircraft_yaw_right: u8,
@@ -573,7 +571,6 @@ impl Default for NativeActionSettings {
             switch_shoulder: b'X',
             dive: 0x11, // Ctrl
             vehicle_aim: 2, // Mouse2
-            nitro: 0,
             aircraft_yaw_left: 0,
             aircraft_yaw_right: 0,
         }
@@ -614,6 +611,7 @@ pub(crate) const CONTROLS: &[ControlMeta] = &[
     ControlMeta { key: "DpadLeft", aliases: &[], label: "D-Pad Left", about: "D-Pad Left / Vehicle Menu.", default_text: "Left" },
     ControlMeta { key: "DpadRight", aliases: &[], label: "D-Pad Right / Interact", about: "D-Pad Right / Context Interact / Partner Menu.", default_text: "E, Right" },
     ControlMeta { key: "Horn", aliases: &[], label: "Horn", about: "Sound the horn while driving. Ctrl and Shift are reserved for leaning by default.", default_text: "N" },
+    ControlMeta { key: "Nitro", aliases: &[], label: "Nitro (hold LS)", about: "Holds the left stick button, as the horn key does, for nitro in cars that have it. The key does nothing else while you drive.", default_text: "none" },
     ControlMeta { key: "Handbrake", aliases: &[], label: "Driving Handbrake (A)", about: "Land-vehicle handbrake when KeyboardDriving=1 (boats keep Space=X to jump).", default_text: "Space" },
     ControlMeta { key: "AircraftYawLeft", aliases: &["aircraft_yaw_left", "YawLeft"], label: "Aircraft Yaw Left (X)", about: "Yaw left in aircraft when KeyboardDriving=1 (Space fires RB when Q is yaw).", default_text: "Q" },
     ControlMeta { key: "AircraftYawRight", aliases: &["aircraft_yaw_right", "YawRight"], label: "Aircraft Yaw Right (B)", about: "Yaw right in aircraft when KeyboardDriving=1 (default E; Delete disables).", default_text: "E" },
@@ -628,7 +626,6 @@ pub(crate) const CONTROLS: &[ControlMeta] = &[
     ControlMeta { key: "SwitchShoulder", aliases: &["switch_shoulder"], label: "Switch Shoulder (Aiming)", about: "Native PC camera shoulder swap while aiming on foot without jumping (requires NativeActions=1).", default_text: "X" },
     ControlMeta { key: "Dive", aliases: &["dive"], label: "Swim Dive (Native)", about: "Native PC underwater dive key while swimming (requires NativeActions=1).", default_text: "Ctrl" },
     ControlMeta { key: "VehicleAim", aliases: &["vehicle_aim"], label: "Vehicle Drive-By Aim", about: "Native PC car/boat drive-by aim without braking or opening Weapon Wheel (requires NativeActions=1).", default_text: "Mouse2" },
-    ControlMeta { key: "Nitro", aliases: &["nitro"], label: "Vehicle Nitro (Native)", about: "Nitro in cars that have it, without the horn. The key stops leaning while you drive (requires NativeActions=1).", default_text: "none" },
     ControlMeta { key: "RightStickMouse", aliases: &["right_stick_mouse"], label: "Mouse -> Right Stick", about: "Hold under NativeAim=1 for a steady 360-degree Right Stick with mouse (hotwiring/lockpicking/fishing).", default_text: "Alt" },
     ControlMeta { key: "LookUp", aliases: &[], label: "Right Stick Up (Minigame)", about: "Keyboard Right Stick up fallback. Hold the mouse right-stick modifier (default Alt) for full WASD in vehicles.", default_text: "I" },
     ControlMeta { key: "LookDown", aliases: &[], label: "Right Stick Down (Minigame)", about: "Keyboard Right Stick down fallback (hotwiring/lockpicking).", default_text: "K" },
@@ -783,6 +780,8 @@ struct Bindings {
     land_literals: Vec<u8>,
     boat_literals: Vec<u8>,
     horn: u8,
+    /// The horn's button on a second key, to be held for nitro.
+    nitro: u8,
     /// Aircraft yaw left / right keys (`Seat::AircraftPilot` -> `X` / `B`; default Q / E).
     aircraft_yaw_left: u8,
     aircraft_yaw_right: u8,
@@ -1371,6 +1370,7 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
         land_literals: Vec::new(),
         boat_literals: Vec::new(),
         horn: b'N',
+        nitro: 0,
         aircraft_yaw_left: STOCK_AIRCRAFT_YAW[0],
         aircraft_yaw_right: STOCK_AIRCRAFT_YAW[1],
         aircraft_gear: STOCK_AIRCRAFT_GEAR,
@@ -1528,7 +1528,7 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
             continue;
         }
         if out.eq_ignore_ascii_case("Nitro") {
-            b.native_actions.nitro = single()?;
+            b.nitro = single()?;
             continue;
         }
         if out.eq_ignore_ascii_case("Focus") {
@@ -1623,7 +1623,7 @@ fn decode_bindings(file: &str) -> Result<(Bindings, bool, bool), String> {
             || [
                 b.handbrake, b.aircraft_yaw_left, b.aircraft_yaw_right, b.aircraft_gear, b.right_stick_mouse,
                 b.native_actions.headlights, b.native_actions.quick_throw, b.native_actions.switch_shoulder,
-                b.native_actions.dive, b.native_actions.vehicle_aim, b.native_actions.nitro, b.walk,
+                b.native_actions.dive, b.native_actions.vehicle_aim, b.nitro, b.walk,
             ].contains(&key)
     };
     // Older files do not declare Horn. Never take N from another action
@@ -2102,8 +2102,7 @@ fn driving_fire_keys(b: &Bindings, handbrake: u8) -> impl Iterator<Item = u8> + 
 }
 
 fn reserved_land_key(b: &Bindings, vk: u8) -> bool {
-    vk == b.handbrake || vk == b.horn || lean_key(vk)
-        || (b.native_actions.enabled && vk == b.native_actions.nitro)
+    vk == b.handbrake || vk == b.horn || vk == b.nitro || lean_key(vk)
 }
 
 fn literal_keys(b: &Bindings, bit: u32) -> impl Iterator<Item = u8> + '_ {
@@ -2116,7 +2115,9 @@ fn literal_keys(b: &Bindings, bit: u32) -> impl Iterator<Item = u8> + '_ {
 fn driving_keys_of(b: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
     use larp_core::pad::PadControl as C;
     let key = |vk| if vk == 0 { Vec::new() } else { vec![vk] };
-    let mut horn = key(b.horn);
+    // One cap stands for both uses of the button, and the nitro key does both.
+    let mut horn = key(b.nitro);
+    horn.extend(key(b.horn));
     if horn.is_empty() {
         horn.extend(b.buttons.iter().filter_map(|&(vk, button)| {
             (button == LEFT_STICK && !lean_key(vk)).then_some(vk)
@@ -2340,7 +2341,7 @@ pub(crate) fn uses_key(vk: u8) -> bool {
         || b.light_triggers.contains(&vk) || b.trigger_trim.iter().flatten().any(|&k| k == vk)
         || [b.walk, b.horn, b.handbrake, b.aircraft_yaw_left, b.aircraft_yaw_right,
             b.aircraft_gear, b.aircraft_fire, b.right_stick_mouse, n.headlights, n.quick_throw,
-            n.switch_shoulder, n.dive, n.vehicle_aim, n.nitro].contains(&vk)
+            n.switch_shoulder, n.dive, n.vehicle_aim, b.nitro].contains(&vk)
 }
 
 pub(crate) fn format_binding(control_key: &str) -> String {
@@ -2397,7 +2398,7 @@ pub(crate) fn format_binding(control_key: &str) -> String {
         return fmt_one(b.native_actions.vehicle_aim);
     }
     if control_key.eq_ignore_ascii_case("Nitro") {
-        return fmt_one(b.native_actions.nitro);
+        return fmt_one(b.nitro);
     }
     if control_key.eq_ignore_ascii_case("RightStickMouse") {
         return fmt_one(b.right_stick_mouse);
@@ -2933,9 +2934,10 @@ fn eval_pad_at(
     // Ctrl stays reserved for leaning. Still yield to radial wheel and Quick Nav.
     let horn_active = driving_buttons && !quick_nav_held && b.horn != 0;
     let handbrake_active = driving_shortcuts && seat == Seat::Driver && b.handbrake != 0;
-    // `crate::native_actions` sends nitro itself. Here its key only stops doing
-    // anything else: a lean on Shift would shorten the steering as well.
-    let nitro = if driving_buttons && seat == Seat::Driver && b.native_actions.enabled { b.native_actions.nitro } else { 0 };
+    // The title has one button for both: a tap honks and a hold is nitro. It
+    // does not answer to INPUT_VEH_CAR_BOOST from the keyboard. The key does
+    // nothing else here: a lean on Shift would shorten the steering as well.
+    let nitro = if driving_buttons && !quick_nav_held { b.nitro } else { 0 };
     let piloting = flying && !quick_nav_held;
     let [yaw_left_vk, yaw_right_vk] = if piloting { flight.yaw } else { [0; 2] };
     let shoot_fallback_vk = if piloting {
@@ -2991,7 +2993,7 @@ fn eval_pad_at(
     // additional manual LS (e.g. nitro on Num2) remains a literal pad click.
     let mut vehicle_actions = 0;
     let driving_key = |vk| (horn_active && vk == b.horn) || (handbrake_active && vk == b.handbrake) || (nitro != 0 && vk == nitro);
-    if horn_active && held(b.horn) {
+    if (horn_active && held(b.horn)) || (nitro != 0 && held(nitro)) {
         vehicle_actions |= LEFT_STICK;
     }
     if handbrake_active && held(b.handbrake) {
@@ -6045,22 +6047,21 @@ pub(crate) mod tests {
                 UiMode::None, PadState::default(), 0, [0.0; 2], GameplayControls::default(),
             )
         };
-        assert_eq!(stock_bindings().native_actions.nitro, 0);
+        assert_eq!(stock_bindings().nitro, 0);
         let b = parse("Nitro = LShift\nA = Shift, Enter\nMoveLeft = A\nRB = Q\nHorn = N").unwrap();
-        assert_eq!(b.native_actions.nitro, 0xA0);
-        // Left Shift: no lean, no pad button, and full steering beside it.
+        assert_eq!(b.nitro, 0xA0);
+        // Left Shift: the button N holds, no lean, and full steering beside it.
         let boost = press(&b, Seat::Driver, &[0xA0, b'A']);
-        assert_eq!((boost.buttons, boost.left_x, boost.left_y), (0, -1.0, 0.0));
+        assert_eq!((boost.buttons, boost.left_x, boost.left_y), (LEFT_STICK, -1.0, 0.0));
         assert_eq!(press(&b, Seat::Driver, &[0xA1]).left_y, 1.0, "the other Shift still leans");
         assert_eq!(press(&b, Seat::Driver, &[b'N']).buttons, LEFT_STICK, "the horn stays");
         assert_eq!(press(&b, Seat::None, &[0xA0]).buttons, A, "sprint on foot");
-        assert_eq!(press(&b, Seat::BoatDriver, &[0xA0]).left_y, 1.0);
+        assert_eq!(press(&b, Seat::BoatDriver, &[0xA0]).buttons, LEFT_STICK, "the same hint shows on boats");
+        assert!(driving_keys_of(&b).contains(&(larp_core::pad::PadControl::LeftStick, vec![0xA0, b'N'])));
+        assert!(driving_keys_of(&stock_bindings()).contains(&(larp_core::pad::PadControl::LeftStick, vec![b'N'])));
         let b = parse("Nitro = Q\nRB = Q, Mouse5").unwrap();
-        assert_eq!(press(&b, Seat::Driver, &[b'Q']).buttons, 0);
-        assert_ne!(press(&b, Seat::BoatDriver, &[b'Q']).buttons, 0);
-        // Without Extra PC keys there is no nitro key, and Shift leans.
-        let b = parse("NativeActions = 0\nNitro = Shift").unwrap();
-        assert_eq!(press(&b, Seat::Driver, &[0xA0]).left_y, 1.0);
+        assert_eq!(press(&b, Seat::Driver, &[b'Q']).buttons, LEFT_STICK);
+        assert_eq!(press(&b, Seat::None, &[b'Q']).buttons, RIGHT_SHOULDER);
     }
 
     #[test]

@@ -980,7 +980,7 @@ export default {
   "Detecting…": "正在检测…",
   "Developer/benchmark shortcut — keep Off for normal gameplay to avoid 2–8s single-threaded compile freezes.": "仅用于开发或跑分。正常游玩时请关闭，以免单线程编译导致 2–8 秒卡顿。",
   "Direct3D 12 failed to start (0x887E0003). Check the Agility SDK and install or repair it if needed.": "Direct3D 12 启动失败 (0x887E0003)。请检查 Agility SDK，必要时进行安装或修复。",
-  "Uses nitro in cars that have it without sounding the horn. While you drive, the key does nothing else.": "在装有氮气的汽车中使用氮气加速，不会按喇叭。驾驶时该按键不执行其他操作。",
+  "Hold for nitro in cars that have it. While you drive, the key does nothing else.": "在装有氮气的汽车中按住即可使用氮气加速。驾驶时，该按键不执行其他操作。",
   "VODKA could not initialize Direct3D 12 ({0}). See launcher.log for details.": "VODKA 无法初始化 Direct3D 12 ({0})。详情请查看 launcher.log。",
   "VODKA could not resolve the import {0} (0xC0000409). See launcher.log for details.": "VODKA 无法解析导入的函数 {0} (0xC0000409)。详情请查看 launcher.log。",
   "VODKA requires Direct3D 12 enhanced barriers, which are unavailable on the selected GPU (0x887A0004).": "VODKA 需要 Direct3D 12 增强型屏障功能，所选 GPU 无法使用此功能 (0x887A0004)。",

@@ -1043,7 +1043,7 @@ export default {
   "Detecting…": "Détection…",
   "Developer/benchmark shortcut — keep Off for normal gameplay to avoid 2–8s single-threaded compile freezes.": "Raccourci développeur/benchmark — laissez désactivé en jeu normal pour éviter des gels de 2–8 s dus à la compilation mono-thread.",
   "Direct3D 12 failed to start (0x887E0003). Check the Agility SDK and install or repair it if needed.": "Échec du démarrage de Direct3D 12 (0x887E0003). Vérifiez le SDK Agility et installez-le ou réparez-le si nécessaire.",
-  "Uses nitro in cars that have it without sounding the horn. While you drive, the key does nothing else.": "Utilise la nitro dans les voitures équipées sans klaxonner. En conduite, la touche ne fait rien d’autre.",
+  "Hold for nitro in cars that have it. While you drive, the key does nothing else.": "Maintenez pour la nitro dans les voitures équipées. En conduite, la touche ne fait rien d’autre.",
   "VODKA could not initialize Direct3D 12 ({0}). See launcher.log for details.": "VODKA n’a pas pu initialiser Direct3D 12 ({0}). Consultez launcher.log pour plus de détails.",
   "VODKA could not resolve the import {0} (0xC0000409). See launcher.log for details.": "VODKA n’a pas pu résoudre l’import de {0} (0xC0000409). Consultez launcher.log pour plus de détails.",
   "VODKA requires Direct3D 12 enhanced barriers, which are unavailable on the selected GPU (0x887A0004).": "VODKA nécessite les barrières améliorées de Direct3D 12, qui ne sont pas disponibles sur le GPU sélectionné (0x887A0004).",

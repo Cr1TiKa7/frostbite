@@ -961,7 +961,7 @@ export default {
   "Desired frame rate": "معدل الإطارات المستهدف",
   "Detecting…": "جارٍ الكشف…",
   "Direct3D 12 failed to start (0x887E0003). Check the Agility SDK and install or repair it if needed.": "تعذّر بدء Direct3D 12 ‏(0x887E0003). تحقّق من Agility SDK وثبّته أو أصلحه عند الحاجة.",
-  "Uses nitro in cars that have it without sounding the horn. While you drive, the key does nothing else.": "يستخدم النيترو في السيارات المزوّدة به دون إطلاق البوق. أثناء القيادة لا يؤدي المفتاح أي وظيفة أخرى.",
+  "Hold for nitro in cars that have it. While you drive, the key does nothing else.": "اضغط مطولًا للنيترو في السيارات المزوّدة به. أثناء القيادة لا يؤدي المفتاح أي وظيفة أخرى.",
   "VODKA could not initialize Direct3D 12 ({0}). See launcher.log for details.": "تعذّر على VODKA تهيئة Direct3D 12 ‏({0}). راجع ملف launcher.log للتفاصيل.",
   "VODKA could not resolve the import {0} (0xC0000409). See launcher.log for details.": "تعذّر على VODKA العثور على الدالة المستوردة ‎{0}‎ (0xC0000409). راجع ملف launcher.log للتفاصيل.",
   "VODKA requires Direct3D 12 enhanced barriers, which are unavailable on the selected GPU (0x887A0004).": "يتطلب VODKA ميزة الحواجز المحسّنة في Direct3D 12، وهي غير متاحة على معالج الرسومات المحدّد ‏(0x887A0004).",

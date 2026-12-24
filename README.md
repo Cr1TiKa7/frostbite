@@ -71,7 +71,7 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 
 ### Controls
 
-- Nitro can have a key of its own on keyboard, apart from the horn: **F10 → Key bindings → Nitro**, or the launcher. No key is set at first. (this fork)
+- Nitro can have a second key on keyboard, besides holding the horn key: **F10 → Key bindings → Nitro**, or the launcher. No key is set at first. (this fork)
 - With **Keyboard and mouse** off, the button choices for cars, boats, aircraft and drones now apply on a controller. The game did not know which seat you were in. (this fork)
 - With **Keyboard and mouse** off, `VehicleAutoCenter = off` is respected too. ([#223](https://git.gtahub.st/skuza/vodka/pulls/223), `@hombagay`)
 - The right stick works again after the mouse was moved on the weapon wheel and similar screens. ([#188](https://git.gtahub.st/skuza/vodka/pulls/188), `@Ibn_batutta`, adapted)

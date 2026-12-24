@@ -983,7 +983,7 @@ export default {
   "Detecting…": "감지 중…",
   "Developer/benchmark shortcut — keep Off for normal gameplay to avoid 2–8s single-threaded compile freezes.": "개발자/벤치마크 전용 옵션입니다. 일반 플레이 시 2–8초 단일 스레드 프리징을 방지하려면 끄기를 유지하세요.",
   "Direct3D 12 failed to start (0x887E0003). Check the Agility SDK and install or repair it if needed.": "Direct3D 12를 시작할 수 없습니다(0x887E0003). Agility SDK를 확인하고 필요하면 설치하거나 복구하세요.",
-  "Uses nitro in cars that have it without sounding the horn. While you drive, the key does nothing else.": "니트로가 있는 차량에서 경적 없이 니트로를 사용합니다. 운전 중에는 이 키가 다른 동작을 하지 않습니다.",
+  "Hold for nitro in cars that have it. While you drive, the key does nothing else.": "니트로가 있는 차량에서 길게 누르면 니트로를 사용합니다. 운전 중에는 이 키가 다른 동작을 하지 않습니다.",
   "VODKA could not initialize Direct3D 12 ({0}). See launcher.log for details.": "VODKA에서 Direct3D 12를 초기화하지 못했습니다({0}). 자세한 내용은 launcher.log를 확인하세요.",
   "VODKA could not resolve the import {0} (0xC0000409). See launcher.log for details.": "VODKA에서 가져올 함수 {0}을(를) 찾지 못했습니다(0xC0000409). 자세한 내용은 launcher.log를 확인하세요.",
   "VODKA requires Direct3D 12 enhanced barriers, which are unavailable on the selected GPU (0x887A0004).": "VODKA에 필요한 Direct3D 12 향상된 배리어 기능을 선택한 GPU에서 사용할 수 없습니다(0x887A0004).",
