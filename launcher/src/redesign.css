@@ -1839,6 +1839,11 @@
   color: var(--day);
   margin-bottom: 24px;
 }
+[data-home='true'] #play-after {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
 [data-home='true'] .actionbar .shader-progress {
   grid-column: 1 / -1;
   grid-row: 2;

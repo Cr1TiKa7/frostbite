@@ -53,6 +53,8 @@ try {
     }
     $archivoLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../crates/larp-overlay/assets/OFL.txt'))
     Set-FixtureFile 'crates/larp-overlay/assets/OFL.txt' $archivoLicense
+    $outfitLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../launcher/src/fonts/OFL.txt'))
+    Set-FixtureFile 'launcher/src/fonts/OFL.txt' $outfitLicense
     $nisLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../crates/larp-gpu/src/nis/LICENSE.txt'))
     Set-FixtureFile 'crates/larp-gpu/src/nis/LICENSE.txt' $nisLicense
     $linkedLicenses = foreach ($library in 'opus-1.5.2', 'libdeflate-1.27') {
@@ -441,7 +443,7 @@ public class ManifestFixture {
         $reader = [IO.StreamReader]::new($archive.GetEntry('licenses/D3D12MA-NOTICES.txt').Open())
         try {
             $notices = $reader.ReadToEnd()
-            if (!$notices.StartsWith('fixture') -or !$notices.Contains($archivoLicense) -or
+            if (!$notices.StartsWith('fixture') -or !$notices.Contains($archivoLicense) -or !$notices.Contains($outfitLicense) -or
                 !$notices.Contains('NVIDIA Image Scaling (NIS)') -or
                 !$notices.EndsWith(($nisLicense -replace '(?m)^// ?', '') + -join $linkedLicenses)) {
                 throw 'Missing legacy updater notices.'

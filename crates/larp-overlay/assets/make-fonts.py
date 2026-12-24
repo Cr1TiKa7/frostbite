@@ -1,4 +1,4 @@
-"""Rebuild the overlay fonts from the launcher's Archivo. Requires fonttools[woff] (tested with 4.66.0)."""
+"""Rebuild the overlay fonts from Archivo. Requires fonttools[woff] (tested with 4.66.0)."""
 
 from pathlib import Path
 
@@ -9,7 +9,7 @@ from fontTools.ttLib.tables._k_e_r_n import KernTable_format_0
 from fontTools.varLib.instancer import instantiateVariableFont
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE.parents[2] / "launcher/src/fonts"
+SOURCE = Path(__file__).resolve().parent
 FACES = [
     ("Regular", 500, 100),
     ("SemiBold", 600, 100),
