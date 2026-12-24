@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 - Linux package
+
+- There is now a package for Linux, `vodka-continued-linux-x86_64.tar.gz`, with the same launcher as on Windows. It runs the game through Proton or Wine. **It is experimental: nobody has played this build on Linux yet.** The [Linux guide](linux/README.md) explains the setup.
+- The desktop shortcut on Linux is called **Vodka Continued**.
+- On Windows, nothing changes.
+
 ## 1.0.1 - One long page
 
 - **Play**, **Settings**, **Saves**, **Mods** and **System** are now one long page. You scroll from one to the next without a stop. The menu shows where you are, and a click on it scrolls there.
