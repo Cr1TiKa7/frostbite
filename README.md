@@ -183,6 +183,8 @@ Extra PC keys include **H** for headlights, **G** for quick throw or detonation,
 
 Keep your current controller scheme. With the default keyboard bindings, use **Shift** to run, **Space** to jump or use the handbrake, **Ctrl** to crouch or lean, **N** for the horn, and **Enter** to confirm menus. For automatic repeated taps, bind **Shift** to **Auto-sprint** under **F10 → Key bindings** and choose **Tap** under **F10 → Controls → Sprint input**. To mute controller feedback, set **Vibration & Haptics Strength** to **0** in the game's controller settings.
 
+**Pause map.** With the default bindings, **Space** adds or removes a marker and **Shift** sets a destination where the mouse points. **WASD**, the arrows, **E** (sidebar) or a controller move the map cursor back to the middle until the mouse moves again.
+
 **Partial trigger pressure** — For a minigame that needs a steady trigger, hold **U** for LT or **O** for RT. Each starts at 50%. For a single-trigger prompt, a vehicle interaction, or a minigame that doesn't detect these keys, hold **Alt** as well (the default **RightStickMouse** modifier).
 
 | Hold | Decrease | Increase |

@@ -689,7 +689,7 @@ options! {
         "vrs_enabled" => row("Variable-rate shading",
             "Lets the GPU shade different parts of the picture at different levels of detail."),
         "async_compute_enabled" => row("Asynchronous compute",
-            "Lets the game send calculations to a separate GPU queue."),
+            "Lets the game send calculations to a separate GPU queue. Requires 5 rendering threads. The launcher's Auto setting usually selects 6 to 8."),
         "transfer_queues_enabled" => row("Transfer queues", "Lets the game use separate queues for data transfers."),
         "desired_fps" => row("Desired frame rate",
             "No part of the game is known to read this second frame rate setting."),

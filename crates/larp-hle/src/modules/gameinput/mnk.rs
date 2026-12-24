@@ -704,9 +704,11 @@ pub(crate) fn aim_settings() -> Option<AimSettings> {
     load_bindings().map(|b| b.aim)
 }
 
-/// Vehicle driving and camera auto-center settings; `None` while mouse and keyboard is off.
+/// Vehicle driving and camera auto-center settings. With mouse and keyboard
+/// off, only what [`controller_vehicle`] keeps.
 pub(crate) fn vehicle_settings() -> Option<VehicleSettings> {
     load_bindings().map(|b| b.vehicle)
+        .or_else(|| controller_bindings().and_then(controller_vehicle))
 }
 
 /// Surgical native-action bridge settings; `None` while mouse and keyboard is off.
@@ -1260,26 +1262,41 @@ fn parse_at_startup(file: &str) -> Result<Bindings, String> {
         Ok(b) => return Ok(b),
         Err(error) => error,
     };
-    let mut kept = String::new();
     for (i, line) in file.trim_start_matches('\u{FEFF}').lines().enumerate() {
-        if decode_bindings(line).is_ok() {
-            kept.push_str(line);
-        } else {
-            let (out, input) = line.split('#').next().and_then(|l| l.split_once('=')).unwrap_or((line, ""));
+        if decode_bindings(line).is_err() {
+            let out = line.split(['#', '=']).next().unwrap_or("");
             if out.trim().eq_ignore_ascii_case("Enabled") {
                 return Err(error);
             }
-            let keys: Vec<_> = input.split(',').filter(|k| key(k).is_some()).collect();
-            let readable = format!("{out}={}", keys.join(","));
-            // Only actions take key lists. Never shorten another setting's value.
-            if !keys.is_empty() && matches!(decode_bindings(&readable), Ok((_, true, _))) {
-                kept.push_str(&readable);
-            }
             tracing::warn!(line = i + 1, text = line.trim(), "bindings.ini: ignoring what does not read on this line");
         }
-        kept.push('\n');
     }
-    parse(&kept)
+    parse(&readable_lines(file))
+}
+
+/// `file` with each unreadable line turned into a comment, followed by the
+/// keys of its list that do read.
+fn readable_lines(file: &str) -> String {
+    let eol = if file.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut kept = String::new();
+    for line in file.trim_start_matches('\u{FEFF}').lines() {
+        if decode_bindings(line).is_ok() {
+            kept.push_str(line);
+        } else {
+            kept.push_str("# ");
+            kept.push_str(line);
+            let (out, input) = line.split('#').next().and_then(|l| l.split_once('=')).unwrap_or((line, ""));
+            let keys: Vec<_> = input.split(',').map(str::trim).filter(|k| key(k).is_some()).collect();
+            let readable = format!("{} = {}", out.trim(), keys.join(", "));
+            // Only actions take key lists. Never shorten another setting's value.
+            if !keys.is_empty() && matches!(decode_bindings(&readable), Ok((_, true, _))) {
+                kept.push_str(eol);
+                kept.push_str(&readable);
+            }
+        }
+        kept.push_str(eol);
+    }
+    kept
 }
 
 impl Bindings {
@@ -1711,6 +1728,31 @@ fn controller_prompts(b: &Bindings) -> PromptMode {
     }
 }
 
+/// Only `off` needs the camera hook on a controller (#1751): `on` is the
+/// title's own way, and `auto` waits for mouse motion that never comes.
+fn controller_vehicle(b: &Bindings) -> Option<VehicleSettings> {
+    (b.vehicle.auto_center == AutoCenterMode::Off)
+        .then_some(VehicleSettings { keyboard_driving: false, auto_center: AutoCenterMode::Off, ..b.vehicle })
+}
+
+/// The saved file for controller-only play, which still uses the settings in
+/// it that are not about the keyboard. Never creates one.
+fn controller_bindings() -> Option<&'static Bindings> {
+    static SAVED: OnceLock<Option<Bindings>> = OnceLock::new();
+    SAVED.get_or_init(|| {
+        let (path, exists) = configured_path();
+        if !exists {
+            return None;
+        }
+        saved_bindings(&path)
+    }).as_ref()
+}
+
+/// Reads as [`store`] does, so a line it leaves out does not cost the rest here.
+fn saved_bindings(path: &Path) -> Option<Bindings> {
+    parse_at_startup(&std::fs::read_to_string(path).ok()?).ok()
+}
+
 static STORE: OnceLock<Option<LiveStore>> = OnceLock::new();
 
 /// Only the flight layouts cache reserved keys. Refresh an existing
@@ -1924,9 +1966,19 @@ fn save_edit(edit: impl FnOnce(&str) -> Result<String, String>) -> Result<PathBu
     let mut raw = live.raw_text.lock().unwrap_or_else(|e| e.into_inner());
     let previous = crate::settings::read_ini(&live.path).map_err(|e| e.to_string())?;
     let disk = previous.as_deref().unwrap_or(&raw);
+    let unchanged = disk == *raw;
+    // Startup ran without the unreadable lines of this file. Save it the way
+    // it was read, or one such line would refuse every edit made in game.
+    let readable;
+    let disk = if unchanged && decode_bindings(disk).is_err() {
+        readable = readable_lines(disk);
+        &readable
+    } else {
+        disk
+    };
     // Only expand the unchanged settings-only file that was loaded at boot.
     // An external editor may currently be writing a different, incomplete map.
-    let text = if disk == *raw && matches!(decode_bindings(disk), Ok((_, false, _))) {
+    let text = if unchanged && matches!(decode_bindings(disk), Ok((_, false, _))) {
         edit(&with_default_keys(disk))?
     } else {
         edit(disk)?
@@ -1969,17 +2021,7 @@ pub fn prompt_mode() -> PromptMode {
     if let Some(b) = load_bindings() {
         return b.prompts;
     }
-    // Controller-only play still uses the saved icon preference. Never create a binding file here.
-    static PAD_PROMPTS: OnceLock<PromptMode> = OnceLock::new();
-    *PAD_PROMPTS.get_or_init(|| {
-        let (path, exists) = configured_path();
-        if !exists {
-            return PromptMode::Auto;
-        }
-        std::fs::read_to_string(path).ok()
-            .and_then(|text| parse(&text).ok())
-            .map_or(PromptMode::Auto, |b| controller_prompts(&b))
-    })
+    controller_bindings().map_or(PromptMode::Auto, controller_prompts)
 }
 
 /// The icon style and the auto-center mode this run started with.
@@ -2209,7 +2251,7 @@ pub(crate) fn set_keyboard_driving(on: bool) -> Result<PathBuf, String> {
 }
 
 pub(crate) fn vehicle_auto_center_mode() -> AutoCenterMode {
-    load_bindings().map_or_else(AutoCenterMode::default, |b| b.vehicle.auto_center)
+    vehicle_settings().map_or_else(AutoCenterMode::default, |v| v.auto_center)
 }
 
 pub(crate) fn set_vehicle_auto_center_mode(mode: AutoCenterMode) -> Result<PathBuf, String> {
@@ -2721,6 +2763,19 @@ impl Mouse {
         sample
     }
 
+    // A positional mouse stick holds its last angle indefinitely. Even a
+    // one-count diagonal movement can then mask both physical axes in
+    // with_keys. Drop the held position and any filtered look tail together
+    // so neither comes back when the player releases the stick.
+    fn yield_to_stick(&mut self, active: bool, manual: bool) {
+        if active && !manual {
+            self.stick = [0.0; 2];
+            self.pos_stick = [0.0; 2];
+            self.velocity = [0.0; 2];
+            self.last_motion = None;
+        }
+    }
+
     fn update_look(&mut self, delta: [i32; 2], now: Instant, elapsed: Duration, sensitivity: f32) {
         if delta != [0, 0] {
             self.last_motion = Some(now);
@@ -3131,7 +3186,7 @@ impl Sample {
 
 /// The pad mouse and keyboard make now, `keys` the keyboard's held keys as
 /// the poll has them; `None` while off.
-pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
+pub(super) fn sample(keys: &[KeyState], taps: &mut Taps, right_stick_active: bool) -> Option<Sample> {
     let b = load_bindings()?;
     let b = b.as_ref();
     let mut m = mouse();
@@ -3324,6 +3379,7 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
         gameplay_controls.blocked_triggers = m.triggers.held_over;
     }
     let walk_held = b.walk != 0 && held(b.walk);
+    m.yield_to_stick(right_stick_active, rs_mouse_held);
     let mut pad = eval_pad_at(
         b,
         held,
@@ -3725,6 +3781,7 @@ fn create_menu_child(hwnd: HWND) -> HWND {
             wm::WS_VISIBLE | wm::WS_CHILD, 0, 0, rect.right, rect.bottom, hwnd,
             std::ptr::null_mut(), class.hInstance, std::ptr::null(),
         );
+        larp_gpu::disable_ime(child);
         MENU_CHILD.set(child);
         child
     }
@@ -4141,6 +4198,12 @@ pub(crate) mod tests {
         // A live edit still keeps the previous map.
         assert!(parse_bindings(file, true).is_err());
 
+        // What the next save writes: the same map, and nothing the player typed is lost.
+        let kept = readable_lines(&file.replace('\n', "\r\n"));
+        assert_eq!(kept, "NativeAim = 0\r\n# MoveUp = I, F13 # forward\r\nMoveUp = I\r\n# A = F13\r\nB = C\r\n\
+            # Sensitivity = fast, 2\r\n# noise\r\n");
+        assert_eq!(parse_bindings(&kept, true).unwrap().axes[5], [b'I']);
+
         // Nothing usable left: the default keys, as for a file without actions.
         assert_eq!(parse_at_startup("A = F13").unwrap().axes[5], [b'W']);
         // Never turn input on against a file that says, or may say, off.
@@ -4278,6 +4341,13 @@ pub(crate) mod tests {
         assert_eq!(path.parent(), Some(std::env::temp_dir().as_path()));
         let forward = || load_bindings().unwrap().axes[5].clone();
         assert_eq!(forward(), vec![b'W']);
+        // The line startup left out must not block every later save. It stays
+        // in the file as a comment, and an unreadable new edit is still refused.
+        set_aim_sensitivity(0.0013).unwrap();
+        assert_eq!(aim_sensitivity(), 0.0013);
+        assert_eq!(forward(), vec![b'W']);
+        let saved = "MoveUp = W\n# A = F13\nAimSensitivity = 0.0013\n";
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), saved);
         std::fs::write(&path, "MoveUp = bogus\n").unwrap();
         std::thread::sleep(Duration::from_millis(800));
         assert_eq!(forward(), vec![b'W']);
@@ -4498,6 +4568,29 @@ pub(crate) mod tests {
              Focus = CapsLock, Mouse4\n",
         )
         .expect("stock bindings parse")
+    }
+
+    #[test]
+    fn physical_right_stick_reclaims_both_axes_from_a_held_mouse_angle() {
+        let mut m = Mouse::default();
+        m.update_positional_stick([1, -1], 0.135);
+        let held = m.stick;
+        assert!(held.iter().all(|v| *v != 0.0));
+        let drift = PadState { left_x: 1.0, right_x: 0.02, buttons: RIGHT_STICK, ..Default::default() };
+        m.yield_to_stick(drift.right_stick_active(), false);
+        assert_eq!(m.stick, held);
+        let raw = PadState { right_x: -1.0, right_y: 0.1, ..drift };
+        m.yield_to_stick(raw.right_stick_active(), true); // explicit RightStickMouse
+        assert_eq!(m.stick, held);
+
+        m.yield_to_stick(raw.right_stick_active(), false);
+        let shaped = PadState { right_x: -0.25, right_y: 0.025, ..raw };
+        let mouse = PadState { right_x: m.stick[0], right_y: m.stick[1], ..Default::default() };
+        assert_eq!(super::super::with_keys(shaped, &mouse), shaped);
+        m.update_positional_stick([0, 0], 0.135);
+        assert_eq!(m.stick, [0.0; 2]);
+        m.update_positional_stick([1, -1], 0.135);
+        assert_eq!(m.stick, held);
     }
 
     #[test]
@@ -5246,6 +5339,25 @@ pub(crate) mod tests {
             assert_eq!(menu(&[]), 0);
             assert_eq!(menu(&[ks(b'W'), ks(0xA0)]), 0);
         }
+    }
+
+    #[test]
+    fn only_keys_bound_to_a_direction_move_the_map() {
+        let directions = |ini: &str, vk: u8| {
+            let (b, keys) = (parse(ini).unwrap(), [ks(vk)]);
+            eval_pad(
+                &b, |k| key_held(&keys, k), &keys, Seat::None, false, false, UiMode::Map,
+                PadState::default(), 0, [0.0; 2], GameplayControls::default(),
+            ).directions()
+        };
+        // E is d-pad right.
+        let moves = [b'W', b'A', b'S', b'D', b'I', b'J', b'K', b'L', b'E', 0x25, 0x26, 0x28];
+        let all = moves.iter().fold(0, |all, &vk| all | directions(DEFAULT_BINDINGS_INI, vk));
+        assert_eq!(all.count_ones(), 12, "a bit for each direction");
+        for vk in [0x20, 0xA0, 0xA2, 0x0D, b'C', b'F', b'R', b'Q', b'V', 0x09, 0x1B] {
+            assert_eq!(directions(DEFAULT_BINDINGS_INI, vk), 0, "{vk:#x}");
+        }
+        assert_ne!(directions("DpadUp = Space", 0x20), 0);
     }
 
     #[test]
@@ -6823,6 +6935,36 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn controller_only_play_keeps_auto_center_off() {
+        for (mode, kept) in [("off", true), ("auto", false), ("on", false)] {
+            let b = parse(&format!("Enabled = 0\nVehicleAutoCenter = {mode}")).unwrap();
+            assert!(!b.enabled);
+            let vehicle = controller_vehicle(&b);
+            assert_eq!(vehicle.is_some(), kept, "{mode}");
+            assert!(vehicle.is_none_or(|v| !v.keyboard_driving && v.auto_center == AutoCenterMode::Off));
+        }
+    }
+
+    #[test]
+    fn an_unreadable_line_does_not_cost_controller_only_play_its_settings() {
+        let path = std::env::temp_dir().join(format!("larp-pad-bindings-{}.ini", std::process::id()));
+        let read = |text: &str| {
+            std::fs::write(&path, text).unwrap();
+            saved_bindings(&path)
+        };
+        let noisy = read("Enabled = 0\nVehicleAutoCenter = off\nnoise\n");
+        let enabled = read("Enabled = maybe\nVehicleAutoCenter = off\n");
+        std::fs::remove_file(&path).unwrap();
+        let noisy = noisy.expect("the readable lines are kept");
+        assert!(!noisy.enabled);
+        let vehicle = controller_vehicle(&noisy).expect("auto-center stays off");
+        assert!(!vehicle.keyboard_driving && vehicle.auto_center == AutoCenterMode::Off);
+        // As at startup, an unreadable `Enabled` keeps nothing.
+        assert!(enabled.is_none());
+        assert!(saved_bindings(&path).is_none());
+    }
+
+    #[test]
     fn launcher_key_labels_work_in_bindings_ini() {
         use larp_core::pad::PadControl;
 
@@ -7081,6 +7223,7 @@ pub(crate) mod tests {
             assert!(!parent_hwnd.is_null());
             let child = create_menu_child(parent_hwnd);
             assert!(!child.is_null());
+            assert!(!crate::modules::lifecycle::ime_tests::has_ime(child));
             assert_eq!(menu_proc(child, wm::WM_ERASEBKGND, 0, 0), 1);
             let expected = if wm::GetForegroundWindow() == parent_hwnd {
                 wm::MA_ACTIVATE as isize
