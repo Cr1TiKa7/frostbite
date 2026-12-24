@@ -809,6 +809,13 @@
 .fit-badge {
   color: var(--warn);
 }
+.setting-info > .row-tag {
+  margin-inline-start: 9px;
+}
+.row-tag.news {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
 #settings-content .setting-control-cell {
   display: flex;
   align-items: center;

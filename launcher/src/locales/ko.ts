@@ -2501,4 +2501,10 @@ export default {
   "Another mod loader already uses xinput1_4.dll. Remove it first.": "다른 모드 로더가 이미 xinput1_4.dll을 사용 중입니다. 먼저 제거하세요.",
   "One long page": "하나의 긴 페이지",
   "Scroll from one page to the next. Turn off for separate pages.": "한 페이지에서 다음 페이지로 스크롤합니다. 끄면 페이지가 따로 표시됩니다.",
+  "New": "신규",
+  "Updated": "변경됨",
+  "Play page": "플레이 페이지",
+  "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "끄면 페이지가 숨겨집니다. 플레이 버튼은 다른 페이지 하단 표시줄에 그대로 있습니다.",
+  "Clear New tags on exit": "종료할 때 표시 지우기",
+  "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "신규와 변경됨은 업데이트로 추가되거나 바뀐 옵션을 나타냅니다. 끄면 표시가 유지됩니다.",
 } satisfies Record<string, string>

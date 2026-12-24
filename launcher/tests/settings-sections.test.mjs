@@ -153,7 +153,7 @@ test('each editable launcher, title, path and binding setting has exactly one se
     ...padActions.map((_, at) => padKey(at)),
     ...actions, ...Object.keys(bindingDefaults),
     'theme', 'palette', 'language', 'uiScale', 'version', 'experimental', 'keybinds', 'buttons', 'preset', 'driverProfile',
-    'rememberWindowState', 'playtime', 'desktopShortcut', 'aspectRatio', 'quitGame', 'longPage',
+    'rememberWindowState', 'playtime', 'desktopShortcut', 'aspectRatio', 'quitGame', 'longPage', 'playPage', 'clearNews',
   ]
   const keys = sections.flatMap(s => s.keys)
   assert.equal(keys.length, new Set(keys).size)
@@ -470,7 +470,7 @@ function resetFixture() {
     boot: { defaultLaunch: { console: 'series-s', resolution: 'default' } },
     values: { frame_rate: '30', draw_scale: '85%', bvh_quality: 'high' }, pendingSettingWrites: { frame_rate: '60' },
     bindingDefaults, bindingChanged, bindingsState: { ...bindingDefaults, invertY: true, keys: defaultKeys },
-    hasCustomTokenOverrides: () => false, detectActivePreset: () => 'ember', readUiScale: () => 'auto', fixedPages: () => false,
+    hasCustomTokenOverrides: () => false, detectActivePreset: () => 'ember', readUiScale: () => 'auto', fixedPages: () => false, playPageOn: () => true, keepNews: () => false, noteNews() {},
     activeConsoleProfile: () => 'series-x', clearTrimUndo(all) { state.cleared = all },
     confirmSection: async () => false, saveConfig: () => calls.push('config'),
     flushSettingWrites: () => calls.push({ ...state.pendingSettingWrites }), drawSettingsTabContent() {},
@@ -659,7 +659,7 @@ test('settings shortcuts follow keyboard focus even after hover and ignore modif
   }))
   const state = {
     document: { documentElement: {}, activeElement: { closest: () => rows[0] }, querySelectorAll: () => rows },
-    stepRow: row => calls.push('step ' + row.name), showRow() {},
+    stepRow: row => calls.push('step ' + row.name), showRow() {}, noteNews() {},
   }
   runInNewContext(launcherScript(handlers.map(node => node.getText().replace(/^export /, '')).join('\n')), state)
   const event = { target: { closest: () => null }, preventDefault() {} }
@@ -916,7 +916,7 @@ test('settings redraw stays at the top and keeps the selected row in place once 
     tab: 'Settings', settingsTab: 'graphics', changedOnly: false, search: '', definitions: new Map(), parents,
     el: id => ['settings-content', 'settings-scroll', 'canvas'].includes(id) ? host : {}, searchTerms: () => [], settingsSections: () => [],
     document: { createDocumentFragment: () => ({ childElementCount: 1 }) },
-    currentFit: () => ({}), replaceSettingsRows: () => next, syncSettingsCounts() {}, showRow() {},
+    currentFit: () => ({}), replaceSettingsRows: () => next, syncSettingsCounts() {}, showRow() {}, noteNews() {},
     drawGraphicsTop() {}, showPreset() {}, drawVramCard() {},
     renderInspectorNotes: () => '', focusRow() {}, updateSyncPill() {}, updateChrome() {}, watchPadLook() {},
   }

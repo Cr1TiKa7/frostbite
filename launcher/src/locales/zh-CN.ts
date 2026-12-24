@@ -2509,4 +2509,10 @@ export default {
   "Another mod loader already uses xinput1_4.dll. Remove it first.": "另一个模组加载器已在使用 xinput1_4.dll。请先将其移除。",
   "One long page": "单个长页面",
   "Scroll from one page to the next. Turn off for separate pages.": "从一个页面滚动到下一个。关闭后各页面分开显示。",
+  "New": "新增",
+  "Updated": "已更新",
+  "Play page": "“开始游戏”页面",
+  "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "关闭后隐藏此页面。其他页面底部栏中的“开始游戏”按钮仍会保留。",
+  "Clear New tags on exit": "退出时清除标记",
+  "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "“新增”和“已更新”标记更新所添加或更改的选项。关闭后保留标记。",
 } satisfies Record<string, string>

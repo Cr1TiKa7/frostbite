@@ -156,3 +156,13 @@ test('switching between both keeps the place in the page', () => {
   setFixedPages(false)
   assert.deepEqual([s.canvas.dataset.pages, s.canvas.scrollTop], ['long', 1500])
 })
+
+test('a hidden page is passed over', () => {
+  const s = setup(heights())
+  s.pages[0].hidden = true
+  s.heights.Play = 0
+  s.scroll(100)
+  assert.deepEqual(s.places, ['Settings'])
+  s.scroll(0)
+  assert.deepEqual(s.places, ['Settings'], 'the start is Settings, not the hidden page')
+})

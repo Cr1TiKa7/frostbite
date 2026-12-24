@@ -38,7 +38,7 @@ function fixture() {
     updateSyncPill() {}, flashSaved() {}, updateChrome() {}, redraw() {}, flushPendingWrites() {},
     reportSaveFailure(error) { calls.push(['failure', error]) },
     bindingDefaults: {}, definitions: new Map(), search: '', settingsTab: 'launcher', launchAfter: false, focusAfterStart: false,
-    playWhenDone: () => false, updateTopbarLiveChip() {}, updateShaderDrawer() {}, mirrorHome() {}, renderPane() {}, fixedPages: () => false,
+    playWhenDone: () => false, updateTopbarLiveChip() {}, updateShaderDrawer() {}, mirrorHome() {}, renderPane() {}, fixedPages: () => false, playPageOn: () => true, keepNews: () => false, noteNews() {},
     setupChecks: [], setupRevision: 0, setupReport: {}, ready: true, tab: 'Settings',
     document: { getElementById() {}, querySelectorAll() { return [] }, querySelector() {}, body: {}, activeElement: null },
     drawSettingsTabContent() {}, syncSettingsCounts() {}, updateSetupBadge() {}, settingValue: () => '', setNotice() {},

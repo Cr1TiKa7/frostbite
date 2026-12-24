@@ -28,6 +28,17 @@ export function fixedPages(): boolean {
   try { return localStorage.getItem(FIXED_KEY) === '1' } catch { return false }
 }
 
+const PLAY_KEY = 'vodka.hidePlay'
+
+/** Whether the player keeps the Play page. The Play button is also in the bar of the other pages. */
+export function playPageOn(): boolean {
+  try { return localStorage.getItem(PLAY_KEY) !== '1' } catch { return true }
+}
+
+export function setPlayPage(on: boolean): void {
+  try { localStorage.setItem(PLAY_KEY, on ? '0' : '1') } catch { /* This session only shows the default. */ }
+}
+
 const pageOf = (name: Tab) => el('page-' + name)
 const canvasNow = () => el('canvas')
 
@@ -65,7 +76,7 @@ function follow(): void {
   if (fixedPages()) return
   // A short page that the menu opened stays the current one until the reader scrolls.
   if (Math.abs(past) < 2) return
-  const pages = [...canvas.querySelectorAll<HTMLElement>('[data-page]')]
+  const pages = [...canvas.querySelectorAll<HTMLElement>('[data-page]')].filter(page => !page.hidden)
   const page = pages[pageAt(pages.map(page => topOf(page, canvas)), canvas.scrollTop, canvas.clientHeight)]
   if (page) enter(page, canvas)
 }

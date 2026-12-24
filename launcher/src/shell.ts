@@ -53,7 +53,8 @@ import {
   resolveEffectiveTokens,
 } from './palette'
 import { fadeIn } from './fade'
-import { backToTop, fixedPages, showPage, watchPages } from './long-page'
+import { noteNews } from './whats-new'
+import { backToTop, fixedPages, playPageOn, showPage, watchPages } from './long-page'
 import { changePath, pickPath, refreshReady } from './paths'
 import { refreshSettings, saveConfig, scheduleColorSave } from './persistence'
 import {
@@ -419,6 +420,11 @@ const subTabs: Partial<Record<Tab, string[]>> = {
   },
 }
 
+/** First-run setup is on Play, so the page is there for it in any case. */
+function playShown(): boolean {
+  return state.firstRunPending || playPageOn()
+}
+
 function primaryTab(): Tab {
   return state.tab === 'Logs' || state.tab === 'Benchmark' ? 'System' : state.tab
 }
@@ -470,6 +476,7 @@ function markPlace(): void {
   }
   positionMarks()
   updateHints()
+  noteNews()
 }
 
 // Most players use the mouse. Name the shortcuts only once a key is used.
@@ -508,7 +515,8 @@ function updateHints(): void {
 export function navigate(event: KeyboardEvent): boolean {
   if (event.isComposing || event.altKey || state.editingProfile) return false
   if (event.ctrlKey && /^[1-5]$/.test(event.key)) {
-    openPage(primary[Number(event.key) - 1], true)
+    const page = primary.filter(id => id !== 'Play' || playShown())[Number(event.key) - 1]
+    if (page) openPage(page, true)
   } else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && /^[qe]$/i.test(event.key) &&
       !(event.target as Element).closest('input:not([type=range],[type=checkbox]), textarea, select, :is([contenteditable], :popover-open)')) {
     const items = [...document.querySelectorAll<HTMLButtonElement>(`#page-${primaryTab()} .tab-track [role=tab]`)]
@@ -526,6 +534,7 @@ function renderPane(...only: Tab[]): void {
   canvas.dataset.sub = state.subTab
   // First-run setup takes the place of the view on Play.
   el('app-frame')!.dataset.home = String(!state.firstRunPending)
+  placePlay()
   const sub = el('section-tabs')!
   // Keep the track mounted so the underline can slide and focus survives refreshes.
   if (!sub.innerHTML) sub.innerHTML = sectionTabs()
@@ -626,19 +635,29 @@ async function stopProcess(): Promise<void> {
   }
 }
 
+/** Show or hide the Play page with its entry in the menu. */
+function placePlay(): void {
+  const page = el('page-Play'), hidden = !playShown()
+  if (!page || page.hidden === hidden) return
+  page.hidden = hidden
+  el('tab-Play')!.hidden = hidden
+  if (hidden && state.tab === 'Play') selectTab('Settings')
+  else positionMarks()
+}
+
 function normalizeTab(value: string): Tab {
   switch (value) {
     case 'Setup':
     case 'Runtimes': return 'System'
     case 'Console': return 'Logs'
     case 'Benchmark': return subTabs.System?.includes(value) ? value : 'System'
-    case 'Play':
+    case 'Play': return playShown() ? 'Play' : 'Settings'
     case 'Settings':
     case 'Saves':
     case 'Mods':
     case 'System':
     case 'Logs': return value
-    default: return 'Play'
+    default: return playShown() ? 'Play' : 'Settings'
   }
 }
 
@@ -1015,7 +1034,7 @@ function fitTopBar(): void {
   const nav = top?.querySelector<HTMLElement>('.nav')
   if (!top || !nav) return
   // Measure only tab boxes. The animated slab and badge can extend beyond them.
-  const tabs = nav.querySelectorAll<HTMLElement>('.nv')
+  const tabs = nav.querySelectorAll<HTMLElement>('.nv:not([hidden])')
   const overflows = () => {
     const first = tabs[0].getBoundingClientRect()
     const last = tabs[tabs.length - 1].getBoundingClientRect()

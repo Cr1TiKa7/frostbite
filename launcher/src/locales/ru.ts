@@ -2534,4 +2534,10 @@ export default {
   "Another mod loader already uses xinput1_4.dll. Remove it first.": "Другой загрузчик модов уже использует xinput1_4.dll. Сначала удалите его.",
   "One long page": "Одна длинная страница",
   "Scroll from one page to the next. Turn off for separate pages.": "Прокручивайте от одной страницы к другой. Отключите, чтобы страницы были раздельными.",
+  "New": "Новое",
+  "Updated": "Изменено",
+  "Play page": "Страница «Играть»",
+  "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "Отключите, чтобы скрыть её. Кнопка «Играть» остаётся на панели внизу других страниц.",
+  "Clear New tags on exit": "Убирать метки при выходе",
+  "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "«Новое» и «Изменено» отмечают параметры, которые обновление добавило или изменило. Отключите, чтобы сохранить метки.",
 } satisfies Record<string, string>

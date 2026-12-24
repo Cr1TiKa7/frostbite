@@ -2301,4 +2301,10 @@ export default {
   "Another mod loader already uses xinput1_4.dll. Remove it first.": "يستخدم محمّل تعديلات آخر الملف xinput1_4.dll بالفعل. أزله أولًا.",
   "One long page": "صفحة واحدة طويلة",
   "Scroll from one page to the next. Turn off for separate pages.": "مرّر من صفحة إلى التالية. أوقفه لعرض صفحات منفصلة.",
+  "New": "جديد",
+  "Updated": "محدَّث",
+  "Play page": "صفحة اللعب",
+  "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "أوقفه لإخفائها. يبقى زر اللعب في الشريط أسفل الصفحات الأخرى.",
+  "Clear New tags on exit": "مسح العلامات عند الخروج",
+  "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "تشير علامتا «جديد» و«محدَّث» إلى خيارات أضافها تحديث أو غيّرها. أوقفه للاحتفاظ بالعلامات.",
 } satisfies Record<string, string>

@@ -2526,4 +2526,10 @@ export default {
   "Another mod loader already uses xinput1_4.dll. Remove it first.": "Un autre chargeur de mods utilise déjà xinput1_4.dll. Retirez-le d’abord.",
   "One long page": "Une seule longue page",
   "Scroll from one page to the next. Turn off for separate pages.": "Faites défiler d’une page à la suivante. Désactivez pour des pages séparées.",
+  "New": "Nouveau",
+  "Updated": "Modifié",
+  "Play page": "Page Jouer",
+  "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "Désactivez pour la masquer. Le bouton Jouer reste dans la barre en bas des autres pages.",
+  "Clear New tags on exit": "Effacer les étiquettes à la fermeture",
+  "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "Nouveau et Modifié signalent les options qu’une mise à jour a ajoutées ou changées. Désactivez pour garder les étiquettes.",
 } satisfies Record<string, string>

@@ -292,6 +292,9 @@ test('a failed window preference write rolls back and never leaks into a queued 
     if (snapshots.length === 1) throw 'Read-only'
   }
   s.fixedPages = () => false
+  s.playPageOn = () => true
+  s.keepNews = () => false
+  s.noteNews = () => {}
   const first = s.setWindowPreference(input)
   assert.equal(input.disabled, true)
   await Promise.all([first, s.saveConfig()])

@@ -2301,4 +2301,10 @@ export default {
   "Another mod loader already uses xinput1_4.dll. Remove it first.": "Başka bir mod yükleyici zaten xinput1_4.dll dosyasını kullanıyor. Önce onu kaldır.",
   "One long page": "Tek uzun sayfa",
   "Scroll from one page to the next. Turn off for separate pages.": "Bir sayfadan diğerine kaydır. Ayrı sayfalar için kapat.",
+  "New": "Yeni",
+  "Updated": "Güncellendi",
+  "Play page": "Oyna sayfası",
+  "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "Gizlemek için kapat. Oyna düğmesi diğer sayfaların altındaki çubukta kalır.",
+  "Clear New tags on exit": "Çıkışta etiketleri temizle",
+  "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "Yeni ve Güncellendi, bir güncellemenin eklediği veya değiştirdiği seçenekleri gösterir. Etiketleri tutmak için kapat.",
 } satisfies Record<string, string>

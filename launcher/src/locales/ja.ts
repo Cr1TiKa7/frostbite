@@ -2449,4 +2449,10 @@ export default {
   "Another mod loader already uses xinput1_4.dll. Remove it first.": "別の Mod ローダーがすでに xinput1_4.dll を使用しています。先に削除してください。",
   "One long page": "1 つの長いページ",
   "Scroll from one page to the next. Turn off for separate pages.": "ページからページへスクロールで移動します。オフにするとページが別々になります。",
+  "New": "新規",
+  "Updated": "更新",
+  "Play page": "「プレイ」ページ",
+  "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "オフにすると非表示になります。プレイボタンは他のページの下部のバーに残ります。",
+  "Clear New tags on exit": "終了時にマークを消す",
+  "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "「新規」と「更新」は、アップデートで追加または変更された項目を示します。オフにするとマークが残ります。",
 } satisfies Record<string, string>

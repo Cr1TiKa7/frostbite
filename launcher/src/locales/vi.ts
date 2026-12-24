@@ -2470,4 +2470,10 @@ export default {
   "Another mod loader already uses xinput1_4.dll. Remove it first.": "Một trình nạp mod khác đang dùng xinput1_4.dll. Hãy gỡ nó trước.",
   "One long page": "Một trang dài",
   "Scroll from one page to the next. Turn off for separate pages.": "Cuộn từ trang này sang trang kế tiếp. Tắt để dùng các trang riêng biệt.",
+  "New": "Mới",
+  "Updated": "Đã cập nhật",
+  "Play page": "Trang Chơi",
+  "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "Tắt để ẩn trang này. Nút Chơi vẫn nằm trên thanh ở cuối các trang khác.",
+  "Clear New tags on exit": "Xóa nhãn khi thoát",
+  "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "Mới và Đã cập nhật đánh dấu các tùy chọn mà bản cập nhật đã thêm hoặc thay đổi. Tắt để giữ lại các nhãn.",
 } satisfies Record<string, string>

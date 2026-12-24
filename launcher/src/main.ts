@@ -22,7 +22,8 @@ import { appendLogs, refreshLogs, setAutoScroll, showProcessResult } from './pag
 import { cancelRemapCapture, resetRemapAction, startRemapCapture } from './pages/remap'
 import { changeMods, refreshMods, setMod } from './pages/mods'
 import { setQuitGame } from './pages/quit-game'
-import { setFixedPages } from './long-page'
+import { setFixedPages, setPlayPage } from './long-page'
+import { setKeepNews, startNews } from './whats-new'
 import {
   ingestLogMetrics,
   resetLiveMetrics,
@@ -298,6 +299,15 @@ function wireEvents(): void {
       })
     } else if (target.dataset.launcher === 'longPage' && target instanceof HTMLInputElement) {
       setFixedPages(!target.checked)
+      if (state.changedOnly) drawSettingsTabContent()
+      else syncSettingsCounts()
+    } else if (target.dataset.launcher === 'playPage' && target instanceof HTMLInputElement) {
+      setPlayPage(target.checked)
+      renderPane('Play')
+      if (state.changedOnly) drawSettingsTabContent()
+      else syncSettingsCounts()
+    } else if (target.dataset.launcher === 'clearNews' && target instanceof HTMLInputElement) {
+      setKeepNews(!target.checked)
       if (state.changedOnly) drawSettingsTabContent()
       else syncSettingsCounts()
     } else if (target.dataset.launcher === 'quitGame' && target instanceof HTMLInputElement) {
@@ -603,6 +613,7 @@ async function main(): Promise<void> {
   state.config.rememberWindowState ??= true
   state.firstRunPending = state.boot.firstRun
   if (state.firstRunPending) state.tab = 'Play'
+  startNews(state.boot.appVersion, state.firstRunPending)
   await setLanguage(state.config.language, state.boot.systemLanguage).catch(() => setLanguage('en', null))
   if (state.boot.platform?.importPath) {
     applyThemeToDocument(state.config.theme)

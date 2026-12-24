@@ -11,6 +11,7 @@ import { bindingDefaults, defaultKeys } from './bindings'
 import { currentFit } from '../../vram-fit'
 import { settingCopy, type SettingCopy } from './copy'
 import { remapDefaultName } from '../remap'
+import { newsTag } from '../../whats-new'
 
 const radioSelector = '[role=radio], .theme-chip'
 const choices = (row: Element) => [...row.querySelectorAll<HTMLButtonElement>(radioSelector)]
@@ -37,6 +38,8 @@ export function prepareRow(row: HTMLElement, key: string): void {
   }
   row.setAttribute('role', 'group')
   row.setAttribute('aria-label', label.textContent ?? key)
+  const news = newsTag(key)
+  if (news) label.insertAdjacentHTML('afterend', `<small class="row-tag news" data-news="${key}">${tx(news)}</small>`)
   if (key === 'aimSensitivity' && !state.bindingsState?.nativeAim) {
     row.classList.add('is-dimmed')
     row.querySelectorAll('input').forEach((input) => {
@@ -210,7 +213,7 @@ function defaultText(row: HTMLElement, key: string): string {
       ? bindingDefaults[key as keyof typeof bindingDefaults]
       : undefined
   if (typeof value === 'boolean') return switchLabels(key)[Number(value)]
-  if (key === 'rememberWindowState' || key === 'longPage') return t('On')
+  if (['rememberWindowState', 'longPage', 'playPage', 'clearNews'].includes(key)) return t('On')
   if (key === 'quitGame') return t('Off')
   if (key.startsWith('pad:')) return remapDefaultName(key)
   if (key === 'theme') return t('Sunset')

@@ -1,4 +1,5 @@
 import { prepareRow, rowShortcut, showRow, syncPicker } from './settings/selector'
+import { noteNews } from '../whats-new'
 import { parents, settingsSections } from './settings/sections'
 import { profileLabel, renderProfileControls } from '../profiles'
 import { settingCopy } from './settings/copy'
@@ -418,6 +419,7 @@ function drawSettingsTabContent(): void {
   updateSyncPill()
   views.updateChrome()
   void watchPadLook()
+  noteNews()
 }
 
 export function selectSettingsSection(section: SettingsTab, selectTab: (tab: 'Settings') => void, path?: string): void {

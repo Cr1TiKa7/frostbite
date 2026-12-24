@@ -27,7 +27,7 @@ test('launcher modules have no import cycles and pages never import the shell', 
   for (const name of graph.keys()) visit(name, [])
 })
 
-const names = ['gameFileWarning', 'getTopbarSubtitle', 'primaryTab', 'drawnTab', 'sectionTabs', 'selectSub', 'selectTab', 'goTo', 'openPage', 'normalizeTab', 'runAction', 'renderPane', 'applySetupFix', 'selectSettingsSection', 'resetActiveSettingsTab', 'updateSystemBadge']
+const names = ['gameFileWarning', 'getTopbarSubtitle', 'primaryTab', 'drawnTab', 'sectionTabs', 'selectSub', 'selectTab', 'goTo', 'openPage', 'normalizeTab', 'playShown', 'placePlay', 'navigate', 'runAction', 'renderPane', 'applySetupFix', 'selectSettingsSection', 'resetActiveSettingsTab', 'updateSystemBadge']
 const handlers = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name.text))
 assert.equal(handlers.length, names.length)
 const registry = statements.find(node => ts.isVariableStatement(node) &&
@@ -48,7 +48,7 @@ function fixture() {
     esc: String, tx: String, document: { querySelector: () => ({ focus: () => calls.push('focus row') }) },
     boot: { platform: { actions: ['benchmark'] } },
     tab: 'Play', subTab: 'Health', icons: {}, canvas, system, panes, frame, calls,
-    showPage: (name, smooth) => { state.shown = name + (smooth ? ' smoothly' : '') }, backToTop: () => calls.push('top'), positionProfileBar() {}, fixedPages: () => !!state.fixed, positionMarks: () => calls.push('marks'),
+    showPage: (name, smooth) => { state.shown = name + (smooth ? ' smoothly' : '') }, backToTop: () => calls.push('top'), positionProfileBar() {}, fixedPages: () => !!state.fixed, playPageOn: () => !state.noPlay, playEntry: { hidden: false }, playSheet: { hidden: false }, keepNews: () => false, noteNews() {}, positionMarks: () => calls.push('marks'),
     playPage: page('play'), settingsPage: page('settings'), benchmarkPage: page('benchmark'), savesPage: page('saves'),
     modsPage: page('mods'), systemPage: page('system'), logsPage: page('logs'),
     pathStates: { dataDir: { state: 'ok' } },
@@ -56,6 +56,8 @@ function fixture() {
       if (id === 'canvas') return canvas
       if (panes[id]) return panes[id]
       if (id === 'page-System') return system
+      if (id === 'page-Play') return state.playSheet
+      if (id === 'tab-Play') return state.playEntry
       if (id === 'app-frame') return frame
       return { dataset: {}, querySelector() {}, querySelectorAll: () => [], focus: () => calls.push('focus ' + id), scrollIntoView: () => calls.push('scroll ' + id) }
     },
@@ -125,6 +127,28 @@ test('all pages are drawn together, and first-run setup hides the view on Play',
     s.renderPane('Saves', 'Logs')
     assert.deepEqual(Object.values(s.panes).map(pane => pane.innerHTML), ['', '', 'saves', '', ''], 'only a page that is shown')
   }
+})
+
+test('a player can hide Play, but first-run setup brings it back', () => {
+  const s = fixture()
+  s.noPlay = true
+  s.renderPane('Play')
+  assert.deepEqual([s.playSheet.hidden, s.playEntry.hidden, s.tab, s.shown], [true, true, 'Settings', 'Settings'])
+  s.selectTab('Play')
+  assert.equal(s.tab, 'Settings')
+  const press = key => s.navigate({ key, ctrlKey: true, preventDefault() {} })
+  press('2')
+  assert.equal(s.tab, 'Saves', 'the shortcuts follow the menu')
+  press('5')
+  assert.equal(s.tab, 'Saves')
+  s.firstRunPending = true
+  s.renderPane('Play')
+  assert.deepEqual([s.playSheet.hidden, s.playEntry.hidden], [false, false])
+  s.selectTab('Play')
+  assert.equal(s.tab, 'Play')
+  s.firstRunPending = false
+  s.renderPane('Play')
+  assert.deepEqual([s.playSheet.hidden, s.tab], [true, 'Settings'], 'hidden again after setup')
 })
 
 test('the main menu scrolls to a page, keeps the section of System and reads what may have changed', () => {

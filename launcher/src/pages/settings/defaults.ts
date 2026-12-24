@@ -1,7 +1,7 @@
 import { pinKeys, type Pin } from '../../runner-settings'
 import { refreshDisplays } from '../../displays'
 import { flashSaved } from '../../feedback'
-import { fixedPages, setFixedPages } from '../../long-page'
+import { fixedPages, playPageOn, setFixedPages, setPlayPage } from '../../long-page'
 import { activeConsoleProfile, consoleProfileEdit } from '../../graphics-presets'
 import { clearTrimUndo } from '../../vram-fit'
 import { t } from '../../i18n'
@@ -11,6 +11,7 @@ import { isFieldModified, tx } from '../../render'
 import { applyUiScale, readUiScale, writeUiScale } from '../../scale'
 import { state } from '../../state'
 import { views } from '../../views'
+import { keepNews, setKeepNews } from '../../whats-new'
 import { persistBindings, refreshBindings } from '../keybinds'
 import { setQuitGame } from '../quit-game'
 import { remapActionMoved, stageRemapReset } from '../remap'
@@ -38,6 +39,10 @@ export function changedSettings(sections: Section[]): Set<string> {
         if (state.config.rememberWindowState === false) changed.add(key)
       } else if (key === 'longPage') {
         if (fixedPages()) changed.add(key)
+      } else if (key === 'playPage') {
+        if (!playPageOn()) changed.add(key)
+      } else if (key === 'clearNews') {
+        if (keepNews()) changed.add(key)
       } else if (key === 'quitGame') {
         if (state.mods?.quitGame?.enabled) changed.add(key)
       } else if (key === 'bindings' || key === 'shaderReplace') {
@@ -156,6 +161,11 @@ export async function resetSetting(key: string, hooks: ResetHooks): Promise<void
   }
   if (key === 'quitGame') return setQuitGame(false)
   if (key === 'longPage') setFixedPages(false)
+  else if (key === 'clearNews') setKeepNews(false)
+  else if (key === 'playPage') {
+    setPlayPage(true)
+    views.renderPane('Play')
+  }
   else if (key === 'rememberWindowState') {
     await saveConfig(undefined, { key, value: true })
     flashSaved(t('Saved'))
