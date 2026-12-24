@@ -2447,4 +2447,5 @@ export default {
   "bindings.ini line {0}: expected Key = Value": "bindings.ini, dòng {0}: cần có dạng Key = Value",
   "bindings.ini line {0}: invalid {1}": "bindings.ini, dòng {0}: giá trị {1} không hợp lệ",
   "bindings.ini line {0}: unsupported key {1}": "bindings.ini, dòng {0}: phím {1} không được hỗ trợ",
+  "One of the game's .rpf archives contains damaged data. Look for \"request failed\" in launcher.log, replace the archive named there with an intact copy and check the storage drive.": "Một trong các tệp .rpf của game chứa dữ liệu bị hỏng. Hãy tìm \"request failed\" trong launcher.log, thay tệp được nêu ở đó bằng bản sao nguyên vẹn và kiểm tra ổ lưu trữ.",
 } satisfies Record<string, string>

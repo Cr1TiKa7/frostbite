@@ -1609,6 +1609,7 @@ export default {
   "The files the game checks at start are there.": "ゲームが起動時に確認するファイルはそろっています。",
   "The game could not read packs.rpf. Verify your game files and try again.": "ゲームが packs.rpf を読み込めませんでした。ゲームファイルを検証して、もう一度お試しください。",
   "Windows lost the drive with the game files while the game was running. Restart the PC, then check the drive's connection, temperature and firmware.": "ゲームの実行中に、ゲームファイルのあるドライブが Windows から見えなくなりました。PC を再起動してから、ドライブの接続、温度、ファームウェアを確認してください。",
+  "One of the game's .rpf archives contains damaged data. Look for \"request failed\" in launcher.log, replace the archive named there with an intact copy and check the storage drive.": "ゲームの .rpf アーカイブのいずれかに破損したデータが含まれています。launcher.log で \"request failed\" を検索し、そこに記載されたアーカイブを正常なコピーに置き換えて、ストレージドライブを確認してください。",
   "The game read only zeros from a compressed archive entry twice. Verify your game files and check the storage drive.": "ゲームが圧縮アーカイブのエントリーから 2 回続けてゼロだけを読み込みました。ゲームファイルを検証し、ストレージドライブを確認してください。",
   "The picture's gamma, 2.4 at the title's default of 15 (gamma x 0.0533 + 1.6).": "画像のガンマです。タイトルのデフォルト値 15 で 2.4 になります (gamma x 0.0533 + 1.6)。",
   "The title's graphics preset number; no reader of it was found.": "タイトルのグラフィックスプリセット番号です。読み取る処理は見つかっていません。",

@@ -1885,6 +1885,7 @@ export default {
   "The files the game checks at start are there.": "Файлы, которые игра проверяет при запуске, на месте.",
   "The game could not read packs.rpf. Verify your game files and try again.": "Игра не смогла прочитать файл packs.rpf. Проверьте целостность файлов игры и повторите попытку.",
   "Windows lost the drive with the game files while the game was running. Restart the PC, then check the drive's connection, temperature and firmware.": "Windows потеряла диск с файлами игры во время её работы. Перезагрузите ПК, затем проверьте подключение, температуру и прошивку диска.",
+  "One of the game's .rpf archives contains damaged data. Look for \"request failed\" in launcher.log, replace the archive named there with an intact copy and check the storage drive.": "Один из архивов .rpf игры содержит повреждённые данные. Найдите \"request failed\" в launcher.log, замените указанный там архив исправной копией и проверьте накопитель.",
   "The game read only zeros from a compressed archive entry twice. Verify your game files and check the storage drive.": "Игра дважды прочитала сжатую запись в архиве и оба раза получила только нули. Проверьте целостность файлов игры и состояние накопителя.",
   "The picture's gamma, 2.4 at the title's default of 15 (gamma x 0.0533 + 1.6).": "Гамма изображения. При значении 15 по умолчанию она равна 2,4 (параметр × 0,0533 + 1,6).",
   "The title's graphics preset number; no reader of it was found.": "Номер графического профиля игры. Использование параметра не обнаружено.",

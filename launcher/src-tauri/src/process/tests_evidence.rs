@@ -109,6 +109,35 @@ fn a_drive_that_disappeared_is_not_blamed_on_the_game_files() {
 }
 
 #[test]
+fn a_damaged_archive_is_named_whichever_it_is() {
+    // skuza-oss/vodka#5067: the same few records of levels.rpf never decode.
+    let bad = PACKS_FAILURE
+        .replace("packs.rpf", "levels.rpf")
+        .replace("invalid stored block lengths", "incorrect header check")
+        .replace("4166680592", "11846127632");
+    let second = bad.replace("11846127632", "11846568432");
+    let retry = RETRY.replace("packs.rpf", "levels.rpf").replace("4166680592", "11846568432");
+    let failed = retry.replace("recovered=true", "recovered=false reason=\"incorrect header check\"");
+    let hint = |lines: &[&str]| diagnostics(lines).archive_hint(Kind::Play, BREAK_EXIT);
+    let expected = hint(&[&bad, &failed, &second, BREAK]).unwrap();
+    assert!(expected.contains("damaged data"));
+    // One failure, a later successful read, or another breakpoint prove nothing.
+    assert_eq!(hint(&[&bad, BREAK]), None);
+    assert_eq!(hint(&[&bad, &second, &retry, BREAK]), None);
+    assert_eq!(hint(&[&bad, &second, &BREAK.replace("4da6315", "22106e0")]), None);
+    for other in [
+        second.replace("levels.rpf", "anim.rpf"),
+        second.replace("read=426", "read=425"),
+        second.replace("incorrect header check", "no memory for retry"),
+        second.replace("incorrect header check", "record size outside archive retry limits"),
+        second.replace("incorrect header check", "archive retry read failed"),
+        second.replace("incorrect header check", "output exceeds destination"),
+    ] {
+        assert_eq!(hint(&[&bad, &other, BREAK]), None, "{other}");
+    }
+}
+
+#[test]
 fn packs_hint_requires_terminal_file_failures_before_the_game_breakpoint() {
     let other = PACKS_FAILURE.replace("4166680592", "4166681024");
     let first = BREAK.replace("unhandled", "first-chance");

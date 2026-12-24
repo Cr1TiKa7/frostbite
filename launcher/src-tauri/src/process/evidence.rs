@@ -31,6 +31,8 @@ pub(super) enum SdkFailure {
     Xdxr,
 }
 
+const DAMAGED_ARCHIVE: &str = "One of the game's .rpf archives contains damaged data. Look for \"request failed\" in launcher.log, replace the archive named there with an intact copy and check the storage drive.";
+
 /// The seconds a wait for the graphics card had stood when the fault came, by
 /// the loader's report of that fault.
 pub(super) fn card_wait_at_fault(report: &str) -> Option<u64> {
@@ -95,6 +97,8 @@ pub(super) struct ArchiveFailure {
     pub(super) zeros: bool,
     /// Windows no longer had the drive the archive is on.
     pub(super) drive_lost: bool,
+    /// The whole record was read, but it is not a valid zlib stream.
+    pub(super) corrupt: bool,
 }
 
 impl ArchiveFailure {
@@ -107,8 +111,7 @@ impl ArchiveFailure {
             .split_once("\" offset=")?;
         let (offset, fields) = fields.split_once(' ')?;
         let packs = file == "packs.rpf";
-        let zeros = cause == "archive record was all zeros on both reads"
-            && (file.ends_with(".rpf") || file.ends_with(".ttpf"))
+        let whole = (file.ends_with(".rpf") || file.ends_with(".ttpf"))
             && file
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
@@ -119,7 +122,14 @@ impl ArchiveFailure {
                     size.parse::<u32>().is_ok_and(|n| n != 0)
                         && s.split_once(' ').is_some_and(|(read, _)| read == size)
                 });
-        if !packs && !zeros {
+        let zeros = whole && cause == "archive record was all zeros on both reads";
+        // The decoder's own verdicts on the bytes. Failed or skipped retries
+        // and size mismatches say nothing about the file.
+        let corrupt = whole
+            && (cause.starts_with("invalid ")
+                || cause.starts_with("incorrect ")
+                || cause == "unknown compression method");
+        if !packs && !zeros && !corrupt {
             return None;
         }
         Some(Self {
@@ -129,6 +139,7 @@ impl ArchiveFailure {
             file: file.to_owned(),
             zeros,
             drive_lost: false,
+            corrupt,
         })
     }
 
@@ -147,6 +158,7 @@ impl ArchiveFailure {
             file: file.to_owned(),
             zeros: false,
             drive_lost: true,
+            corrupt: false,
         })
     }
 }
@@ -430,6 +442,8 @@ impl Diagnostics {
                             Instant::now(),
                             "The game could not read packs.rpf. Verify your game files and try again.",
                         ))
+                    } else if a.corrupt && b.corrupt && a.file == b.file {
+                        Some((Instant::now(), DAMAGED_ARCHIVE))
                     } else {
                         None
                     }

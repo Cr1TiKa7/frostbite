@@ -1853,6 +1853,7 @@ export default {
   "The files the game checks at start are there.": "게임 시작 시 확인하는 필수 파일이 모두 존재합니다.",
   "The game could not read packs.rpf. Verify your game files and try again.": "게임에서 packs.rpf 파일을 읽지 못했습니다. 게임 파일의 무결성을 확인한 후 다시 시도하세요.",
   "Windows lost the drive with the game files while the game was running. Restart the PC, then check the drive's connection, temperature and firmware.": "게임 실행 중에 Windows에서 게임 파일이 있는 드라이브의 연결이 끊겼습니다. PC를 다시 시작한 다음 드라이브의 연결, 온도 및 펌웨어를 확인하세요.",
+  "One of the game's .rpf archives contains damaged data. Look for \"request failed\" in launcher.log, replace the archive named there with an intact copy and check the storage drive.": "게임의 .rpf 아카이브 중 하나에 손상된 데이터가 있습니다. launcher.log에서 \"request failed\"를 검색하여 표시된 아카이브를 정상 사본으로 교체하고 저장 드라이브를 확인하세요.",
   "The game read only zeros from a compressed archive entry twice. Verify your game files and check the storage drive.": "게임에서 아카이브의 압축된 항목을 두 번 읽었지만 두 번 모두 0만 반환되었습니다. 게임 파일의 무결성을 확인하고 저장 장치를 점검하세요.",
   "The picture's gamma, 2.4 at the title's default of 15 (gamma x 0.0533 + 1.6).": "화면 감마 밝기입니다 (게임 기본값 15 = 감마 2.4, 공식: 값 × 0.0533 + 1.6).",
   "The title's graphics preset number; no reader of it was found.": "게임 내부 그래픽 프리셋 번호입니다 (현재 읽는 코드는 미확인).",
