@@ -11186,15 +11186,32 @@ fn line() -> std::sync::MutexGuard<'static, Line> {
 
 /// Why flights were settled ([`LATE_STATS`]' places from 2 on).
 const WHY_SYNC: usize = 2;
+const WHY_CARD_RESULTS: usize = 3;
 const WHY_VALUE: usize = 4;
 const WHY_STALE: usize = 5;
 const WHY_READ: usize = 6;
 const WHY_RUN: usize = 7;
-const WHY_MOST: usize = 8;
+const WHY_LIST_LIMIT: usize = 8;
+const WHY_PRESENT_LIMIT: usize = 9;
 const WHY_FENCE: usize = 10;
 
+pub(crate) fn relay_reason(why: usize) -> &'static str {
+    match why {
+        WHY_SYNC => "sync",
+        WHY_CARD_RESULTS => "card_results",
+        WHY_VALUE => "memory_value",
+        WHY_STALE => "stale",
+        WHY_READ => "read",
+        WHY_RUN => "step",
+        WHY_LIST_LIMIT => "list_limit",
+        WHY_PRESENT_LIMIT => "present_limit",
+        WHY_FENCE => "fence",
+        _ => "other",
+    }
+}
+
 /// Since the last frame-rate line: submissions sent without a wait;
-/// settles; settles by reason ([`WHY_SYNC`]..; 3, 9 and 11 unused);
+/// settles; settles by reason (from [`WHY_SYNC`] through [`WHY_FENCE`], 11 unused);
 /// microseconds settles waited for the card; value waits met by a flight's
 /// bottom-of-pipe write; fence signals set behind flights.
 /// Then: the settles for title memory read, by what read it (a buffer
@@ -12855,7 +12872,7 @@ fn late_line(frames: f64) {
          settled for: a synchronous submission or present {:.1}, a wait for a memory value {:.1}, \
          title memory changed under shader writes {:.1}, title memory read {:.1} (by a buffer copy {:.1}, a fill of upload memory {:.1}, \
          another copy {:.1}), a step of ours {:.1}, lists in the air {:.1}, \
-         a blocking fence wait {:.1}; \
+         a blocking fence wait {:.1}, card comparison results {:.1}, present limit {:.1}; \
          {:.1} waits for memory values met by a flight's bottom-of-pipe write, {:.1} fence signals set behind flights",
         s[0],
         s[1],
@@ -12868,8 +12885,10 @@ fn late_line(frames: f64) {
         s[16],
         s[17],
         s[WHY_RUN],
-        s[WHY_MOST],
+        s[WHY_LIST_LIMIT],
         s[WHY_FENCE],
+        s[WHY_CARD_RESULTS],
+        s[WHY_PRESENT_LIMIT],
         s[13],
         s[14],
     );
@@ -12893,14 +12912,17 @@ fn late_line(frames: f64) {
         tracing::debug!(
             "of the waiting for the card in settles, per frame, by what settled: a synchronous submission or present {:.1} ms, \
              a wait for a memory value {:.1}, title memory changed under shader writes {:.1}, \
-             title memory read {:.1}, a step of ours {:.1}, lists in the air {:.1}, a blocking fence wait {:.1}",
+             title memory read {:.1}, a step of ours {:.1}, lists in the air {:.1}, a blocking fence wait {:.1}, \
+             card comparison results {:.1}, present limit {:.1}",
             w[WHY_SYNC],
             w[WHY_VALUE],
             w[WHY_STALE],
             w[WHY_READ],
             w[WHY_RUN],
-            w[WHY_MOST],
+            w[WHY_LIST_LIMIT],
             w[WHY_FENCE],
+            w[WHY_CARD_RESULTS],
+            w[WHY_PRESENT_LIMIT],
         );
     }
     #[cfg(feature = "diagnostics")]
@@ -17124,7 +17146,7 @@ impl Host {
         crate::submitzones::to(crate::submitzones::Place::Most);
         if most {
             // Until there are fewer, not until there are none.
-            relay_wait(WHY_MOST, |line| line.lists < LATE_MOST);
+            relay_wait(WHY_LIST_LIMIT, |line| line.lists < LATE_MOST);
         } else {
             LINE_MOVED.notify_one();
         }
@@ -17690,7 +17712,7 @@ impl Host {
             }
             sendprep::blocked();
             let settling = std::time::Instant::now();
-            self.settle(&mut submitted, WHY_MOST);
+            self.settle(&mut submitted, WHY_CARD_RESULTS);
             settled += settling.elapsed();
         }
         let refreshed = detail.map(|_| (std::time::Instant::now(), settled));
@@ -23146,7 +23168,7 @@ impl Host {
                 while let Some(oldest) = oldest_excess_flight(&p.ahead, finished, limit) {
                     // The relay publishes FINISHED before waking us. relay_wait
                     // accounts the GPU wait without draining unrelated flights.
-                    relay_wait(WHY_MOST, |_| FINISHED.load(Ordering::Acquire) >= oldest);
+                    relay_wait(WHY_PRESENT_LIMIT, |_| FINISHED.load(Ordering::Acquire) >= oldest);
                     finished = FINISHED.load(Ordering::Acquire);
                 }
                 air = p.ahead.iter().filter(|(_, flown)| *flown > finished).count() as u64;

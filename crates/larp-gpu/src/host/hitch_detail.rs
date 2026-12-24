@@ -138,17 +138,7 @@ impl Totals {
     pub(super) fn take(&self) -> Sample {
         let waits = self.relay_us.each_ref().map(|v| v.swap(0, Ordering::Relaxed));
         let (why, &largest) = waits.iter().enumerate().max_by_key(|(_, us)| **us).unwrap();
-        let reason = match why {
-            _ if largest == 0 => "none",
-            super::WHY_SYNC => "sync",
-            super::WHY_VALUE => "memory_value",
-            super::WHY_STALE => "stale",
-            super::WHY_READ => "read",
-            super::WHY_RUN => "step",
-            super::WHY_MOST => "list_limit",
-            super::WHY_FENCE => "fence",
-            _ => "other",
-        };
+        let reason = if largest == 0 { "none" } else { super::relay_reason(why) };
         Sample {
             phases: self.phases.each_ref().map(|v| v.swap(0, Ordering::Relaxed) as f64 / 1e6),
             send_parts: self.send_parts.each_ref().map(|v| v.swap(0, Ordering::Relaxed) as f64 / 1e6),
@@ -169,7 +159,7 @@ mod tests {
         let totals = Totals::default();
         totals.synchronous(1_250);
         totals.relay(super::super::WHY_READ, 700);
-        totals.relay(super::super::WHY_MOST, 1_000);
+        totals.relay(super::super::WHY_LIST_LIMIT, 1_000);
         totals.relay(super::super::WHY_READ, 800);
         let sample = totals.take();
         assert_eq!((sample.synchronous_ms, sample.relay_ms), (1.25, 2.5));
@@ -178,6 +168,29 @@ mod tests {
         assert_eq!((empty.synchronous_ms, empty.relay_ms, empty.largest_reason), (0., 0., "none"));
         totals.relay(usize::MAX, 1_000);
         assert_eq!(totals.take().largest_reason, "other");
+    }
+
+    #[test]
+    fn rank_list_pressure_present_pacing_and_card_results_separately() {
+        use super::super::{WHY_CARD_RESULTS, WHY_LIST_LIMIT, WHY_PRESENT_LIMIT, WHY_READ};
+        let totals = Totals::default();
+        for (why, name) in [
+            (WHY_LIST_LIMIT, "list_limit"),
+            (WHY_PRESENT_LIMIT, "present_limit"),
+            (WHY_CARD_RESULTS, "card_results"),
+        ] {
+            totals.relay(why, 1_000);
+            assert_eq!(totals.take().largest_reason, name);
+        }
+
+        // Combining the three waits would incorrectly put them ahead of reads.
+        totals.relay(WHY_LIST_LIMIT, 400);
+        totals.relay(WHY_PRESENT_LIMIT, 500);
+        totals.relay(WHY_CARD_RESULTS, 600);
+        totals.relay(WHY_READ, 900);
+        let sample = totals.take();
+        assert_eq!(sample.relay_ms, 2.4);
+        assert_eq!((sample.largest_reason, sample.largest_ms), ("read", 0.9));
     }
 
     #[test]
