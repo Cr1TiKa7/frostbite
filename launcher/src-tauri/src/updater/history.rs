@@ -2,20 +2,38 @@
 use super::*;
 use serde::de::DeserializeOwned;
 
-// v0.4.15 introduced the shared launcher/core build stamp.
-const FIRST_PAIRED_BUILD: &str = "0.4.15";
+// The first release of this fork whose download is on GTA Hub.
+const FIRST_RELEASE: &str = "0.9.2-vram.1.2.0";
 
+/// A release tag of this fork: `v<VODKA version>-vram.<fix version>`.
 pub(super) fn stable(tag: &str) -> Option<SemVer> {
     let version = parse_semver(tag)?;
-    (tag == format!("v{}.{}.{}", version.major, version.minor, version.patch)).then_some(version)
+    let fix = version.pre.strip_prefix("vram.")?;
+    let numbers: Vec<&str> = fix.split('.').collect();
+    let plain = |n: &&str| n.parse::<u32>().is_ok_and(|v| v.to_string() == **n);
+    (numbers.len() == 3
+        && numbers.iter().all(plain)
+        && tag == format!("v{}.{}.{}-vram.{fix}", version.major, version.minor, version.patch))
+    .then_some(version)
+}
+
+/// `0.9.2-vram.1.2.0` as the launcher shows it, `0.9.2-fix 1.2.0`.
+fn shown(version: &str) -> String {
+    version.replacen("-vram.", "-fix ", 1)
+}
+
+/// The tag of a version as the launcher shows it. [`stable`] checks the result.
+fn tag_of(shown: &str) -> String {
+    shown.replacen("-fix ", "-vram.", 1)
 }
 
 fn rollback_version(tag: &str) -> Result<SemVer> {
-    let version = stable(tag).context("Choose a stable release tag such as v0.6.2")?;
+    let version = stable(tag).context("Choose a release of this VODKA fork")?;
     ensure!(
-        version >= parse_semver(FIRST_PAIRED_BUILD).unwrap()
-            && version < parse_semver(CURRENT_VERSION).context("Invalid launcher version")?,
-        "Choose an older VODKA release from v{FIRST_PAIRED_BUILD} onward"
+        version >= parse_semver(FIRST_RELEASE).unwrap()
+            && version < parse_semver(RELEASE_VERSION).context("Invalid launcher version")?,
+        "Choose an older VODKA release from v{} onward",
+        shown(FIRST_RELEASE)
     );
     Ok(version)
 }
@@ -87,11 +105,10 @@ fn info(release: ReleaseMetadata, requested: Option<&str>) -> Result<UpdateInfo>
         (1..=MAX_RELEASE_ZIP).contains(&zip.size) && (1..=65536).contains(&sums.size),
         "Invalid release asset size"
     );
-    let latest_version = tag[1..].to_owned();
     Ok(UpdateInfo {
-        current_version: CURRENT_VERSION.to_owned(),
-        update_available: is_newer(CURRENT_VERSION, &latest_version),
-        latest_version,
+        current_version: DISPLAY_VERSION.to_owned(),
+        update_available: is_newer(RELEASE_VERSION, tag),
+        latest_version: shown(&tag[1..]),
         release_name: release
             .name
             .filter(|n| !n.trim().is_empty())
@@ -116,9 +133,11 @@ pub(super) fn release(tag: Option<&str>) -> Result<UpdateInfo> {
     info(fetch(&suffix)?, tag)
 }
 
-pub(super) fn rollback(tag: &str) -> Result<UpdateInfo> {
-    rollback_version(tag)?;
-    release(Some(tag)).with_context(|| format!("Could not verify {tag}"))
+/// `version` is what the launcher's list shows, after a `v`.
+pub(super) fn rollback(version: &str) -> Result<UpdateInfo> {
+    let tag = tag_of(version);
+    rollback_version(&tag)?;
+    release(Some(&tag)).with_context(|| format!("Could not verify {version}"))
 }
 
 fn eligible(releases: Vec<ReleaseMetadata>) -> Vec<UpdateInfo> {
@@ -172,7 +191,7 @@ pub(super) fn launcher_backup(bytes: &[u8]) -> bool {
 }
 
 pub(super) fn verify_pair(tag: &str, core: &[u8], launcher: &[u8]) -> Result<()> {
-    let version = rollback_version(tag)?;
+    let version = rollback_version(&tag_of(tag))?;
     ensure!(
         build_stamp(core)? == build_stamp(launcher)?,
         "Launcher and runner builds do not match"
@@ -221,50 +240,77 @@ mod tests {
     #[test]
     fn accepts_only_canonical_paired_older_versions() {
         for tag in [
-            "0.5.0",
-            "v0.5",
-            "v00.5.0",
-            "V0.5.0",
-            "v0.5.0 ",
-            "v0.5.0/../",
-            "v0.5.0+local",
-            "v0.5.1-beta",
-            "v0.4.14",
-            "v999.0.0",
-            &format!("v{CURRENT_VERSION}"),
+            "0.9.2-vram.1.2.0",
+            "v0.9-vram.1.2.0",
+            "v00.9.2-vram.1.2.0",
+            "V0.9.2-vram.1.2.0",
+            "v0.9.2-vram.1.2.0 ",
+            "v0.9.2-vram.1.2.0/../",
+            "v0.9.2-vram.1.2.0+local",
+            "v0.9.2",
+            "v0.9.2-fix 1.2.0",
+            "v0.9.0-vram.1.1.2",
+            "v999.0.0-vram.1.2.0",
+            &format!("v{RELEASE_VERSION}"),
         ] {
             assert!(rollback_version(tag).is_err(), "{tag}");
         }
-        assert!(rollback_version("v0.4.15").is_ok());
+        assert!(rollback_version("v0.9.2-vram.1.2.0").is_ok());
+    }
+
+    #[test]
+    fn versions_are_shown_with_the_name_of_this_build_and_lead_back_to_their_tag() {
+        assert_eq!(shown(RELEASE_VERSION), DISPLAY_VERSION);
+        assert_eq!(tag_of(&format!("v{DISPLAY_VERSION}")), format!("v{RELEASE_VERSION}"));
+        // The text of the list, not a tag, is what the launcher sends back.
+        for text in ["v0.9.2-fix 1.2.0/../x", "v0.9.2-fix 1.2.0-fix 1.2.0", "v0.9.2-fix  1.2.0", "", "latest"] {
+            assert!(rollback_version(&tag_of(text)).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn only_a_later_release_of_this_fork_is_an_update() {
+        let found = |tag: &str| info(fixture(tag), None).map(|i| i.update_available);
+        assert!(!found(&format!("v{RELEASE_VERSION}")).unwrap());
+        assert!(!found("v0.9.0-vram.1.1.2").unwrap());
+        assert!(!found("v0.9.2-vram.1.2.0").unwrap());
+        assert!(found("v0.9.2-vram.1.10.0").unwrap());
+        assert!(found("v0.9.10-vram.1.10.0").unwrap());
+        // The original's own versions are no release of this fork.
+        assert!(found("v9.9.9").is_err());
+        let next = info(fixture("v0.9.10-vram.1.10.0"), None).unwrap();
+        assert_eq!((next.latest_version.as_str(), next.current_version.as_str()), ("0.9.10-fix 1.10.0", DISPLAY_VERSION));
     }
 
     #[test]
     fn history_excludes_incomplete_drafts_and_duplicates_and_sorts_numerically() {
         let mut input: Vec<_> = [
-            "v0.4.15", "v0.5.0", "v0.4.15", "v0.4.10", "v0.5.1", "v0.5.2", "v0.5.3", "v0.5.4",
+            "v0.9.2-vram.1.2.0", "v0.9.2-vram.1.2.0", "v0.9.0-vram.1.1.2", "v0.9.2", "v0.4.15",
         ]
         .map(|tag| fixture(tag))
         .into();
-        input[4].draft = true;
-        input[5].prerelease = true;
-        input[6].assets.pop();
-        input[7].assets.remove(0);
-        assert_eq!(
-            eligible(input)
-                .into_iter()
-                .map(|i| i.latest_version)
-                .collect::<Vec<_>>(),
-            ["0.5.0", "0.4.15"]
-        );
+        let names = |list| eligible(list).into_iter().map(|i| i.latest_version).collect::<Vec<_>>();
+        assert_eq!(names(std::mem::take(&mut input)), ["0.9.2-fix 1.2.0"]);
+        let broken: [fn(&mut ReleaseMetadata); 4] = [
+            |r| r.draft = true,
+            |r| r.prerelease = true,
+            |r| drop(r.assets.pop()),
+            |r| drop(r.assets.remove(0)),
+        ];
+        for spoil in broken {
+            let mut release = fixture("v0.9.2-vram.1.2.0");
+            spoil(&mut release);
+            assert!(names(vec![release]).is_empty());
+        }
     }
 
     #[test]
     fn mirror_must_match_requested_tag_and_all_urls() {
-        let tag = "v0.5.0";
+        let tag = "v0.9.2-vram.1.2.0";
         assert!(info(fixture(tag), Some(tag)).is_ok());
-        assert!(info(fixture(tag), Some("v0.5.1")).is_err());
+        assert!(info(fixture(tag), Some("v0.9.2-vram.1.2.1")).is_err());
         let mut bad = fixture(tag);
-        bad.assets[1].browser_download_url = format!("https://git.vodka.build/skuza/vodka/releases/download/{tag}/{CHECKSUMS_NAME}");
+        bad.assets[1].browser_download_url = format!("https://git.vodka.build/ClemEsBot1/vodka/releases/download/{tag}/{CHECKSUMS_NAME}");
         assert!(info(bad, Some(tag)).is_err());
         let mut dup = fixture(tag);
         dup.assets.push(fixture(tag).assets.remove(0));
@@ -278,13 +324,17 @@ mod tests {
         for c in "VS_VERSION_INFO\0\0".encode_utf16() {
             exe.extend(c.to_le_bytes());
         }
-        for word in [0xfeef04bdu32, 0x10000, 5, 0, 5, 0] {
+        for word in [0xfeef04bdu32, 0x10000, 9, 2 << 16, 9, 2 << 16] {
             exe.extend(word.to_le_bytes());
         }
-        verify_pair("v0.5.0", core, &exe).unwrap();
-        assert!(verify_pair("v0.5.1", core, &exe).is_err());
+        verify_pair("v0.9.2-fix 1.2.0", core, &exe).unwrap();
+        // Another VODKA version in the launcher's own resource.
+        let at = exe.len() - 4;
+        exe[at] ^= 1;
+        assert!(verify_pair("v0.9.2-fix 1.2.0", core, &exe).is_err());
+        exe[at] ^= 1;
         exe[20] = b'f';
-        assert!(verify_pair("v0.5.0", core, &exe).is_err());
+        assert!(verify_pair("v0.9.2-fix 1.2.0", core, &exe).is_err());
         assert!(build_stamp(b"MZ...VODKA-BUILD-ID:dev;").is_err());
     }
 
@@ -292,17 +342,17 @@ mod tests {
     fn missing_or_null_title_and_notes_use_the_release_tag() {
         for nullable in [false, true] {
             let mut json = serde_json::json!({
-                "tag_name":"v0.5.0", "draft":false, "prerelease":false,
-                "html_url":"https://git.gtahub.st/skuza/vodka/releases/tag/v0.5.0"
+                "tag_name":"v0.9.2-vram.1.2.0", "draft":false, "prerelease":false,
+                "html_url":"https://git.gtahub.st/ClemEsBot1/vodka/releases/tag/v0.9.2-vram.1.2.0"
             });
             if nullable {
                 json["name"] = serde_json::Value::Null;
                 json["body"] = serde_json::Value::Null;
             }
             let mut release: ReleaseMetadata = serde_json::from_value(json).unwrap();
-            release.assets = fixture("v0.5.0").assets;
+            release.assets = fixture("v0.9.2-vram.1.2.0").assets;
             let result = info(release, None).unwrap();
-            assert_eq!(result.release_name, "v0.5.0");
+            assert_eq!(result.release_name, "v0.9.2-vram.1.2.0");
             assert_eq!(result.notes, "");
         }
     }
@@ -312,7 +362,7 @@ mod tests {
     fn gtahub_history_and_exact_tags_are_usable() {
         let history = previous_releases().unwrap();
         let first = history.first().expect("no eligible versions");
-        let tag = format!("v{}", first.latest_version);
+        let tag = tag_of(&format!("v{}", first.latest_version));
         let exact = release(Some(&tag)).unwrap();
         assert_eq!(first.asset_url, exact.asset_url);
         assert_eq!(first.checksums_url, exact.checksums_url);

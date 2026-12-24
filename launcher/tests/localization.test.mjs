@@ -1804,3 +1804,17 @@ test('the rendered Allow tearing row is disabled and explained in every language
   }
   await setLanguage('en', null)
 })
+
+test('update progress names a fork version, which has a space, in every language', async () => {
+  try {
+    for (const code of languages) {
+      await setLanguage(code)
+      for (const [sent, key] of [
+        ['Fetching checksums for v0.9.2-fix 1.2.1…', 'Fetching checksums for v{0}…'],
+        ['Downloading VODKA v0.9.2-fix 1.2.1…', 'Downloading VODKA v{0}…'],
+        ['Installing VODKA v0.9.2-fix 1.2.1…', 'Installing VODKA v{0}…'],
+        ['Installed v0.9.2-fix 1.2.1 - restarting VODKA...', 'Updated to v{0} — restarting VODKA…'],
+      ]) assert.equal(backendText(sent), t(key, '0.9.2-fix 1.2.1'), code)
+    }
+  } finally { await setLanguage('en') }
+})

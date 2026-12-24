@@ -1,6 +1,6 @@
 # VODKA fix
 
-A modified version of [VODKA](https://git.gtahub.st/skuza/vodka) 0.9.2. This version is **0.9.2-fix 1.2.0**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
+A modified version of [VODKA](https://git.gtahub.st/skuza/vodka) 0.9.2. This version is **0.9.2-fix 1.2.1**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
 
 > [!IMPORTANT]
 > **Nobody has played this version yet.** It was checked by automated tests and by reading the code only. Back up your saves before you try it, and see [Good to know](#good-to-know).
@@ -78,7 +78,7 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 
 ### Launcher and overlay
 
-- The launcher no longer offers the original's updates, because installing one would replace this fork's changes. Its release and report buttons lead to this fork. (this fork)
+- The launcher updates itself from this fork's releases, and no longer from the original's, because those would replace this fork's changes. Its report button leads to this fork too. (this fork)
 - The estimate of video memory learns from your last run, if that run used more than expected. It never goes down because of it. (this fork)
 - If your last run with the same settings ran short of memory, the launcher shows a tight fit. (this fork)
 - With **Ultrawide** on and **Resolution** on **Auto**, the estimate uses the size set in `uw-options.ini` and not the whole display. (this fork)
@@ -178,9 +178,11 @@ You need a working VODKA folder. If you have none, follow the [quick start in th
 2. Copy your VODKA folder, your saves and your launcher settings to a safe place. **Settings → Launcher → Folders** shows where your saves are. The launcher settings are in `launcher-config.json`, in `%APPDATA%\app.skuza.vodka` or beside the launcher.
 3. Download `vodka-win64.zip` and `SHA256SUMS.txt` from the [releases page](https://git.gtahub.st/ClemEsBot1/vodka/releases). Compare the checksum with `Get-FileHash -Algorithm SHA256 .\vodka-win64.zip`.
 4. Extract the ZIP over your VODKA folder and replace the files. Your runtimes and mods stay in place.
-5. Start `vodka-launcher.exe` from that folder. It should show **0.9.2-fix 1.2.0**.
+5. Start `vodka-launcher.exe` from that folder. It should show **0.9.2-fix 1.2.1**.
 
-For a later version, repeat these steps. Installing an update of the original replaces this fork's changes.
+From 1.2.1 on, the launcher tells you about later versions of this fork and installs them when you choose **Update**. It checks the download against the published checksum and backs up your saves first. **Other versions**, in the menu of the version number, goes back to an older release. Coming from 1.2.0 or earlier, install by hand once.
+
+Installing a release of the original by hand replaces this fork's changes.
 
 ## Report a problem
 

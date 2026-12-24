@@ -1,7 +1,7 @@
 # The original VODKA guide
 
 > This is the original VODKA guide to settings, HDR, mods, Linux and building. Its performance figures were measured by the original project, not with this fork.\
-> What this fork changes is in the [README](../README.md). Its launcher has no update or **Other versions** button. New versions are on [its releases page](https://git.gtahub.st/ClemEsBot1/vodka/releases).
+> What this fork changes is in the [README](../README.md). Its launcher updates from, and goes back to, this fork's own releases only, from 1.2.0 onward. They are also on [its releases page](https://git.gtahub.st/ClemEsBot1/vodka/releases).
 
 **[🌐 vodka.build](https://vodka.build/)** · **[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**
 

@@ -22,9 +22,7 @@ use tauri::{State, async_runtime};
 
 /// The Linux shell owns the guest lifecycle, paths and preparation output.
 pub(crate) const WRAPPED: bool = cfg!(target_os = "linux");
-/// Off in this fork: the updater only knows the official releases, and
-/// installing one replaces the fork's fixes.
-pub(crate) const UPDATES: bool = false;
+pub(crate) const UPDATES: bool = cfg!(windows);
 pub(crate) fn authorize_update() -> Reply<()> {
     if UPDATES {
         Ok(())
