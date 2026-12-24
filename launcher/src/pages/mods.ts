@@ -31,20 +31,20 @@ async function refreshMods(): Promise<void> {
     next.profiles = profiles
     if (id !== state.modsRequest || root !== state.config.paths.larpExe || extra !== state.config.paths.modsDir) return
     state.mods = next
-    if (state.tab === 'Mods') views.renderPane()
+    views.renderPane('Mods')
   } catch (error) {
     if (id === state.modsRequest && state.tab === 'Mods') setNotice(error, true)
   }
 }
 
 async function changeMods(action: () => Promise<unknown>, status = ''): Promise<void> {
-  if (modsLocked()) { views.renderPane(); return }
+  if (modsLocked()) { views.renderPane('Mods'); return }
   state.modsBusy = true
   if (action !== checkUpdates) checks.clear()
   progress = status
   ++state.modsRequest
   const focusId = document.activeElement?.id
-  if (state.tab === 'Mods') views.renderPane()
+  views.renderPane('Mods')
   try {
     await action()
   } catch (error) {
@@ -214,7 +214,7 @@ async function checkUpdates(): Promise<void> {
         checks.set(path, { source, result })
       }
       progress = `${t('Checking…')} ${checks.size}/${paths.length}`
-      if (state.tab === 'Mods') views.renderPane()
+      views.renderPane('Mods')
     }
   }
   await Promise.all([worker(), worker(), worker()])

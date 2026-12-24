@@ -585,6 +585,7 @@ test('Graphics distinguishes queued, installing and manual DLSS and updates only
   assert.match(s.renderDlssRuntimeCallouts(), /data-runtime-percent="dlss">52%/)
   const slot = { dataset: { runtimePercent: 'dlss' } }
   s.document = { querySelectorAll: () => [slot] }
+  s.el = () => null
   s.runtimeProgress.bytes = 73
   s.drawRuntimeProgress()
   assert.equal(slot.textContent, '73%')

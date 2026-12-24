@@ -77,7 +77,7 @@ export async function resetActiveSettingsTab(hooks: ResetHooks): Promise<void> {
   const sections = settingsSections(state.definitions.values(), state.config?.linux ? pinKeys : [])
   const section = sections.find(item => item.id === state.settingsTab)!
   if (state.search.trim() || state.changedOnly || !await confirmSection(section.label)) return
-  if (state.updateInstalling || state.tab !== 'Settings' || state.settingsTab !== section.id) return
+  if (state.updateInstalling || state.settingsTab !== section.id) return
   if (section.id === 'keybinds') {
     state.capturingBind = null
     if (state.bindingsLoading) return
@@ -182,7 +182,7 @@ async function resetOverrides(keys: string[]): Promise<void> {
     await saveConfig('Launch overrides', { key: 'linux', value: next })
   } finally {
     state.setupBusy = null
-    if (state.tab === 'Settings') views.drawSettingsTabContent()
+    views.drawSettingsTabContent()
     views.updateChrome()
   }
 }

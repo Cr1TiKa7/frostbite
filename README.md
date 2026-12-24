@@ -32,7 +32,7 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 ### The launcher
 
 - New look. The launcher opens on a **Play** page with an evening bay, the current graphics setup, display, shader state and expected video memory. The other pages share its colours and rounded controls, and short lists of choices show every option at once. (this fork)
-- The mouse wheel moves through the pages as if they were one long page. A page scrolls to its end first, then slides on to the next, and its items fade in. (this fork)
+- All pages are one long page. You scroll from **Play** through **Settings**, **Saves** and **Mods** to **System** without a stop, and the menu shows where you are. (this fork)
 - All six themes have their own version of the sky. **Sunset** replaces the orange theme and is the default. (this fork)
 - New name and icon. `vodka.exe` is now `vodka-continued.exe` and `vodka-launcher.exe` is `vodka-continued-launcher.exe`. The original logo keeps its shape and gets a plus sign. (this fork)
 - Links to the original's website, chat and donation page are gone. **GTA Hub** at the top right opens this project. (this fork)

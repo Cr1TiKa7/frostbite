@@ -321,31 +321,6 @@ html[dir="rtl"] .console-empty {
   overflow-x: hidden;
 }
 
-.canvas.is-console {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.canvas-inner {
-  width: 100%;
-}
-
-.canvas.is-console .canvas-inner {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding-bottom: 22px;
-}
-
-.canvas.is-console #pane {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
 /* Inline Notice Banner */
 .notice {
   display: flex;
@@ -1595,9 +1570,6 @@ html[dir="rtl"] .link-btn[data-jump-settings="graphics"] > svg {
     padding: 0 18px;
   }
 
-  .canvas-inner {
-    padding: 18px 18px 36px;
-  }
 
   .setting-control-cell {
     justify-content: flex-start;

@@ -34,7 +34,8 @@ class LauncherState {
   boot!: Bootstrap
   config!: Config
   tab: Tab = 'Play'
-  subTab = ''
+  /** The section shown on the System page. */
+  subTab = 'Health'
   hardware: Hardware | undefined
   hardwarePending = true
   /** Connected displays, once listed. */

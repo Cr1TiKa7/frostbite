@@ -715,13 +715,14 @@ test('the shared shell keeps preparation results and cancellation available duri
   const render = statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'launchNotices')
   const state = { tx: esc, icons: {}, updateMenu: () => '' }
   const bar = statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'actionbar')
-  runInNewContext(launcherScript(render.getText().replace(/^export /, '') + '\n' + bar.getText()), state)
+  const drawer = statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'shaderDrawer')
+  runInNewContext(launcherScript([render, drawer, bar].map(node => node.getText().replace(/^export /, '')).join('\n')), state)
   const ok = { state: 'ok' }
   for (const dataDir of [{ state: 'missing' }, ok]) {
     const paths = { gameDir: ok, larpExe: ok, cacheDir: ok, dataDir }
     assert.equal(pathsReady('shaders', paths), true)
     state.ready = pathsReady('play', paths)
-    const html = state.launchNotices()
+    const html = state.launchNotices() + state.shaderDrawer()
     assert.match(html, /id="crash-card"/)
     assert.doesNotMatch(html, /quick-graphics|play-profile/)
     const footer = state.actionbar()
@@ -733,7 +734,7 @@ test('the shared shell keeps preparation results and cancellation available duri
       assert.equal(html.split(`id="${id}"`).length, 2, id)
     }
   }
-  assert.match(read('../src/shell.ts'), /launchNotices\(\)/)
+  assert.match(read('../src/shell.ts'), /launchNotices\(\)[^]*shaderDrawer\(\)/)
   assert.match(read('../src/pages/settings.ts'), /renderProfileControls\(\)/)
 })
 
@@ -965,7 +966,7 @@ function requiredMessages() {
 
 test('startup recovery renders localized notices and opens only the relevant destination', async () => {
   const names = [
-    'refineFailureNotice', 'setNotice', 'renderNotice', 'renderNoticeActions', 'runAction', 'normalizeTab', 'selectTab', 'refreshRuntimes', 'selectSettingsSection',
+    'refineFailureNotice', 'setNotice', 'renderNotice', 'renderNoticeActions', 'runAction', 'normalizeTab', 'selectTab', 'goTo', 'refreshRuntimes', 'selectSettingsSection',
     'pickPath', 'wireEvents', 'handleBindingClick', 'handleBindingChange', 'handleBindingRange', 'createLogRowElement', 'formatPlainLog',
   ]
   const functions = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
@@ -984,7 +985,7 @@ test('startup recovery renders localized notices and opens only the relevant des
     }
   }
   const state = {
-    primaryTab: () => state.tab, primary: ['Play', 'Settings', 'Saves', 'Mods', 'System'], fadePage() {}, subTabs: {}, navigate: () => false,
+    primaryTab: () => state.tab, primary: ['Play', 'Settings', 'Saves', 'Mods', 'System'], fadePage() {}, showPage() {}, backToTop() {}, updateChrome() {}, noteMenuOpener() {}, subTab: 'Health', subTabs: {}, navigate: () => false,
     Element, capturedButton: null, drawSettingsTabContent() {}, settingsTab: "keybinds", async refreshPcChecks() {}, updateSystemBadge() {},
     app: { addEventListener(type, handler) { handlers[type] = handler } },
     document: {

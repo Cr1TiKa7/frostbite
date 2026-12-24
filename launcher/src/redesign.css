@@ -1,5 +1,5 @@
 /* Shared shell. Every colour follows the theme tokens, so Palette Studio still applies.
- * A strip of evening sky runs behind the header. Every control is a pill. */
+ * The header is the upper end of the evening sky on Play. Every control is a pill. */
 :root {
   --tx: var(--fg);
   --mu: var(--fg-muted);
@@ -7,7 +7,8 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --slab: linear-gradient(90deg, var(--accent), var(--glow));
   --head: 72px;
-  --strip: 148px;
+  --bar: 66px;
+  --sky: linear-gradient(var(--sky-top), var(--sky-mid) 32%, var(--sky-low) 60%, var(--sky-end) 76%, var(--sea) 76.1%);
   --panel: var(--bg-elevated);
   --page: var(--bg);
   --outline: inset 0 0 0 1px var(--border);
@@ -52,21 +53,17 @@
 /* ----------------------------------------------------------------- scene */
 .scene {
   position: absolute;
-  inset: 0 0 auto;
+  /* The header covers the first part, so both show one sky. */
+  inset: calc(-1 * var(--head)) 0 0;
   z-index: -1;
-  height: var(--strip);
-  overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(var(--sky-top), var(--sky-mid) 78%, var(--sky-low) 125%);
+  background: var(--sky);
 }
 .scene svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.scene-bay {
-  display: none;
 }
 .sun { fill: var(--sun); }
 .cloud { fill: var(--cloud); opacity: 0.5; }
@@ -77,13 +74,13 @@
 .glint { fill: var(--lit); opacity: 0.8; }
 .near { fill: var(--night); }
 .nearer { fill: var(--nearer); }
-.scene-strip .sun { fill: var(--sky-low); }
-.scene-strip .cloud { opacity: 0.35; }
 .scene::after {
   content: '';
   position: absolute;
   inset: auto 0 0;
-  height: 0;
+  /* Keep the heading readable over the sunlit water. */
+  height: 210px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--night) 72%, transparent));
 }
 
 /* ---------------------------------------------------------------- header */
@@ -103,6 +100,7 @@
   padding-right: 150px;
   padding-left: 26px;
   color: var(--day);
+  background: var(--sky) 0 0 / 100% calc(var(--sky-height, 420px) + var(--head)) no-repeat;
 }
 .brand {
   display: flex;
@@ -238,23 +236,10 @@
   padding: 0;
   justify-content: center;
 }
-#page-title {
-  flex: none;
-  height: calc(var(--strip) - var(--head));
-  display: flex;
-  align-items: flex-end;
-  padding: 0 var(--gutter) 15px;
-  color: var(--day);
+#canvas .page-title {
+  padding: 34px var(--gutter) 14px;
   font: 800 38px/1 var(--font-display);
   letter-spacing: -0.01em;
-}
-@media (max-height: 620px) {
-  :root {
-    --strip: var(--head);
-  }
-  #page-title {
-    display: none;
-  }
 }
 
 /* ------------------------------------------------------------------ tabs */
@@ -371,7 +356,7 @@
 }
 #settings-profile-bar:popover-open {
   position: fixed;
-  inset: calc(var(--strip) + 48px) var(--gutter) auto auto;
+  inset: auto;
   margin: 0;
   max-width: 90vw;
   padding: 14px;
@@ -380,10 +365,6 @@
   background: var(--panel);
   color: var(--fg);
   box-shadow: 0 14px 34px #0006;
-}
-:dir(rtl) #settings-profile-bar:popover-open {
-  inset-inline-start: auto;
-  inset-inline-end: var(--gutter);
 }
 #profile-controls {
   display: flex;
@@ -482,42 +463,56 @@
 }
 
 /* ---------------------------------------------------------------- canvas */
+/* One scroll area with every page in it. --view is its visible height, from long-page.ts. */
 #canvas {
   min-height: 0;
   flex: 1;
   background: none;
-  overflow: auto;
+  overflow: hidden auto;
+  /* long-page.ts keeps the reader's place. */
+  overflow-anchor: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  scroll-padding-block: 66px calc(var(--bar) + 16px);
 }
-#canvas .canvas-inner {
-  max-width: none;
-  width: 100%;
-  padding: 24px var(--gutter) 30px;
-  gap: 10px;
-}
-#canvas[data-screen='Settings'] {
-  overflow: hidden;
-}
-#canvas[data-screen='Settings'] .canvas-inner {
-  max-width: none;
-  height: 100%;
-  padding: 0;
-  gap: 0;
-}
-#canvas[data-screen='Settings'] #pane,
-.settings-shell {
+#page-Play {
+  position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  min-height: var(--view, 100%);
 }
-.settings-shell {
-  height: 100%;
+#page-System {
+  /* The last page can always be scrolled to the top. */
+  min-height: calc(var(--view, 100%) - var(--bar));
+}
+.page > .pane {
+  padding: 24px var(--gutter) 30px;
+}
+#page-Settings > .pane {
+  padding: 0;
+}
+/* The sections of a page stay in reach while it scrolls by. */
+.page .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+}
+/* The footer comes into view with Settings and then stays. During setup it is there from the start. */
+[data-home='false'] .after-play {
+  display: contents;
+}
+.notices {
+  flex: none;
+  display: grid;
+  gap: 10px;
+  padding: 10px var(--gutter);
+}
+.notices:not(:has(> .notice:not([hidden]), > .launch-notices > :not([hidden]))) {
+  display: none;
 }
 .notice {
   margin: 0;
-}
-#canvas[data-screen='Settings'] .notice {
-  margin: 10px var(--gutter);
-  flex: none;
 }
 .notice,
 .notice.error,
@@ -542,28 +537,8 @@
   max-height: 35vh;
   overflow: auto;
 }
-#canvas[data-screen='Settings'] .launch-notices:has(> :not([hidden])) {
-  padding: 10px var(--gutter);
-}
-#canvas:not([data-screen='Logs'], [data-screen='Play']) #shader-drawer {
-  display: none;
-}
-#canvas:not([data-screen='Logs'], [data-screen='Play'])
-  .launch-notices:not(:has(> :not(#shader-drawer, [hidden]))) {
-  display: none;
-}
-
-/* One scroller for the headline, the presets and the rows. The side panel stays put. */
 .settings-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden auto;
-  overflow-anchor: none;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
   padding: 26px var(--gutter) 24px;
-  scroll-padding-block: 22px;
-  mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
 }
 #canvas .settings-layout,
 .page-cols {
@@ -578,7 +553,7 @@
 .inspector,
 .page-cols > .side-card {
   position: sticky;
-  top: 0;
+  top: 66px;
   min-width: 0;
 }
 #breadcrumb:empty,
@@ -1578,8 +1553,11 @@
 
 /* ---------------------------------------------------------------- footer */
 .actionbar {
-  height: 66px;
-  min-height: 66px;
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  height: var(--bar);
+  min-height: var(--bar);
   padding-inline: var(--gutter);
   gap: 20px;
   border-top: 1px solid var(--border);
@@ -1605,7 +1583,7 @@
   white-space: nowrap;
 }
 /* The version keeps its old place, bottom left on every page. It also checks for updates. */
-.actionbar .rail-update-btn {
+#canvas .rail-update-btn {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1623,20 +1601,20 @@
   font: 500 13px/1.35 var(--font-sans);
   white-space: nowrap;
 }
-.actionbar .rail-update-btn:hover:enabled {
+#canvas .rail-update-btn:hover:enabled {
   background: var(--surface-hover);
   color: var(--fg);
 }
-.actionbar .rail-update-ver {
+#canvas .rail-update-ver {
   color: var(--fg);
   font: 700 14px/1.35 var(--font-sans);
 }
-.actionbar .rail-update-btn.has-update {
+#canvas .rail-update-btn.has-update {
   background: var(--accent);
   color: var(--accent-fg);
   font-weight: 700;
 }
-.actionbar .has-update .rail-update-ver {
+#canvas .has-update .rail-update-ver {
   color: inherit;
   font-weight: 600;
 }
@@ -1685,13 +1663,13 @@
 .key-hints kbd:last-of-type {
   margin-inline-end: 6px;
 }
-.actionbar .launch-group {
+#canvas .launch-group {
   flex: none;
   gap: 3px;
   margin-inline-start: 0;
 }
-#topbar-launch,
-#launch-more {
+:is(#topbar-launch, #home-launch),
+:is(#launch-more, #home-more) {
   height: 46px;
   min-height: 0;
   border: 0;
@@ -1699,40 +1677,40 @@
   background: var(--slab);
   color: var(--accent-fg);
 }
-#topbar-launch {
+:is(#topbar-launch, #home-launch) {
   width: auto;
   min-width: 176px;
   padding: 0 20px;
   gap: 11px;
   font: 800 20px/1 var(--font-display);
 }
-#topbar-launch svg {
+:is(#topbar-launch, #home-launch) svg {
   width: 22px;
   height: 22px;
 }
-#topbar-launch:has(+ #launch-more:not([hidden])) {
+:is(#topbar-launch, #home-launch):has(+ .btn:not([hidden])) {
   border-start-end-radius: 6px;
   border-end-end-radius: 6px;
 }
-#launch-more {
+:is(#launch-more, #home-more) {
   width: 44px;
   border-start-start-radius: 6px;
   border-end-start-radius: 6px;
 }
-#launch-more svg {
+:is(#launch-more, #home-more) svg {
   transform: rotate(180deg);
 }
-#topbar-launch:disabled,
-#launch-more:disabled {
+:is(#topbar-launch, #home-launch):disabled,
+:is(#launch-more, #home-more):disabled {
   background: var(--surface);
   color: var(--fg-muted);
 }
-#topbar-launch.is-running {
+:is(#topbar-launch, #home-launch).is-running {
   background: var(--surface);
   color: var(--fg);
   box-shadow: none;
 }
-#topbar-launch.is-running:hover {
+:is(#topbar-launch, #home-launch).is-running:hover {
   background: var(--surface-hover);
   box-shadow: none;
 }
@@ -1756,18 +1734,14 @@
 .action-menu svg {
   color: var(--fg-muted);
 }
-#launch-menu {
-  inset-inline-end: var(--gutter);
-  bottom: 70px;
-}
-.actionbar .shader-progress {
+#canvas .shader-progress {
   flex: 0 1 220px;
 }
-.actionbar .shader-progress > div:first-child {
+#canvas .shader-progress > div:first-child {
   flex-wrap: nowrap;
   white-space: nowrap;
 }
-#shader-pct {
+:is(#shader-pct, .shader-pct) {
   font: 700 15px var(--font-sans);
 }
 
@@ -1784,119 +1758,118 @@
 }
 
 /* ------------------------------------------------------------------ Play */
-/* The view fills the window down to the facts. The footer's own controls lie on it. */
-[data-home='true'] .scene {
-  height: calc(100% - var(--below-scene, 128px));
-  background: linear-gradient(var(--sky-top), var(--sky-mid) 32%, var(--sky-low) 60%, var(--sky-end) 76%, var(--sea) 76.1%);
-}
-[data-home='true'] .scene-strip,
-[data-home='true'] #page-title,
-.app-frame:not([data-home='true']) :is(.home-facts, .home-hint) {
+[data-home='false'] .home,
+[data-home='true'] #page-Play > .page-title {
   display: none;
 }
-[data-home='true'] .scene-bay {
-  display: block;
+[data-home='true'] #pane-Play {
+  padding: 0;
 }
-/* Keep the heading readable over the sunlit water. */
-[data-home='true'] .scene::after {
-  height: 210px;
-  background: linear-gradient(transparent, color-mix(in srgb, var(--night) 72%, transparent));
-}
-[data-home='true'] #canvas .canvas-inner {
-  padding-block: 12px;
+[data-home='false'] #pane-Play {
   max-width: 900px;
+  padding-top: 12px;
 }
-[data-home='true'] .actionbar {
+.home {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+/* The view fills the window down to the facts. Heading and Play button lie on it. */
+.home-view {
+  flex: 1;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
+  align-content: end;
+  align-items: end;
   gap: 0 20px;
-  height: auto;
+  padding: 24px var(--gutter) 0;
+  color: var(--day);
+}
+.home-status {
+  display: block;
+  margin-bottom: 24px;
+  padding: 0;
   border: 0;
   background: none;
-}
-[data-home='true'] .actionbar .foot-status {
-  align-self: end;
-  padding: 0;
-  margin-bottom: 24px;
-  color: var(--day);
-  text-align: start;
-}
-[data-home='true'] #rail-status-text {
   color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.home-status > * {
+  display: block;
+}
+#home-title {
   font: 800 clamp(34px, 5.4vw, 58px)/1.06 var(--font-display);
   letter-spacing: -0.02em;
-  white-space: normal;
   text-wrap: balance;
 }
-[data-home='true'] #rail-status-detail {
+#home-detail {
   margin-top: 6px;
-  color: inherit;
   font: 500 18px/1.4 var(--font-sans);
-  white-space: normal;
 }
-[data-home='true'] #play-after-label {
-  color: var(--day);
-  margin-bottom: 24px;
+#home-detail:empty {
+  display: none;
 }
-[data-home='true'] #play-after {
+.home-after {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 50px;
+  font: 600 15px/1.3 var(--font-sans);
+}
+.home-after input {
   width: 18px;
   height: 18px;
   accent-color: var(--accent);
 }
-[data-home='true'] .actionbar .shader-progress {
+#canvas .home .shader-progress {
   grid-column: 1 / -1;
-  grid-row: 2;
   max-width: none;
   margin: -8px 0 22px;
-  color: var(--day);
+  color: inherit;
 }
-[data-home='true'] .actionbar .launch-group {
+#canvas .home .launch-group {
   grid-column: 3;
-  grid-row: 1;
-  align-self: end;
   gap: 0;
   margin-bottom: 26px;
   border-radius: 34px;
   background: var(--day);
   color: var(--night);
 }
-[data-home='true'] :is(#topbar-launch, #launch-more) {
+#canvas .home :is(#home-launch, #home-more) {
   height: 68px;
   border-radius: 34px;
   background: none;
   color: inherit;
 }
-[data-home='true'] :is(#topbar-launch, #launch-more):hover:enabled {
+#canvas .home :is(#home-launch, #home-more):hover:enabled {
   background: color-mix(in srgb, var(--night) 10%, transparent);
   filter: none;
 }
-[data-home='true'] #topbar-launch {
+#canvas .home #home-launch {
   min-width: 158px;
   padding: 0 28px;
   font-size: 24px;
 }
-[data-home='true'] #topbar-launch:not(:has(+ #launch-more[hidden])) {
+#canvas .home #home-launch:not(:has(+ #home-more[hidden])) {
   border-start-end-radius: 0;
   border-end-end-radius: 0;
 }
-[data-home='true'] #launch-more {
+#canvas .home #home-more {
   width: 58px;
   border-inline-start: 2px solid color-mix(in srgb, var(--night) 18%, transparent);
   border-start-start-radius: 0;
   border-end-start-radius: 0;
 }
-[data-home='true'] #launch-menu {
-  bottom: calc(var(--below-scene, 128px) + 100px);
-}
 .home-facts {
-  grid-column: 1 / -1;
-  grid-row: 3;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px 28px;
   margin: 0;
-  padding: 20px 0 14px;
+  padding: 20px var(--gutter) 14px;
 }
 .home-facts dt {
   color: var(--fg-muted);
@@ -1909,114 +1882,33 @@
 .home-facts :is(.tight, .over) dd {
   color: var(--warn);
 }
-[data-home='true'] .actionbar .rail-update-btn {
-  grid-column: 1;
-  grid-row: 4;
-  justify-self: start;
+.home-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0 var(--gutter) 12px;
+}
+#canvas .home .rail-update-btn {
   flex-direction: row;
   align-items: center;
   gap: 8px;
   height: 34px;
-  margin: 0 0 12px -14px;
+  margin-inline-start: -14px;
   padding: 0 14px;
   background: none;
 }
-[data-home='true'] .actionbar .rail-update-btn.has-update {
+#canvas .home .rail-update-btn.has-update {
   margin-inline-start: 0;
   background: var(--slab);
 }
+#page-Play > .shader-drawer {
+  margin: 0 var(--gutter) 18px;
+}
 .home-hint {
-  grid-column: 2 / -1;
-  grid-row: 4;
-  justify-self: end;
-  margin-bottom: 12px;
   color: var(--fg-muted);
   font: 500 14px/1.4 var(--font-sans);
 }
-
-/* ---------------------------------------------------------- page changes */
-/* page-turn.ts sets data-turn while a page moves. Only then do the parts get
- * names, in the order they lie on top of each other. The menu stays in place. */
-:root[data-turn] {
-  view-transition-name: none;
-}
-[data-turn] .scene { view-transition-name: sky; }
-[data-turn] #page-title { view-transition-name: page-title; }
-[data-turn] #section-tabs { view-transition-name: section-tabs; }
-[data-turn] #canvas { view-transition-name: page; }
-[data-turn] .actionbar { view-transition-name: footer; }
-[data-turn] .top { view-transition-name: menu; }
-[data-turn] .titlebar { view-transition-name: window-buttons; }
-::view-transition {
-  /* The new page takes clicks and the wheel at once. */
-  pointer-events: none;
-}
-::view-transition-group(*) {
-  animation-duration: 420ms;
-  animation-timing-function: cubic-bezier(0.3, 0.75, 0.25, 1);
-}
-::view-transition-old(*),
-::view-transition-new(*) {
-  animation-duration: 420ms;
-  animation-timing-function: cubic-bezier(0.3, 0.75, 0.25, 1);
-  mix-blend-mode: normal;
-}
-:root[data-turn='down'] { --leave: -100%; --enter: 100%; }
-:root[data-turn='up'] { --leave: 100%; --enter: -100%; }
-@keyframes page-leave {
-  to { transform: translateY(var(--leave)); }
-}
-@keyframes page-enter {
-  from { transform: translateY(var(--enter)); }
-}
-@keyframes part-leave {
-  to { opacity: 0; transform: translateY(calc(var(--leave) * 0.6)); }
-}
-@keyframes part-enter {
-  from { opacity: 0; transform: translateY(calc(var(--enter) * 0.6)); }
-}
-::view-transition-group(page),
-::view-transition-group(sky) {
-  overflow: clip;
-}
-::view-transition-old(page) { animation-name: page-leave; }
-::view-transition-new(page) { animation-name: page-enter; }
-::view-transition-old(page-title),
-::view-transition-old(section-tabs) { animation-name: part-leave; }
-::view-transition-new(page-title),
-::view-transition-new(section-tabs) { animation-name: part-enter; }
-::view-transition-old(footer) { animation: none; opacity: 0; }
-::view-transition-new(footer) { animation: none; opacity: 1; }
-/* Both footers end at the window's lower edge. */
-::view-transition-old(footer),
-::view-transition-new(footer) { inset-block: auto 0; }
-/* The heading and the Play button lie on the sky, so they go up and come down with it. */
-@keyframes view-leaves {
-  55%, to { opacity: 0; }
-  to { transform: translateY(calc(-1 * var(--sky-travel, 420px))); }
-}
-@keyframes view-returns {
-  from { opacity: 0; transform: translateY(calc(-1 * var(--sky-travel, 420px))); }
-  40% { opacity: 0; }
-}
-@keyframes bar-enters { from { transform: translateY(100%); } }
-@keyframes bar-leaves { to { transform: translateY(100%); } }
-:root[data-view]::view-transition-group(footer) { animation-name: none; }
-:root[data-view='leaves']::view-transition-old(footer) { animation: view-leaves 420ms cubic-bezier(0.3, 0.75, 0.25, 1) both; opacity: 1; }
-:root[data-view='leaves']::view-transition-new(footer) { animation: bar-enters 420ms cubic-bezier(0.3, 0.75, 0.25, 1) both; }
-:root[data-view='returns']::view-transition-old(footer) { animation: bar-leaves 420ms cubic-bezier(0.3, 0.75, 0.25, 1) both; opacity: 1; }
-:root[data-view='returns']::view-transition-new(footer) { animation: view-returns 420ms cubic-bezier(0.3, 0.75, 0.25, 1) both; }
-/* The bay rises out of the window and comes back down, instead of being squeezed. */
-::view-transition-old(sky),
-::view-transition-new(sky) {
-  height: 100%;
-  object-fit: none;
-  object-position: 50% 100%;
-}
-::view-transition-old(menu),
-::view-transition-old(window-buttons) { animation: none; opacity: 0; }
-::view-transition-new(menu),
-::view-transition-new(window-buttons) { animation: none; opacity: 1; }
 
 /* --------------------------------------------------------- small windows */
 @media (max-width: 1000px) {

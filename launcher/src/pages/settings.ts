@@ -19,6 +19,7 @@ import type { LaunchOptions, SettingsTab } from '../types'
 import { esc } from '../ui'
 import { type Page, views } from '../views'
 import { drawGraphicsTop, showPreset } from './settings/graphics-top'
+import { backToTop } from '../long-page'
 import { watchPadLook } from './remap'
 import { renderDlssRuntimeCallouts } from './settings/presets'
 import { renderSection } from './settings/rows'
@@ -53,11 +54,6 @@ function syncSliderInPlace(key: string): void {
 }
 
 function refreshSettingsViewPreservingFocus(): void {
-  if (state.tab === 'Play') {
-    views.updateQuickGraphics()
-    return
-  }
-  if (state.tab !== 'Settings') return
   drawSettingsTabContent()
 }
 
@@ -306,7 +302,7 @@ function renderInspectorNotes(filtering: boolean, host: HTMLElement): string {
 function drawSettingsTabContent(): void {
   const host = el('settings-content')
   if (!host) return
-  const scroller = host.closest?.<HTMLElement>('.settings-scroll') ?? host
+  const scroller = el('canvas') ?? host
   const viewKey = `${state.settingsTab}|${state.changedOnly ? '1' : '0'}|${state.search.trim()}`
   const sameView = host.dataset.viewKey === viewKey
   const prevScrollTop = scroller.scrollTop
@@ -404,7 +400,8 @@ function drawSettingsTabContent(): void {
   drawVramCard()
   const notes = el('inspector-notes')
   if (notes) notes.innerHTML = renderInspectorNotes(filtering, host)
-  if (sameView) {
+  // Seen from another page, long-page.ts keeps the reader's place.
+  if (sameView && state.tab === 'Settings') {
     if (prevScrollTop > 0 && selected && prevRowKey && selected.dataset.rowKey === prevRowKey && prevRowOffset !== null
         && typeof selected.getBoundingClientRect === 'function' && typeof scroller.getBoundingClientRect === 'function'
         && scroller.getBoundingClientRect().height > 0) {
@@ -415,8 +412,9 @@ function drawSettingsTabContent(): void {
       scroller.scrollTop = prevScrollTop
     }
   }
-  scroller.onpointermove = focusRow
-  scroller.addEventListener('focusin', focusRow)
+  const rows = el('settings-scroll') ?? host
+  rows.onpointermove = focusRow
+  rows.addEventListener('focusin', focusRow)
   updateSyncPill()
   views.updateChrome()
   void watchPadLook()
@@ -428,13 +426,11 @@ export function selectSettingsSection(section: SettingsTab, selectTab: (tab: 'Se
   state.changedOnly = false
   state.settingsTab = path ? 'launcher' : section
   el('settings-content')?.querySelector('.focused')?.classList.remove('focused')
+  drawSettingsTabContent()
   if (state.tab === 'Settings') {
-    drawSettingsTabContent()
     if (state.settingsTab === 'display') void refreshDisplays()
+    backToTop()
   } else selectTab('Settings')
-  const canvas = el('canvas')
-  if (canvas) canvas.scrollTop = 0
-  el('settings-scroll')?.scrollTo(0, 0)
   if (path) focusPath(path)
   else document.querySelector<HTMLElement>('.setting-row.focused, .version-view button, .look[tabindex="0"]')?.focus({ preventScroll: true })
 }
@@ -446,8 +442,8 @@ export function handleSettingsShortcut(event: KeyboardEvent): boolean {
     const input = el<HTMLInputElement>('setting-search')!
     input.value = ''
     input.focus()
-    el('canvas')?.scrollTo(0, 0)
     drawSettingsTabContent()
+    backToTop()
   } else if (event.key === 'Escape' && parents[state.settingsTab]) {
     selectSettingsSection(parents[state.settingsTab]!, () => {})
   } else if (event.key === '/' && !(event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) {

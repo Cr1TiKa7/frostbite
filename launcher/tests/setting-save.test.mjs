@@ -131,7 +131,7 @@ function detecting(tab, saved) {
   Object.assign(app, {
     tab, probe, config: { paths: { dataDir: 'A' }, launch: {} }, savingCount: 0,
     invoke(command) { assert.equal(command, 'hardware_info'); return probe.promise },
-    refreshDisplays: async () => {}, updateChrome() {}, updateFactsBar() {}, el() {},
+    refreshDisplays: async () => {}, updateChrome() {}, updateFactsBar() {}, renderPane() {}, el() {},
     updateQuickGraphics() { app.drawSettingsTabContent() },
     drawSettingsTabContent() { app.html = app.renderTitleSettingRow(app.definitions.get('frame_generator')) + app.renderTitleSettingRow(app.definitions.get('frame_generation')) },
     renderSegmentedHtml(_kind, key, _current, _options, disabled) {

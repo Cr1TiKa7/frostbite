@@ -228,8 +228,8 @@ async function refreshSettings(report = false): Promise<void> {
     state.values = snapshot
     if (changed) {
       state.runtimeAuto?.changed()
-      if (state.tab === 'Play') views.updateQuickGraphics()
-      else if (state.tab === 'Settings' && (state.search || state.changedOnly || state.settingsTab !== 'launcher')) views.refreshSettingsViewPreservingFocus()
+      if (state.search || state.changedOnly || state.settingsTab !== 'launcher') views.refreshSettingsViewPreservingFocus()
+      else views.updateChrome()
     }
     if (report) setNotice(t('Reloaded settings.ini from disk.'))
   } catch (error) {

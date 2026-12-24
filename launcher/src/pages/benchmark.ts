@@ -86,9 +86,9 @@ function redraw(): void {
     state.benchmarkActive = active()
     views.updateChrome()
   }
-  if (state.tab !== 'Benchmark') return
+  if (state.subTab !== 'Benchmark') return
   const scroll = el('bench-history')?.scrollTop
-  views.renderPane()
+  views.renderPane('Benchmark')
   const history = el('bench-history')
   if (history && scroll) history.scrollTop = scroll
 }
@@ -639,7 +639,7 @@ export const benchmarkPage: Page = {
     if (timer === undefined || page.historyCacheDir !== state.config.paths.cacheDir) void refresh()
     if (timer === undefined) {
       timer = window.setInterval(() => {
-        if (state.tab !== 'Benchmark' && !active()) {
+        if (state.subTab !== 'Benchmark' && !active()) {
           window.clearInterval(timer)
           timer = undefined
         } else if (active()) void refresh()

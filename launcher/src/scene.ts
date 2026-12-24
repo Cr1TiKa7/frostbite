@@ -1,5 +1,5 @@
 // The evening sky behind the header, drawn from the theme's --sky-* colours.
-// Play shows the whole bay. Every other page keeps a strip of it.
+// It fills Play. The header keeps the uppermost part of the same sky.
 const fronds = 'M0 0C-30 -26 -74 -26 -104 4C-70 -8 -34 -4 0 0M0 0C-22 -44 -62 -62 -96 -50C-58 -42 -26 -22 0 0' +
   'M0 0C-4 -46 18 -78 52 -88C30 -58 14 -30 0 0M0 0C26 -34 66 -40 98 -20C62 -18 28 -10 0 0' +
   'M0 0C34 -8 70 8 84 40C58 14 28 6 0 0M0 0C-26 4 -56 24 -62 56C-44 26 -22 10 0 0'
@@ -31,15 +31,6 @@ function bay(): string {
   </svg>`
 }
 
-function strip(): string {
-  return `<svg class="scene-strip" viewBox="0 0 520 150" preserveAspectRatio="xMaxYMax meet">
-    <circle class="sun" cx="300" cy="176" r="104"/>
-    <path class="cloud" d="M0 84C90 66 180 92 280 78C220 98 110 104 0 84ZM300 40C380 28 450 46 520 38V54C440 60 360 56 300 40Z"/>
-    <path class="town" d="M0 150C120 132 250 146 360 134S480 130 520 124V150Z"/>
-    <g class="near">${palm(410, 58, 0.72, -1)}</g><g class="nearer">${palm(486, 88, 0.55, -1)}</g>
-  </svg>`
-}
-
 export function scene(): string {
-  return `<div class="scene" aria-hidden="true">${bay()}${strip()}</div>`
+  return `<div class="scene" aria-hidden="true">${bay()}</div>`
 }

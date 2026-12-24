@@ -176,7 +176,7 @@ const lastFacts = new WeakMap<HTMLElement, string>()
 function updateFactsBar(): void {
   const bar = el('play-facts')
   if (!bar) return
-  bar.hidden = state.tab !== 'System' || state.subTab !== 'Health'
+  bar.hidden = state.subTab !== 'Health'
   if (bar.hidden) return
   el('health-title')!.textContent = playHeading()[0]
   el('health-note')!.textContent = shadersReady() ? '' : t('Preparing shaders first reduces stutter in new areas.')
@@ -207,7 +207,7 @@ export function graphicsSummary(): string {
 /** What a Play click would start, under the view. */
 export function updateHomeFacts(): void {
   const host = el('home-facts')
-  if (!host || state.tab !== 'Play') return
+  if (!host) return
   const [profile, upscaling, output] = graphicsParts()
   const fit = currentFit()
   const preparing = state.process?.active && state.process.kind === 'shaders'
@@ -227,7 +227,7 @@ export function updateHomeFacts(): void {
 }
 
 function updateQuickGraphics(): void {
-  if (state.tab === 'Settings') views.drawSettingsTabContent()
+  views.drawSettingsTabContent()
   views.updateChrome()
 }
 
@@ -238,7 +238,12 @@ export function launchNotices(): string {
       <div class="callout" id="shader-result" hidden>
         <p class="callout-text" id="shader-result-text" role="status"></p>
         <button type="button" class="btn sm ghost" data-action="dismiss-shader-result">${tx('Dismiss')}</button>
-      </div>
+      </div>`
+}
+
+/** The counters of a running preparation, at the end of Play. */
+export function shaderDrawer(): string {
+  return `
       <div class="shader-drawer" id="shader-drawer" aria-label="${tx('Shader preparation')}" hidden>
         <div class="shader-drawer-top">
           <div class="shader-drawer-title">
@@ -252,9 +257,7 @@ export function launchNotices(): string {
           <div class="shader-counter"><dt>${tx('Pipelines')}</dt><dd id="shader-c-pipelines">—</dd></div>
           <div class="shader-counter"><dt>${tx('Elapsed')}</dt><dd id="shader-c-elapsed">00:00</dd></div>
         </dl>
-      </div>
-
-      `
+      </div>`
 }
 
 const playPage: Page = {

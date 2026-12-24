@@ -913,8 +913,8 @@ test('settings redraw stays at the top and keeps the selected row in place once 
     querySelector: selector => selector === '.setting-row.focused' ? row(250) : null,
   }
   const s = {
-    settingsTab: 'graphics', changedOnly: false, search: '', definitions: new Map(), parents,
-    el: id => id === 'settings-content' ? host : {}, searchTerms: () => [], settingsSections: () => [],
+    tab: 'Settings', settingsTab: 'graphics', changedOnly: false, search: '', definitions: new Map(), parents,
+    el: id => ['settings-content', 'settings-scroll', 'canvas'].includes(id) ? host : {}, searchTerms: () => [], settingsSections: () => [],
     document: { createDocumentFragment: () => ({ childElementCount: 1 }) },
     currentFit: () => ({}), replaceSettingsRows: () => next, syncSettingsCounts() {}, showRow() {},
     drawGraphicsTop() {}, showPreset() {}, drawVramCard() {},
@@ -928,6 +928,9 @@ test('settings redraw stays at the top and keeps the selected row in place once 
   host.scrollTop = 30
   s.drawSettingsTabContent()
   assert.equal(host.scrollTop, 70, 'already scrolled views retain the relative row offset')
+  s.tab = 'Saves'
+  s.drawSettingsTabContent()
+  assert.equal(host.scrollTop, 70, 'a redraw above the page in use does not scroll')
 })
 
 test('sliders keep pointer capture during input and restore focus when dependent rows refresh on commit', () => {

@@ -1,11 +1,11 @@
 import { closeDropdown, dropdownTarget, syncDropdowns } from './dropdown'
 import { parents } from './pages/settings/sections'
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
-import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
+import { actionbar, home, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
 import { applyGraphicsPreset, resetExperimental, undoGraphicsPreset } from './graphics-presets'
 import { clearTrimUndo, handleFitAction } from './vram-fit'
 import { setPlayWhenDone } from './preparation'
-import { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, positionUpdateMenu, showPreviousVersions, showUpdate, updateLocksClose } from './updates'
+import { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, menuOpener, noteMenuOpener, placeMenu, positionUpdateMenu, showPreviousVersions, showUpdate, updateLocksClose } from './updates'
 import { icons, pathsReady } from './controls'
 import { refreshDisplays } from './displays'
 import { flashCopied, renderNotice, setNotice, updateSyncPill } from './feedback'
@@ -17,7 +17,7 @@ import { resetRemap } from './pages/remap'
 import { logsPage, renderLogActions, runLogAction } from './pages/logs'
 import { benchmarkPage } from './pages/benchmark'
 import { modsPage, refreshMods, runModAction } from './pages/mods'
-import { gameFileWarning, launchNotices, playHeading, playPage, updateFactsBar, updateHomeFacts, updateQuickGraphics, updateShaderDrawer } from './pages/play'
+import { gameFileWarning, launchNotices, playHeading, playPage, shaderDrawer, updateFactsBar, updateHomeFacts, updateQuickGraphics, updateShaderDrawer } from './pages/play'
 import { refreshSaveSources, runSaveAction, savesPage } from './pages/saves'
 import {
   drawSettingsTabContent,
@@ -52,9 +52,9 @@ import {
   normalizeHex,
   resolveEffectiveTokens,
 } from './palette'
-import { PageTurn, canScroll, fadeIn, slide } from './page-turn'
+import { fadeIn } from './fade'
+import { backToTop, showPage, watchPages } from './long-page'
 import { changePath, pickPath, refreshReady } from './paths'
-import { scene } from './scene'
 import { refreshSettings, saveConfig, scheduleColorSave } from './persistence'
 import {
   dlssFgStackState,
@@ -144,8 +144,8 @@ function getPageTitleHtml(): string {
   return esc(state.tab === 'Play' ? playHeading()[0] : t(state.tab))
 }
 
-function getTopbarSubtitle(): string {
-  switch (state.tab) {
+function getTopbarSubtitle(tab: Tab = 'Settings'): string {
+  switch (tab) {
     case 'Play':
       return playHeading()[1]
     case 'System':
@@ -211,18 +211,13 @@ function updateChrome(): void {
   const profileControls = el<HTMLFieldSetElement>('profile-controls')
   if (profileSelect) profileSelect.disabled = profileEditBlocked()
   if (profileControls) profileControls.disabled = profileEditBlocked()
-  const pane = el('pane')
-  if (pane) pane.inert = state.editingProfile || state.updateInstalling
-  syncRunnerControls()
-  for (const btn of document.querySelectorAll<HTMLButtonElement>('.nav [role="tab"][data-tab]')) {
-    const selected = btn.dataset.tab === primaryTab()
-    btn.setAttribute('aria-selected', String(selected))
-    btn.tabIndex = selected ? 0 : -1
+  for (const name of primary) {
+    const pane = el('pane-' + name)
+    if (pane) pane.inert = state.editingProfile || state.updateInstalling
   }
-
+  syncRunnerControls()
   updateSystemBadge()
-  positionMarks()
-  updateHints()
+  markPlace()
   const nextLaunch = el('next-launch')
   if (nextLaunch) nextLaunch.hidden = !state.process?.active || state.process.kind !== 'play'
   updateShaderDrawer()
@@ -241,7 +236,7 @@ function updateChrome(): void {
   if (resetTime) resetTime.disabled = isBusyProcess() || state.updateInstalling
   const recheck = el<HTMLButtonElement>('setup-recheck')
   if (recheck) {
-    recheck.hidden = state.tab !== 'System' || state.subTab === 'Runtimes'
+    recheck.hidden = state.subTab === 'Runtimes'
     recheck.disabled = state.setupLoading || !!state.setupBusy || state.runtimeLoading || state.runtimeBusy
   }
   for (const button of document.querySelectorAll<HTMLButtonElement>('#setup-apply-all, .setup-row [data-fix]')) {
@@ -250,7 +245,7 @@ function updateChrome(): void {
   updatePaletteTrigger()
 
   updateCrashCard()
-  pages[state.tab].page.update?.()
+  for (const name of primary) pages[drawnTab(name)].page.update?.()
   updateSyncPill()
   drawUpdateUi()
 
@@ -428,23 +423,21 @@ function primaryTab(): Tab {
   return state.tab === 'Logs' || state.tab === 'Benchmark' ? 'System' : state.tab
 }
 
+/** What a main page shows. System also holds the benchmark and the logs. */
+function drawnTab(name: Tab): Tab {
+  return name === 'System' && (state.subTab === 'Logs' || state.subTab === 'Benchmark') ? state.subTab : name
+}
+
 function sectionTabs(): string {
-  const tabs = subTabs[primaryTab()]
-  if (!tabs) return ''
-  return `<div class="tab-track" role="tablist" aria-label="${tx(primaryTab())}">
-    <span class="ul"></span>${tabs.map(label => `<button class="tab" role="tab" aria-controls="pane"
+  return `<div class="tab-track" role="tablist" aria-label="${tx('System')}">
+    <span class="ul"></span>${subTabs.System!.map(label => `<button class="tab" role="tab" aria-controls="pane-System"
       data-sub="${label}" tabindex="${state.subTab === label ? 0 : -1}" aria-selected="${state.subTab === label}">${tx(label)}</button>`).join('')}
     </div>`
 }
 
 export function selectSub(label: string): void {
-  if (primaryTab() === 'System') selectTab(label === 'Health' ? 'Setup' : label)
-  else {
-    state.subTab = label
-    renderPane()
-    el('canvas')?.scrollTo(0, 0)
-  }
-  document.querySelector<HTMLElement>('[data-sub][aria-selected=true]')?.focus()
+  selectTab(label === 'Health' ? 'Setup' : label)
+  document.querySelector<HTMLElement>('[data-sub][aria-selected=true]')?.focus({ preventScroll: true })
 }
 
 export function positionMarks(): void {
@@ -457,10 +450,26 @@ export function positionMarks(): void {
       mark.getBoundingClientRect()
       mark.classList.add('placed')
     }
-    if (selected && mark.parentElement && mark.parentElement.scrollWidth > mark.parentElement.clientWidth) {
-      selected.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    // Scroll only the row of tabs. scrollIntoView would also move the page.
+    const track = mark.parentElement
+    if (selected && track && track.scrollWidth > track.clientWidth) {
+      const row = track.getBoundingClientRect(), tab = selected.getBoundingClientRect()
+      track.scrollLeft += Math.min(0, tab.left - row.left) + Math.max(0, tab.right - row.right)
     }
   }
+}
+
+/** Show in the main menu and the footer where the reader is. */
+function markPlace(): void {
+  const canvas = el('canvas')
+  if (canvas) canvas.dataset.screen = state.tab
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('.nav [role="tab"][data-tab]')) {
+    const selected = btn.dataset.tab === primaryTab()
+    btn.setAttribute('aria-selected', String(selected))
+    btn.tabIndex = selected ? 0 : -1
+  }
+  positionMarks()
+  updateHints()
 }
 
 // Most players use the mouse. Name the shortcuts only once a key is used.
@@ -502,7 +511,7 @@ export function navigate(event: KeyboardEvent): boolean {
     openPage(primary[Number(event.key) - 1], true)
   } else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && /^[qe]$/i.test(event.key) &&
       !(event.target as Element).closest('input:not([type=range],[type=checkbox]), textarea, select, :is([contenteditable], :popover-open)')) {
-    const items = [...document.querySelectorAll<HTMLButtonElement>('.tab-track [role=tab]')]
+    const items = [...document.querySelectorAll<HTMLButtonElement>(`#page-${primaryTab()} .tab-track [role=tab]`)]
     if (!items.length) return false
     const index = items.findIndex(item => item.getAttribute('aria-selected') === 'true')
     items[(index + (event.key.toLowerCase() === 'q' ? -1 : 1) + items.length) % items.length].click()
@@ -511,43 +520,39 @@ export function navigate(event: KeyboardEvent): boolean {
   return true
 }
 
-function renderPane(): void {
+function renderPane(...only: Tab[]): void {
   const canvas = el('canvas')
-  const pane = el('pane')
-  if (!canvas || !pane) return
-  canvas.dataset.screen = state.tab
+  if (!canvas) return
   canvas.dataset.sub = state.subTab
-  // First-run setup needs the room that Play gives to the view.
-  el('app-frame')!.dataset.home = String(state.tab === 'Play' && !state.firstRunPending)
-  el('page-title')!.textContent = t(primaryTab())
+  // First-run setup takes the place of the view on Play.
+  el('app-frame')!.dataset.home = String(!state.firstRunPending)
   const sub = el('section-tabs')!
   // Keep the track mounted so the underline can slide and focus survives refreshes.
-  const section = primaryTab()
-  if (sub.dataset.section !== section) {
-    sub.innerHTML = sectionTabs()
-    sub.dataset.section = section
-  } else {
-    for (const tab of sub.querySelectorAll<HTMLButtonElement>('[data-sub]')) {
-      const active = tab.dataset.sub === state.subTab
-      tab.tabIndex = active ? 0 : -1
-      tab.setAttribute('aria-selected', String(active))
+  if (!sub.innerHTML) sub.innerHTML = sectionTabs()
+  for (const tab of sub.querySelectorAll<HTMLButtonElement>('[data-sub]')) {
+    const active = tab.dataset.sub === state.subTab
+    tab.tabIndex = active ? 0 : -1
+    tab.setAttribute('aria-selected', String(active))
+  }
+  el('page-System')!.classList.toggle('is-console', state.subTab === 'Logs')
+
+  for (const name of primary) {
+    const tab = drawnTab(name)
+    const pane = el('pane-' + name)
+    if (!pane || (only.length && !only.includes(tab))) continue
+    const { page } = pages[tab]
+    const html = page.render()
+    // An empty page would let the others move up while the new content is measured.
+    pane.style.minHeight = pane.offsetHeight + 'px'
+    if (page.restoreFocus) replaceContent(pane, html)
+    else {
+      closeDropdown(pane)
+      pane.innerHTML = html
+      syncDropdowns(pane)
     }
+    page.mounted?.()
+    pane.style.minHeight = ''
   }
-  sub.hidden = !sub.innerHTML
-
-  canvas.classList.toggle('is-console', state.tab === 'Logs')
-  pane.setAttribute('aria-labelledby', 'tab-' + primaryTab())
-
-  const { page } = pages[state.tab]
-  const html = page.render()
-  if (page.restoreFocus) replaceContent(pane, html)
-  else {
-    closeDropdown(pane)
-    pane.innerHTML = html
-    syncDropdowns(pane)
-  }
-  page.mounted?.()
-
   updateChrome()
 }
 
@@ -637,22 +642,23 @@ function normalizeTab(value: string): Tab {
   }
 }
 
-function selectTab(destination: string, focus = false): void {
+function selectTab(destination: string, focus = false, smooth = false): void {
   const next = normalizeTab(destination)
-  const sub = destination === 'Runtimes' ? 'Runtimes' : destination === 'Setup' ? 'Health'
+  goTo(next, destination === 'Runtimes' ? 'Runtimes'
     : next === 'Logs' || next === 'Benchmark' ? next
-    : destination === 'Benchmark' ? 'Health'
-    : next === state.tab ? state.subTab : subTabs[next]?.[0] ?? ''
-  if (state.tab !== next || sub !== state.subTab) {
-    const before = primary.indexOf(primaryTab())
+    : next !== 'System' || (state.tab === 'System' && !['Setup', 'Benchmark'].includes(destination)) ? state.subTab : 'Health', focus, smooth)
+}
+
+function goTo(next: Tab, sub: string, focus: boolean, smooth: boolean): void {
+  const switched = sub !== state.subTab
+  if (state.tab !== next || switched) {
     state.subTab = sub
     state.tab = next
-    if (state.tab === 'Mods') state.mods = undefined
     if (state.notice && !state.notice.error) setNotice()
-    renderPane()
-    const canvas = el('canvas')
-    if (canvas) canvas.scrollTop = 0
-    fadePage(primary.indexOf(primaryTab()) - before)
+    if (switched) {
+      renderPane('System', 'Benchmark', 'Logs')
+      fadePage()
+    } else updateChrome()
     if (state.tab === 'Settings' || state.tab === 'Play') {
       void refreshSettings()
       // Both show sizes and an estimate for the display and uw-options.ini.
@@ -665,72 +671,23 @@ function selectTab(destination: string, focus = false): void {
     if (state.tab === 'Saves') void refreshSaveSources()
     if (state.tab === 'Mods') void refreshMods()
   }
+  showPage(primaryTab(), smooth)
   if (focus) el('tab-' + primaryTab())?.focus()
-  if (destination === 'Runtimes' && focus) el('runtime-section')?.scrollIntoView({ block: 'start' })
-  if (destination === 'Setup') {
-    const canvas = el('canvas')
-    if (canvas) canvas.scrollTop = 0
-  }
 }
 
-/** `moved` is how far the main menu went. The items come from that side, unless the page itself slides in. */
-export function fadePage(moved: number): void {
-  const home = el('app-frame')?.dataset.home === 'true'
-  fadeIn([
-    moved ? el('page-title') : null, el('pane'),
-    ...(home ? ['foot-status', 'home-facts'].map(id => el(id)) : []),
-  ], document.documentElement.dataset.turn ? 0 : moved < 0 ? -1 : 1)
+/** After switching a section of the current page. */
+export function fadePage(): void {
+  fadeIn([el('pane-' + primaryTab())], 1)
 }
 
-const pageTurn = new PageTurn()
-
-/** The wheel goes on to the next main page once this one is at its end. */
-function turnPage(event: WheelEvent): void {
-  if (event.defaultPrevented || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey ||
-      !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
-  if (state.editingProfile || state.paletteOpen || document.querySelector('dialog[open], :popover-open')) return
-  const frame = el('app-frame')!
-  const delta = event.deltaMode === 0 ? event.deltaY : event.deltaY * 40
-  const scroller = el('settings-scroll') ?? el('canvas')
-  const scrolls = [event.target as Element, scroller].some(node => canScroll(node, frame, delta))
-  const turn = pageTurn.wheel(delta, event.timeStamp, scrolls)
-  if (turn === 'hold') event.preventDefault()
-  if (turn !== 1 && turn !== -1) return
-  const next = primary[primary.indexOf(primaryTab()) + turn]
-  if (!next) return
-  event.preventDefault()
-  slideTo(next, () => {
-    // Going back continues from the end of the page before.
-    if (turn < 0) for (const id of ['canvas', 'settings-scroll']) el(id)?.scrollTo(0, 1e6)
-  })
-}
-
-function slideTo(next: Tab, then: () => void, focus = false): void {
-  const [from, to] = [primaryTab(), next].map(tab => primary.indexOf(tab))
-  // The view on Play moves with the page. Between the others the footer stays.
-  const view = document.documentElement.dataset
-  if (el('app-frame')!.dataset.home === 'true') view.view = 'leaves'
-  else if (next === 'Play' && !state.firstRunPending) view.view = 'returns'
-  else delete view.view
-  slide(to > from, () => {
-    selectTab(next, focus)
-    fitShell()
-    then()
-  })
-}
-
-/** The main menu and its shortcuts. Links elsewhere need the page at once. */
+/** The main menu and its shortcuts. System keeps the section it shows. */
 export function openPage(name: Tab, focus = false): void {
-  if (name === primaryTab()) selectTab(name, focus)
-  else slideTo(name, () => {}, focus)
+  goTo(drawnTab(name), state.subTab, focus, true)
 }
 
 export function redrawFilteredSettings(): void {
   drawSettingsTabContent()
-  for (const id of ['settings-scroll', 'canvas']) {
-    const scroller = el(id)
-    if (scroller) scroller.scrollTop = 0
-  }
+  backToTop()
 }
 
 let closing = false
@@ -787,6 +744,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
   if (name === 'manage-profiles') {
     selectTab('Settings')
     el('settings-profile-bar')?.showPopover()
+    positionProfileBar()
     dropdownTarget(el('settings-profile'))?.focus()
     return
   }
@@ -1001,8 +959,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         selectSettingsSection('launcher', selectTab, 'dataDir')
       } else {
         selectTab('Saves')
-        el('saves-heading')?.focus()
-        el('saves-heading')?.scrollIntoView({ block: 'start' })
+        el('saves-heading')?.focus({ preventScroll: true })
       }
       break
     case 'saves-refresh':
@@ -1066,24 +1023,27 @@ function fitTopBar(): void {
   if (overflows()) top.classList.add('icon-links')
 }
 
-/** The view on Play ends where the facts under it begin. */
+/** The header shows the upper end of the sky on Play, so both need its height. */
 function fitScene(): void {
-  const facts = el('home-facts')
-  const frame = el('app-frame')
-  if (!facts?.offsetHeight || !frame) return
-  const { bottom, height } = frame.getBoundingClientRect()
-  const below = Math.round(bottom - facts.getBoundingClientRect().top)
-  frame.style.setProperty('--below-scene', below + 'px')
-  // How far the lower edge of the sky moves when another page opens.
-  const strip = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--strip')) || 0
-  document.documentElement.style.setProperty('--sky-travel', Math.max(0, Math.round(height - below - strip)) + 'px')
+  const height = el('home-view')?.offsetHeight
+  if (height) el('app-frame')!.style.setProperty('--sky-height', height + 'px')
+}
+
+function positionProfileBar(): void {
+  placeMenu(el('settings-profile-bar'), app.querySelector('.pf'), true)
+}
+
+function positionMenus(): void {
+  positionUpdateMenu()
+  placeMenu(el('launch-menu'), menuOpener('launch-menu', 'launch-more'), true)
+  positionProfileBar()
 }
 
 function fitShell(): void {
   fitTopBar()
   fitScene()
   positionMarks()
-  positionUpdateMenu()
+  positionMenus()
 }
 
 function mountShell(): void {
@@ -1095,7 +1055,6 @@ function mountShell(): void {
   closeDropdown(app)
   app.innerHTML = `
     <div class="app-frame" id="app-frame" data-home="false">
-      ${scene()}
       <div class="titlebar" data-tauri-drag-region>
         <div class="win-controls" role="group" aria-label="${tx('Window controls')}">
           <button type="button" class="win-btn" data-action="win-min" title="${tx('Minimize')}" aria-label="${tx('Minimize window')}">${icons.winMin}</button>
@@ -1108,7 +1067,7 @@ function mountShell(): void {
         <div class="brand" data-tauri-drag-region><img class="brand-mark" src="/brand/icon.svg" alt="" width="36" height="36" draggable="false"><b data-tauri-drag-region>Vodka Continued</b></div>
         <nav class="nav" role="tablist" aria-label="${tx('Primary views')}">
           <span class="slab"></span>
-          ${primary.map(id => `<button class="nv" id="tab-${id}" role="tab" data-tab="${id}" aria-controls="pane"
+          ${primary.map(id => `<button class="nv" id="tab-${id}" role="tab" data-tab="${id}" aria-controls="page-${id}"
             aria-selected="${id === primaryTab()}">${tx(id)}
             ${id === 'System' ? '<span class="badge" id="nav-badge-system" aria-hidden="true" hidden></span>' : ''}
           </button>`).join('')}
@@ -1118,19 +1077,40 @@ function mountShell(): void {
           <span dir="ltr">GTA Hub</span>${icons.external}
         </button>
       </header>
-      <div class="page-title" id="page-title" aria-hidden="true" data-tauri-drag-region></div>
-      <div id="section-tabs" class="tabs" hidden></div>
+      <div class="notices" id="notices">
+        <div class="notice error" id="core-mismatch" role="alert" hidden></div>
+        <div class="notice" id="notice" role="status" hidden></div>
+        <div class="launch-notices">${launchNotices()}</div>
+      </div>
       <main class="canvas" id="canvas">
-        <div class="canvas-inner">
-          <div class="notice error" id="core-mismatch" role="alert" hidden></div>
-          <div class="notice" id="notice" role="status" hidden></div>
-          <div class="launch-notices">${launchNotices()}</div>
-          ${renderLogActions()}
-          <div id="pane" role="tabpanel"></div>
+        <section class="page" id="page-Play" data-page="Play" role="tabpanel" aria-labelledby="tab-Play">
+          <div class="page-title" aria-hidden="true">${tx('Play')}</div>
+          <div class="pane" id="pane-Play"></div>
+          ${home()}
+          ${shaderDrawer()}
+        </section>
+        <div class="after-play">
+          <section class="page" id="page-Settings" data-page="Settings" role="tabpanel" aria-labelledby="tab-Settings">
+            <div class="page-title" aria-hidden="true">${tx('Settings')}</div>
+            <div class="pane" id="pane-Settings"></div>
+          </section>
+          <section class="page" id="page-Saves" data-page="Saves" role="tabpanel" aria-labelledby="tab-Saves">
+            <div class="page-title" aria-hidden="true">${tx('Saves')}</div>
+            <div class="pane" id="pane-Saves"></div>
+          </section>
+          <section class="page" id="page-Mods" data-page="Mods" role="tabpanel" aria-labelledby="tab-Mods">
+            <div class="page-title" aria-hidden="true">${tx('Mods')}</div>
+            <div class="pane" id="pane-Mods"></div>
+          </section>
+          <section class="page" id="page-System" data-page="System" role="tabpanel" aria-labelledby="tab-System">
+            <div class="page-title" aria-hidden="true">${tx('System')}</div>
+            <div id="section-tabs" class="tabs"></div>
+            ${renderLogActions()}
+            <div class="pane" id="pane-System"></div>
+          </section>
+          ${actionbar()}
         </div>
       </main>
-
-      ${actionbar()}
       <div class="update-banner" id="update-progress" role="status" hidden></div>
     </div>
 
@@ -1148,7 +1128,7 @@ function mountShell(): void {
     </aside>`
 
   if (state.coreMismatch) drawCoreMismatch()
-  el<HTMLInputElement>('play-after')!.onchange = event => {
+  for (const id of ['play-after', 'home-after']) el<HTMLInputElement>(id)!.onchange = event => {
     setPlayWhenDone((event.target as HTMLInputElement).checked)
     updateChrome()
   }
@@ -1159,18 +1139,24 @@ function mountShell(): void {
     // Opening the version menu is the check. Known updates are offered at once.
     if ((event as ToggleEvent).newState === 'open' && !state.updateInfo?.updateAvailable) void checkForUpdates(true)
   })
-  el('canvas')!.addEventListener('scroll', positionUpdateMenu)
-  el('app-frame')!.addEventListener('wheel', turnPage, { passive: false })
+  // Toggle events do not bubble, but they can be caught on the way down.
+  app.addEventListener('toggle', positionMenus, true)
+  app.addEventListener('click', event => noteMenuOpener(event.target as Element), true)
+  el('canvas')!.addEventListener('scroll', positionMenus, { passive: true })
+  watchPages(primaryTab(), page => {
+    state.tab = drawnTab(page)
+    markPlace()
+  })
   shellObserver?.disconnect()
   shellObserver = new ResizeObserver(entries => {
     if (entries.some(entry => entry.target !== menu)) fitShell()
-    else positionUpdateMenu()
+    else positionMenus()
   })
   shellObserver.observe(app.querySelector('.top')!)
   shellObserver.observe(menu)
   // The System badge widens the menu, which moves every item in Arabic.
   shellObserver.observe(app.querySelector('.nav')!)
-  shellObserver.observe(el('home-facts')!)
+  shellObserver.observe(el('home-view')!)
   fitShell()
   for (const menu of app.querySelectorAll<HTMLElement>('.action-menu')) {
     menu.onclick = event => {
@@ -1178,12 +1164,12 @@ function mountShell(): void {
       if (button && button.id !== 'menu-check') {
         menu.hidePopover()
         if (button.id === 'prepare-play' && event.detail === 0) requestPlayAfterFocus()
-        el(menu.id === 'update-menu' ? 'rail-update-btn' : 'launch-more')?.focus({ preventScroll: true })
+        menuOpener(menu.id, menu.id === 'update-menu' ? 'rail-update-btn' : 'launch-more')?.focus({ preventScroll: true })
       }
     }
   }
   app.onkeydown = event => {
-    if ((event.target as Element).closest('#update-menu, #rail-update-btn, #update-banner, [data-action="previous-versions"]')) guardRepeat(event)
+    if ((event.target as Element).closest('#update-menu, .rail-update-btn, #update-banner, [data-action="previous-versions"]')) guardRepeat(event)
   }
 }
 
@@ -1204,6 +1190,7 @@ async function changeLanguage(value: string): Promise<void> {
   state.paletteOpen = false
   mountShell()
   renderPane()
+  showPage(primaryTab())
   renderNotice()
   void syncWindowMaxState()
   const canvas = el('canvas')

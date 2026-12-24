@@ -1,9 +1,10 @@
 # Changelog
 
-## 1.0.1 - Smooth pages
+## 1.0.1 - One long page
 
-- The launcher's pages slide into each other when you scroll or use the menu. Before, the next page replaced the last one at once.
-- A page turns sooner after you reach its end.
+- **Play**, **Settings**, **Saves**, **Mods** and **System** are now one long page. You scroll from one to the next without a stop. The menu shows where you are, and a click on it scrolls there.
+- The sections of **Settings** and **System** stay at the top while you scroll through them.
+- An import or a change of the save folder no longer stops when you go to another page meanwhile.
 
 ## 1.0.0 - Vodka Continued
 

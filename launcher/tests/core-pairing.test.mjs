@@ -28,7 +28,7 @@ function fixture(storage = new Map()) {
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
     reportSaveFailure(error) { s.error = error },
     setNotice(error) { s.error = error }, updateSetupBadge() {}, settingValue() {}, updateSyncPill() {}, flashSaved() {},
-    updateFactsBar() {}, updateQuickGraphics() {}, updateChrome() {}, renderPane() {}, refreshDisplays() { s.displaysFor = s.config.paths.larpExe },
+    updateFactsBar() {}, updateQuickGraphics() {}, updateChrome() {}, renderPane() {}, drawSettingsTabContent() {}, refreshDisplays() { s.displaysFor = s.config.paths.larpExe },
     runtimeAuto: { changed() {}, settled() {} }, offer: mismatch,
     async open() { s.calls.push('picker'); return s.choice },
     async invoke(command, args) {
