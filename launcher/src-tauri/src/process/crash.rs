@@ -121,11 +121,31 @@ const RTSS_STEPS: &[&str] = &[
 /// without frame generation. Other driver versions can have different offsets.
 const NVIDIA_SITES: [u64; 5] = [0x460b97, 0xfd8ab9, 0xb1722c, 0xb17200, 0x528d58];
 
+// A wait stopped by host::cardwait exits with DEVICE_REMOVED even when
+// the driver reported no removal. Read only the operation, before DRED
+// and debug messages. The timeout is configurable, including below 20 s.
+fn long_card_timeout(e: &Evidence<'_>) -> bool {
+    // A Unix runner may return only the low byte of the guest exit code.
+    if e.code != 0x887a_0005 && !(crate::platform::WRAPPED && e.code == 5) {
+        return false;
+    }
+    let operation = e.header.split(';').next().unwrap_or_default();
+    let Some((what, rest)) = operation.strip_prefix("host gpu failure: card wait for ")
+        .and_then(|s| s.split_once(" exceeded larp_card_wait_bound_s after "))
+    else {
+        return false;
+    };
+    !what.is_empty() && rest.split_once(" s, submissions started ")
+        .and_then(|(s, _)| s.parse::<u64>().ok())
+        .is_some_and(|s| s >= 20)
+}
+
 // Specific evidence precedes code-only fallbacks. One row per rule, first match wins.
 #[rustfmt::skip]
 const RULES: &[Rule] = &[
     Rule("http-init", |e| e.import.is_some_and(|i| i.eq_ignore_ascii_case("libHttpClient.GDK.dll!HCInitialize")), Likely, "The game could not start its HTTP client (libHttpClient.GDK.dll!HCInitialize).", &[VERIFY, UPDATE]),
     Rule("import", |e| e.import.is_some(), Likely, "A function required by the game was unavailable.", &[LOGS, VERIFY, UPDATE]),
+    Rule("gpu-wait", long_card_timeout, Likely, CARD_WAIT, &[SYSTEM, PROFILE]),
     Rule("gpu", |e| matches!(e.code, 0x887a_0005..=0x887a_0007) || e.header.starts_with("host gpu failure:"), Likely, "The graphics device stopped responding or became unavailable.", &[SYSTEM, PROFILE]),
     Rule("commit-limit", |e| e.header.starts_with("windows commit limit reached"), Likely, "Virtual memory ran out.", &["Close memory-intensive apps.", if crate::platform::WRAPPED { "Check available RAM and swap in System." } else { "Check that Windows manages the paging file and has free disk space." }]),
     Rule("llvm-memory", |e| e.header.starts_with("llvm error: out of memory"), Likely, "The compiler ran out of memory.", &["Close memory-intensive apps.", SYSTEM]),
@@ -543,6 +563,36 @@ mod tests {
         // A fault without a site still names the primary code.
         let crash = card(FAST_FAIL, &["larp: unhandled exception 0xc0000005 at 0x7ff612340000"], None);
         assert_eq!((crash.id, crash.exception_code, crash.faulting_module), ("access", Some(ACCESS), None));
+    }
+
+    #[test]
+    fn the_runtime_can_end_a_long_card_wait_before_the_title_watchdog() {
+        let timeout = "larp: host GPU failure: card wait for the relay exceeded LARP_CARD_WAIT_BOUND_S \
+            after 30 s, submissions started 12, finished 2; no GPU diagnostics requested.";
+        let removed = 0x887a_0005;
+        let wait = card(removed, &[timeout], None);
+        assert_eq!(wait.id, "gpu-wait");
+        assert_eq!(wait.likely_cause, CARD_WAIT);
+        assert_eq!(wait.exit_code, Some(removed));
+        let wrapped = card(5, &[timeout], None);
+        assert_eq!(wrapped.id, if crate::platform::WRAPPED { "gpu-wait" } else { "gpu" });
+        assert_eq!(wrapped.exit_code, Some(5));
+        assert_ne!(card(5, &[], None).id, "gpu-wait");
+        let at_limit = timeout.replace("30 s", "20 s");
+        assert_eq!(card(removed, &[&at_limit], None).id, "gpu-wait");
+
+        let hung = "larp: host GPU failure: device removed while checking relay fences; device removed: Hung (0x887A0006)";
+        for other in [
+            timeout.replace("30 s", "19 s"),
+            timeout.replace("30 s", "30 ms"),
+            format!("{hung}; debug layer: {timeout}"),
+        ] {
+            assert_eq!(card(removed, &[&other], None).id, "gpu", "{other}");
+        }
+        assert_eq!(card(5, &[hung], None).id, "gpu");
+        assert_eq!(card(removed, &[timeout, hung], None).id, "gpu");
+        assert_eq!(card(removed, &[&format!("title said: {timeout}")], None).id, "gpu");
+        assert_eq!(card(0x887a_0006, &[timeout], None).id, "gpu");
     }
 
     #[test]
