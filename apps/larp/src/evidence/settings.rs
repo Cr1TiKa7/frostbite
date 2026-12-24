@@ -28,7 +28,7 @@ fn override_value(s: &Setting, text: &str) -> Option<f64> {
     let t = text.trim();
     let num = || t.parse::<f64>().ok();
     match s.target {
-        Target::UpscalerScale => num().filter(|v| (0.33..=1.0).contains(v)),
+        Target::UpscalerScale => choice(s, t).or_else(|| num().filter(|v| (0.33..=1.0).contains(v))),
         Target::Field { .. } => t
             .parse::<u32>()
             .ok()
@@ -94,6 +94,13 @@ fn override_value(s: &Setting, text: &str) -> Option<f64> {
             (min..=1.5).contains(&n).then_some(n)
         }
         Target::HdrPaperWhite => larp_gpu::hdr::parse_paper_white(t).map(f64::from),
+        Target::ColorFilter => t
+            .strip_suffix('%')
+            .unwrap_or(t)
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|v| (0.0..=100.0).contains(v)),
         _ => choice(s, t),
     }
 }
@@ -109,6 +116,47 @@ fn numeric_nis_override_matches_named_sharpener() {
     let numeric = resolve("2");
     assert_eq!(numeric.fields["overrides"], resolve("nis").fields["overrides"]);
     assert_ne!(numeric.fields["overrides"], "[]");
+}
+
+#[test]
+fn upscaler_scale_takes_a_mode_by_name() {
+    let fields = |ini: &str, value: &str| {
+        let s = Settings::resolve(ini, Console::SeriesX, |key| {
+            (key == "LARP_UPSCALER_SCALE").then(|| value.to_owned())
+        })
+        .unwrap();
+        (s.fields["quality"].clone(), s.fields["internalScale"].clone())
+    };
+    let wanted = ("\"performance\"".to_owned(), "50".to_owned());
+    for value in ["performance", " Performance ", "0.5"] {
+        assert_eq!(fields("", value), wanted, "{value}");
+        // The variable wins over the file, as in the game.
+        assert_eq!(fields("upscaler_mode=quality", value), wanted, "{value}");
+    }
+    // Neither a mode nor a part of the output size.
+    for value in ["nonsense", "0.2", "1.5"] {
+        assert_eq!(fields("upscaler_mode=quality", value), fields("upscaler_mode=quality", "quality"));
+    }
+}
+
+#[test]
+fn color_filter_takes_a_percentage() {
+    let overrides = |value: &str| {
+        Settings::resolve("", Console::SeriesX, |key| {
+            (key == "LARP_COLOR_FILTER").then(|| value.to_owned())
+        })
+        .unwrap()
+        .fields["overrides"]
+            .clone()
+    };
+    for value in ["50", "50%", " 50 % "] {
+        assert_eq!(overrides(value), r#"["color_filter=50%"]"#, "{value}");
+    }
+    // Between the menu's steps: the number the game uses.
+    assert_eq!(overrides("33"), r#"["color_filter=33"]"#);
+    for value in ["-1", "101", "nan", "inf", "warm"] {
+        assert_eq!(overrides(value), "[]", "{value}");
+    }
 }
 
 #[test]
