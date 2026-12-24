@@ -338,7 +338,7 @@ export const settingCopy: Record<string, SettingCopy> = {
   asyncCompute: {
     label: 'Async compute',
     description:
-      'Runs some GPU work in parallel for a higher frame rate. Turn off if the graphics driver crashes.',
+      'Runs some GPU work in parallel. Takes effect only with 5 rendering threads. Turn off if the graphics driver crashes.',
     impact: { GPU: 2 },
   },
   subrenderWorkers: {

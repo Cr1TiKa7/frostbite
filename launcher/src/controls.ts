@@ -247,7 +247,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'asyncCompute',
     label: 'Async Compute Queue',
-    description: 'Boosts GPU performance. Turn off if your driver crashes.',
+    description: 'Runs some GPU work in parallel. Takes effect only with 5 rendering threads. Turn off if the graphics driver crashes.',
     control: 'toggle',
   },
   {
