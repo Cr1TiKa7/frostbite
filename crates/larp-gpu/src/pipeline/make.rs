@@ -816,8 +816,7 @@ impl Pending {
                 .is_some_and(GraphicsState::is_depth_tested_geometry)
     }
 
-    #[cfg(feature = "diagnostics")]
-    fn first_request_frame(&self) -> Option<u64> {
+    pub(super) fn first_request_frame(&self) -> Option<u64> {
         let frame = self.asked.load(Ordering::Relaxed);
         (frame != u64::MAX).then_some(frame)
     }
@@ -4289,7 +4288,7 @@ fn spawn_worker(
                     return;
                 };
                 job.prepare();
-                worker_makes(&job.p, asked, |p| p.make(prebind_on_worker));
+                worker_makes(&job.p, asked, job.requested, |p| p.make(prebind_on_worker));
             }
         });
     spawned
@@ -4304,10 +4303,10 @@ fn spawn_worker(
 /// it: also when `make` ([`Pending::make`]; a parameter for the tests)
 /// panics, so that the worker goes on to the next one with nothing left
 /// counted as busy or waiting ([`Pending::make_with`]).
-fn worker_makes(p: &Pending, asked: Instant, make: impl FnOnce(&Pending)) {
+fn worker_makes(p: &Arc<Pending>, asked: Instant, requested: bool, make: impl FnOnce(&Pending)) {
     let began = Instant::now();
     BUSY.fetch_add(1, Ordering::Relaxed);
-    p.make_with(make);
+    p.make_with(|pending| super::blobs::publish_before_wait(p, requested, || make(pending)));
     BUSY.fetch_sub(1, Ordering::Relaxed);
     let ns = |d: Duration| u64::try_from(d.as_nanos()).unwrap_or(u64::MAX);
     WORKER_NS[0].fetch_add(ns(began - asked), Ordering::Relaxed);
@@ -4704,7 +4703,7 @@ mod tests {
     #[test]
     fn a_make_that_panics_wakes_waiters_and_the_same_worker_runs_the_next_job() {
         let first = Arc::new(Pending::new(Vec::new(), None));
-        let second = Pending::new(Vec::new(), None);
+        let second = Arc::new(Pending::new(Vec::new(), None));
         first.queue_state.store(MAKING, Ordering::Relaxed);
         second.queue_state.store(MAKING, Ordering::Relaxed);
         let before = FINISHED.load(Ordering::Relaxed);
@@ -4731,17 +4730,28 @@ mod tests {
         registered.recv_timeout(Duration::from_secs(5)).unwrap();
         // Ensure the waiter actually released the lock to sleep.
         drop(DONE.0.lock().unwrap_or_else(|e| e.into_inner()));
-        worker_makes(&first, Instant::now(), |_| {
+        let requested = std::cell::Cell::new(false);
+        worker_makes(&first, Instant::now(), true, |_| {
+            requested.set(super::super::blobs::draw_waiting());
             super::super::blobs::unless_on_disk(true, || panic!("index out of bounds in translation"));
         });
         waiter.join().unwrap();
+        // make_with catches panics, including failed assertions.
+        assert!(requested.get());
+        assert!(!super::super::blobs::draw_waiting());
         assert_eq!(WAITING.load(Ordering::Relaxed), 1);
         assert_eq!(BUSY.load(Ordering::Relaxed), 0);
         assert_eq!(first.queue_state.load(Ordering::Relaxed), MAKING);
         assert!(peek(&first).is_none());
-        worker_makes(&second, Instant::now(), |p| {
+        let observed = std::cell::Cell::new(None);
+        worker_makes(&second, Instant::now(), false, |p| {
+            let initial = super::super::blobs::draw_waiting();
+            p.asked.store(0, Ordering::Relaxed);
+            observed.set(Some((initial, super::super::blobs::draw_waiting())));
             let _ = p.made.set(None);
         });
+        assert_eq!(observed.get(), Some((false, true)));
+        assert!(!super::super::blobs::draw_waiting());
         assert!(matches!(second.made.get(), Some(None)));
         assert_eq!(WAITING.load(Ordering::Relaxed), 0);
         assert_eq!(BUSY.load(Ordering::Relaxed), 0);
