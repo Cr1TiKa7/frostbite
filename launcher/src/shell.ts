@@ -646,8 +646,11 @@ function selectTab(destination: string, focus = false): void {
     renderPane()
     const canvas = el('canvas')
     if (canvas) canvas.scrollTop = 0
-    if (state.tab === 'Settings' || state.tab === 'Play') void refreshSettings()
-    if (state.tab === 'Settings' && state.settingsTab === 'display') void refreshDisplays()
+    if (state.tab === 'Settings' || state.tab === 'Play') {
+      void refreshSettings()
+      // Both show sizes and an estimate for the display and uw-options.ini.
+      void refreshDisplays()
+    }
     if (state.tab === 'System') {
       void refreshPcChecks().then(updateSystemBadge)
       if (!state.runtimeBusy && !state.runtimeAuto?.active) void refreshRuntimes()

@@ -278,6 +278,9 @@ impl Runner {
                 kind.label(),
                 config.paths.larp_exe.display()
             ));
+            if let Some(note) = crate::window_state::recovery_profile_note() {
+                output.note(note);
+            }
             if quick_play
                 && let Some(warning) = crate::quick_play::pairing_warning(&config.paths.larp_exe)
             {

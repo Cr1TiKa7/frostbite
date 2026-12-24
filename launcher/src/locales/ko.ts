@@ -2489,4 +2489,7 @@ export default {
   "Bottom right": "오른쪽 아래",
   "Top center": "가운데 위",
   "Bottom center": "가운데 아래",
+  "{0} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.": "{0}: 게임 메모리가 손상되었습니다(힙 손상, 0xC0000374). launcher.log와 해당 충돌 기록이 있으면 함께 첨부하세요. 종료 코드만으로는 어떤 구성 요소가 메모리를 손상시켰는지 알 수 없습니다.",
+  "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the graphics driver version.": "{0}: Direct3D 12 런타임에서 충돌이 발생했습니다(d3d12core.dll+0x{1}, 0xC0000005). launcher.log와 crashes.log를 공유하세요. 그래픽 드라이버 버전도 알려 주세요.",
+  "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the runner and vkd3d-proton versions.": "{0}: Direct3D 12 런타임에서 충돌이 발생했습니다(d3d12core.dll+0x{1}, 0xC0000005). launcher.log와 crashes.log를 공유하세요. 러너와 vkd3d-proton 버전도 알려 주세요.",
 } satisfies Record<string, string>

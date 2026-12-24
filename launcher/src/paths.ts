@@ -220,6 +220,8 @@ async function savePath(key: keyof Paths | 'mfgUnlocker', value: string, edit?: 
       state.runtimesChecked = false
       state.runtimeRequest++
       void refreshRuntimes(state.tab === 'System')
+      // uw-options.ini lies beside the core.
+      void refreshDisplays()
       void refreshPcChecks(true)
     }
     if (state.tab === 'Settings' && !edit) drawSettingsTabContent()

@@ -58,7 +58,7 @@ function fixture() {
     renderProfileControls: () => 'PROFILE BAR',
     refreshPcChecks: async () => calls.push('checks'),
     selectedRuntimes: () => ({ pending: [] }), setupChecks: [], t: (text, ...args) => text.replace(/\{(\d+)\}/g, (_, i) => args[i]),
-    refreshSettings() {},
+    refreshSettings() {}, refreshDisplays: () => calls.push('displays'),
     refreshRuntimes: () => calls.push('runtimes'),
     refreshSaveSources: () => calls.push('saves'),
   }
@@ -109,6 +109,15 @@ test('legacy links focus the new tab and reveal the right System section', () =>
   assert.equal(s.pane.innerHTML, 'logs')
   assert.equal(s.canvas.logs, true)
   assert.deepEqual(s.calls, ['focus tab-System'])
+})
+
+test('opening Settings or the first-run Play page reads the display and uw-options.ini sizes again', () => {
+  for (const firstRunPending of [false, true]) {
+    const s = Object.assign(fixture(), { tab: 'Mods', firstRunPending, settingsTab: 'graphics' })
+    s.selectTab('Play')
+    assert.equal(s.tab, firstRunPending ? 'Play' : 'Settings')
+    assert.deepEqual(s.calls, ['displays'])
+  }
 })
 
 test('same-page and cross-page section selection show the panel named by Reset', async () => {
@@ -184,7 +193,7 @@ test('Manage profiles opens Settings, focuses the selector and removes the bar w
   await s.runAction('manage-profiles')
   assert.equal(s.tab, 'Settings')
   assert.equal(bar.open, true)
-  assert.deepEqual(s.calls, ['focus settings-profile'])
+  assert.deepEqual(s.calls, ['displays', 'focus settings-profile'])
   s.selectTab('Saves')
   assert.equal(s.pane.innerHTML, 'saves')
 })

@@ -1,5 +1,7 @@
 //! Window geometry belongs beside the launcher config, including in portable mode.
 //! Keep it out of frontend config snapshots so delayed UI saves can't undo a move.
+#[cfg(windows)]
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{
     fs,
     path::Path,
@@ -226,10 +228,23 @@ fn webview_directory(base: &Path) -> anyhow::Result<std::path::PathBuf> {
     Ok(path)
 }
 
+#[cfg(windows)]
+static RECOVERY_PROFILE: AtomicBool = AtomicBool::new(false);
+
+/// For launcher.log, once per start of the launcher.
+pub(crate) fn recovery_profile_note() -> Option<&'static str> {
+    #[cfg(windows)]
+    if RECOVERY_PROFILE.swap(false, Ordering::Relaxed) {
+        return Some("The launcher window could not open its WebView profile and uses the recovery profile (webview-recovery). Interface settings kept in the normal profile are not loaded.");
+    }
+    None
+}
+
 // Try a separate persistent profile once. Never rename or delete the user's data.
 // The main profile is still tried first on every launch, so it is used again as
 // soon as it works (for example after a WebView2 update). The note goes to stderr
-// like the hidden window's below: launcher.log is not open yet.
+// like the hidden window's below: launcher.log is not open yet. The next run
+// that opens it adds `recovery_profile_note`.
 #[cfg(any(windows, test))]
 fn with_profile_retry<T, E: std::fmt::Display>(
     base: &Path,
@@ -1097,6 +1112,7 @@ pub fn open(app: &AppHandle) -> anyhow::Result<()> {
         || app.get_webview_window("main").is_none() && tauri::webview_version().is_ok(),
         |profile| {
             build_windows_webview(|visible| build_in(profile.clone(), visible), || app.get_webview_window("main").is_some())
+                .inspect(|_| RECOVERY_PROFILE.store(true, Ordering::Relaxed))
         },
     );
     #[cfg(not(windows))]

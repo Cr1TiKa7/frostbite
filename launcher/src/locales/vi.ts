@@ -2458,4 +2458,7 @@ export default {
   "Bottom right": "Dưới cùng bên phải",
   "Top center": "Trên cùng ở giữa",
   "Bottom center": "Dưới cùng ở giữa",
+  "{0} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.": "{0}: Bộ nhớ của game đã bị hỏng (hỏng heap, 0xC0000374). Hãy đính kèm launcher.log và bản ghi crash tương ứng nếu có. Chỉ riêng mã thoát không cho biết thành phần nào đã làm hỏng bộ nhớ.",
+  "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the graphics driver version.": "{0}: Sự cố xảy ra trong runtime Direct3D 12 (d3d12core.dll+0x{1}, 0xC0000005). Hãy chia sẻ launcher.log và crashes.log. Hãy ghi kèm phiên bản driver đồ họa.",
+  "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the runner and vkd3d-proton versions.": "{0}: Sự cố xảy ra trong runtime Direct3D 12 (d3d12core.dll+0x{1}, 0xC0000005). Hãy chia sẻ launcher.log và crashes.log. Hãy ghi kèm phiên bản của runner và vkd3d-proton.",
 } satisfies Record<string, string>

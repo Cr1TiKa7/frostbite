@@ -292,18 +292,20 @@ function Get-PathRemapFlags {
 }
 
 # Throws if the file holds the user's folder, the user name as a folder, or a path
-# in any Users folder, as UTF-8 or UTF-16 text.
-function Assert-NoUserPath([string]$Name, [byte[]]$Bytes) {
+# in any Users folder, as UTF-8 or UTF-16 text. A program may not hold a path in
+# /home either. The documentation may.
+function Assert-NoUserPath([string]$Name, [byte[]]$Bytes, [switch]$Program) {
     $latin1 = [Text.Encoding]::GetEncoding(28591)
     $text = $latin1.GetString($Bytes)
     foreach ($encoding in [Text.Encoding]::UTF8, [Text.Encoding]::Unicode) {
         $quote = { [regex]::Escape($latin1.GetString($encoding.GetBytes($args[0]))) }
         $slash = '(?:' + (& $quote '\') + '|' + (& $quote '/') + ')'
         $patterns = @(if ($env:USERPROFILE) {
-            ($env:USERPROFILE.Split('\/') | Where-Object { $_ } | ForEach-Object { & $quote $_ }) -join "$slash+"
+            ($env:USERPROFILE -split '[\\/]' | Where-Object { $_ } | ForEach-Object { & $quote $_ }) -join "$slash+"
         })
         if ($env:USERNAME) { $patterns += $slash + (& $quote $env:USERNAME) + $slash }
         $patterns += (& $quote 'C:').Replace('C', '[A-Z]') + "$slash+" + (& $quote 'Users') + "$slash+[A-Z0-9]"
+        if ($Program) { $patterns += (& $quote '/home/') + '(?:[^/\\\s\0]\0?){1,64}' + (& $quote '/') }
         foreach ($pattern in $patterns) {
             $match = [regex]::Match($text, $pattern, 'IgnoreCase, CultureInvariant')
             if ($match.Success) {
@@ -743,8 +745,9 @@ try {
             $stream = $entries[$name].Open()
             try { $stream.CopyTo($memory) } finally { $stream.Dispose() }
             $bytes = $memory.ToArray()
-            if ($name -in 'vodka.exe', 'vodka-launcher.exe') { Assert-BuildId "zipped $name" $bytes $buildId }
-            Assert-NoUserPath "zipped $name" $bytes
+            $program = $name -in 'vodka.exe', 'vodka-launcher.exe'
+            if ($program) { Assert-BuildId "zipped $name" $bytes $buildId }
+            Assert-NoUserPath "zipped $name" $bytes -Program:$program
         }
     } finally {
         $archive.Dispose()
@@ -783,7 +786,7 @@ try {
     }
 
     if ($WithLinux) {
-        Assert-NoUserPath $LinuxLauncher ([IO.File]::ReadAllBytes($LinuxLauncher))
+        Assert-NoUserPath 'Linux launcher' ([IO.File]::ReadAllBytes($LinuxLauncher)) -Program
         $linuxArchive = Join-Path $stage $linuxName
         Invoke-Build $repo @{} {
             & $python.Source -B $linuxPackager $payload $linuxArchive --native $LinuxLauncher --sha256 $LinuxLauncherSha256 --commit $commit --version $version --build-id $buildId

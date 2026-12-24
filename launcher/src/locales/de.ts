@@ -2289,4 +2289,7 @@ export default {
   "Bottom right": "Unten rechts",
   "Top center": "Oben mittig",
   "Bottom center": "Unten mittig",
+  "{0} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.": "{0}: Der Speicher des Spiels wurde beschädigt (Heap-Beschädigung, 0xC0000374). Füge launcher.log und, falls vorhanden, den passenden Absturzbericht bei. Der Exitcode allein zeigt nicht, welche Komponente den Speicher beschädigt hat.",
+  "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the graphics driver version.": "{0}: Der Absturz trat in der Direct3D-12-Laufzeit auf (d3d12core.dll+0x{1}, 0xC0000005). Teile launcher.log und crashes.log. Gib die Version des Grafiktreibers an.",
+  "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the runner and vkd3d-proton versions.": "{0}: Der Absturz trat in der Direct3D-12-Laufzeit auf (d3d12core.dll+0x{1}, 0xC0000005). Teile launcher.log und crashes.log. Gib die Versionen des Runners und von vkd3d-proton an.",
 } satisfies Record<string, string>

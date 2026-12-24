@@ -7,6 +7,9 @@ const formattedMessages: readonly [RegExp, string][] = [
   [/^containers\s+scanning for shaders \(files scanned: (\d+), unique shaders: (\d+), processed: (\d+)\)$/i, '{0} files scanned · {1} shaders found · {2} processed'],
   [/^This build needs an x86-64-v3 CPU\. Unavailable features: ([A-Z0-9., ]+)\.$/, 'This build needs an x86-64-v3 CPU. Unavailable features: {0}.'],
   [/^(\d+) hardware errors logged by Windows \(WHEA-Logger\) in the last 7 days\. An unstable CPU or RAM \(overclock, XMP\/EXPO, PBO\) causes random crashes, often during shader preparation\. Reset the BIOS to defaults or lower the CPU clock before changing drivers\.$/, '{0} hardware errors logged by Windows (WHEA-Logger) in the last 7 days. An unstable CPU or RAM (overclock, XMP/EXPO, PBO) causes random crashes, often during shader preparation. Reset the BIOS to defaults or lower the CPU clock before changing drivers.'],
+  [/^(Play|Prepare Shaders|NVIDIA Shader Profile) stopped after heap corruption was detected \(0xC0000374\)\. Include launcher\.log and the matching crash record if available\. The exit code alone does not identify which component corrupted memory\.$/, '{0} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.'],
+  [/^(Play|Prepare Shaders|NVIDIA Shader Profile) stopped on an access violation in d3d12core\.dll\+0x([0-9a-f]+) \(0xC0000005\)\. Share launcher\.log and crashes\.log\. Include the graphics driver version\.$/, '{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the graphics driver version.'],
+  [/^(Play|Prepare Shaders|NVIDIA Shader Profile) stopped on an access violation in d3d12core\.dll\+0x([0-9a-f]+) \(0xC0000005\)\. Share launcher\.log and crashes\.log\. Include the runner and vkd3d-proton versions\.$/, '{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the runner and vkd3d-proton versions.'],
   [/^Custom, up to (\d+) GB\.$/, 'Custom, up to {0} GB.'],
   [/^Custom and small \(up to (\d+) GB\)\. Shader preparation and the game can crash with 0xC0000005 \/ 0xC0000409 when it runs out\.$/, 'Custom and small (up to {0} GB). Shader preparation and the game can crash with 0xC0000005 / 0xC0000409 when it runs out.'],
   [/^Version ([\d.]+)\. Older than ([\d.]+): update for DLSS 4 \/ Frame Generation and fewer driver resets\.$/, 'Version {0}. Older than {1}: update for DLSS 4 / Frame Generation and fewer driver resets.'],
@@ -128,6 +131,8 @@ export function backendText(source: string): string {
       if (template.startsWith('Recommended for ') || template.startsWith('Matches the recommendation ')) {
         values[1] = t(values[1])
       }
+      // The name of the action that stopped.
+      if (template.startsWith('{0} stopped ')) values[0] = t(values[0])
       // The stage of a failed DXR query is a fixed word.
       if (template.startsWith('Could not be checked (')) values[0] = t(values[0])
       return t(template, ...values)
