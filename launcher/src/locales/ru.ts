@@ -2540,4 +2540,7 @@ export default {
   "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "Отключите, чтобы скрыть её. Кнопка «Играть» остаётся на панели внизу других страниц.",
   "Clear New tags on exit": "Убирать метки при выходе",
   "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "«Новое» и «Изменено» отмечают параметры, которые обновление добавило или изменило. Отключите, чтобы сохранить метки.",
+  "Smooth lamp shadows": "Мягкие тени от ламп",
+  "Softens the grainy edges of ray-traced lamp shadows. Costs some FPS.": "Смягчает зернистые края теней от ламп с трассировкой лучей. Снижает FPS на несколько кадров.",
+  "Needs {0} on {1} or higher.": "Требуется: {0} — {1} или выше.",
 } satisfies Record<string, string>

@@ -2507,4 +2507,7 @@ export default {
   "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "끄면 페이지가 숨겨집니다. 플레이 버튼은 다른 페이지 하단 표시줄에 그대로 있습니다.",
   "Clear New tags on exit": "종료할 때 표시 지우기",
   "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "신규와 변경됨은 업데이트로 추가되거나 바뀐 옵션을 나타냅니다. 끄면 표시가 유지됩니다.",
+  "Smooth lamp shadows": "부드러운 조명 그림자",
+  "Softens the grainy edges of ray-traced lamp shadows. Costs some FPS.": "레이 트레이싱 조명 그림자의 거친 가장자리를 부드럽게 합니다. FPS가 약간 줄어듭니다.",
+  "Needs {0} on {1} or higher.": "{0} 설정이 {1} 이상이어야 합니다.",
 } satisfies Record<string, string>

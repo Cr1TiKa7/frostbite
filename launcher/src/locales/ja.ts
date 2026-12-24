@@ -2455,4 +2455,7 @@ export default {
   "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "オフにすると非表示になります。プレイボタンは他のページの下部のバーに残ります。",
   "Clear New tags on exit": "終了時にマークを消す",
   "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "「新規」と「更新」は、アップデートで追加または変更された項目を示します。オフにするとマークが残ります。",
+  "Smooth lamp shadows": "ランプの影を滑らかに",
+  "Softens the grainy edges of ray-traced lamp shadows. Costs some FPS.": "レイトレーシングによるランプの影のざらついた縁を滑らかにします。FPS が少し下がります。",
+  "Needs {0} on {1} or higher.": "{0}を「{1}」以上にする必要があります。",
 } satisfies Record<string, string>

@@ -2307,4 +2307,7 @@ export default {
   "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "Desactívala para ocultarla. El botón Jugar sigue en la barra inferior de las demás páginas.",
   "Clear New tags on exit": "Quitar las etiquetas al salir",
   "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "Nuevo y Actualizado señalan opciones que una actualización añadió o cambió. Desactívalo para conservar las etiquetas.",
+  "Smooth lamp shadows": "Sombras de lámparas suaves",
+  "Softens the grainy edges of ray-traced lamp shadows. Costs some FPS.": "Suaviza los bordes granulados de las sombras de lámparas con trazado de rayos. Cuesta algunos FPS.",
+  "Needs {0} on {1} or higher.": "Necesita {0} en {1} o superior.",
 } satisfies Record<string, string>

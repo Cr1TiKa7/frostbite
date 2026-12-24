@@ -2476,4 +2476,8 @@ export default {
   "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "Tắt để ẩn trang này. Nút Chơi vẫn nằm trên thanh ở cuối các trang khác.",
   "Clear New tags on exit": "Xóa nhãn khi thoát",
   "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "Mới và Đã cập nhật đánh dấu các tùy chọn mà bản cập nhật đã thêm hoặc thay đổi. Tắt để giữ lại các nhãn.",
+  "Smooth lamp shadows": "Bóng đèn mượt",
+  "Softens the grainy edges of ray-traced lamp shadows. Costs some FPS.": "Làm mềm các cạnh sạn của bóng đổ từ đèn dùng dò tia. Tốn một ít FPS.",
+  "Needs {0} on {1} or higher.": "Cần đặt {0} ở mức {1} trở lên.",
+  "Softens the grainy edges of ray-traced lamp shadows. Only with Ray-traced local shadows (rt_local_shadows) on Medium or higher. Costs some GPU time.": "Làm mềm các cạnh sạn của bóng đổ từ đèn dùng dò tia. Chỉ có tác dụng khi bóng cục bộ dò tia (rt_local_shadows) ở mức trung bình trở lên. Tốn thêm thời gian GPU.",
 } satisfies Record<string, string>

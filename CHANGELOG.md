@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.2 - Linux package and Quit Game
+## 1.0.2 - Linux package, Quit Game and smoother shadows
 
 - **Quit Game in the pause menu**, under **Settings → Game**. It is off by default and an optional download: the launcher asks first, then fetches [NativeQuit](https://github.com/0xAuro/NativeQuit) by 0xAuro and the mod loader [VISE](https://github.com/letilav0/VISE) by letilav0 from their own release pages and checks both files. It saves, then closes the game. Windows only.
 - **Settings → Launcher → One long page** can be turned off. The launcher then shows separate pages again, and only the menu switches between them.
@@ -8,10 +8,14 @@
 - **New** and **Updated** tags mark the options that an update added or changed. They are cleared on exit once you have opened their section. Turn off **Settings → Launcher → Clear New tags on exit** to keep them.
 - Thanks to **u/MihaiHC** on Reddit for suggesting these three launcher options.
 - There is now a package for Linux, `vodka-continued-linux-x86_64.tar.gz`, with the same launcher as on Windows. It runs the game through Proton or Wine. **It is experimental: nobody has played this build on Linux yet.** The [Linux guide](linux/README.md) explains the setup.
-- **Shadows of lamps no longer show dark squares** and patches of light with **Ray-traced local shadows** on Medium or higher. The fix is by DexterZoo, from [Jaxe](https://github.com/JaxeMaster/Jaxe/pull/364). Tested on an RTX 4070 SUPER with High. The first start prepares seven shaders again. The default level, Low, looks as before. There, grain in soft shadow edges gets weaker with less **Sharpness**.
+- **Shadows of lamps no longer show dark squares** and patches of light with **Ray-traced local shadows** on Medium or higher. The fix is by DexterZoo, from [Jaxe](https://github.com/JaxeMaster/Jaxe/pull/364). Tested on an RTX 4070 SUPER with High. The first start after the update takes longer once.
+- **Settings → Graphics → Smooth lamp shadows** also softens their grainy edges. It is on by default, works with **Ray-traced local shadows** on Medium or higher, and can be turned off there or in F10. A change applies at the next start. The default level of the shadows, Low, looks as before. There, the grain gets weaker with less **Sharpness**.
+- **F10 asks before it switches the upscaler.** The arrows only show another one. Enter, A or Cross applies it, and so does a click on the row. Moving on without that keeps the one in use. Suggested by **u/Adventurous_Honey902** on Reddit.
 - Frame generation can be turned on under Linux again. The launcher had kept it locked to off ([#2](https://git.gtahub.st/ClemEsBot1/vodka-continued/issues/2)). Not yet confirmed in the game on Linux.
 - The desktop shortcut on Linux is called **Vodka Continued**.
 - The benchmark runs without VISE, so that add-ons do not change its results.
+
+**Next:** the release after this one will be about using less of the processor.
 
 ## 1.0.1 - One long page
 

@@ -9,6 +9,7 @@ export const news: Record<string, News> = {
   playPage: { since: '1.0.2', tag: 'New' },
   longPage: { since: '1.0.2', tag: 'New' },
   clearNews: { since: '1.0.2', tag: 'New' },
+  shadow_smoothing: { since: '1.0.2', tag: 'New' },
   rt_local_shadows: { since: '1.0.2', tag: 'Updated' },
   frame_generation: { since: '1.0.2', tag: 'Updated', linux: true },
 }

@@ -2307,4 +2307,7 @@ export default {
   "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "Gizlemek için kapat. Oyna düğmesi diğer sayfaların altındaki çubukta kalır.",
   "Clear New tags on exit": "Çıkışta etiketleri temizle",
   "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "Yeni ve Güncellendi, bir güncellemenin eklediği veya değiştirdiği seçenekleri gösterir. Etiketleri tutmak için kapat.",
+  "Smooth lamp shadows": "Yumuşak lamba gölgeleri",
+  "Softens the grainy edges of ray-traced lamp shadows. Costs some FPS.": "Işın izlemeli lamba gölgelerinin grenli kenarlarını yumuşatır. Birkaç FPS düşürür.",
+  "Needs {0} on {1} or higher.": "{0} ayarının {1} veya üzeri olması gerekir.",
 } satisfies Record<string, string>

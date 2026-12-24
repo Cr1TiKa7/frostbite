@@ -409,6 +409,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
         | Target::Hdr
         | Target::FramePacing
         | Target::AnisotropicFiltering
+        | Target::ShadowSmoothing
         | Target::FullReflections
         | Target::RawReflections => {
             match text.trim().to_ascii_lowercase().as_str() {
@@ -533,6 +534,7 @@ fn ours(def: &Setting, value: Option<f64>) {
         // Read once, with the first sampler and with the device.
         Target::TextureSharpness => larp_gpu::ask_texture_sharpness(value.unwrap_or(0.0) as u32),
         Target::AnisotropicFiltering => larp_gpu::ask_aniso16(value != Some(0.0)),
+        Target::ShadowSmoothing => larp_gpu::shader_replace::ask_smooth_shadows(value != Some(0.0)),
         Target::FullReflections => FULL_REFLECTIONS.store(value == Some(1.0), Ordering::Relaxed),
         Target::RawReflections => larp_gpu::rrraw::ask(value == Some(1.0)),
         Target::FirstPerson => crate::firstperson::set(value == Some(1.0)),
@@ -636,6 +638,7 @@ fn ours_status(def: &Setting) -> String {
         | Target::FramePacing
         | Target::TextureSharpness
         | Target::AnisotropicFiltering
+        | Target::ShadowSmoothing
         | Target::FullReflections
         | Target::ScreenEffect(_)
         | Target::DrawScale
@@ -736,12 +739,13 @@ pub fn prepare_options(path: &Path) {
     });
     let file = file::File::parse(text.as_deref().unwrap_or_default());
     for o in options(path, &file) {
-        // The sharpness chooses between a program and its replacement. The last three decide
+        // The sharpness and the smoothing choose a program's replacement. The last three decide
         // together whether the game runs with raw reflections, which leave one replacement out.
         if matches!(
             o.def.target,
             Target::ScreenEffect(_)
                 | Target::AnisotropicFiltering
+                | Target::ShadowSmoothing
                 | Target::TextureSharpness
                 | Target::Upscaler
                 | Target::RayReconstruction
@@ -1130,6 +1134,7 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::TextureDetail
             | Target::TextureSharpness
             | Target::AnisotropicFiltering
+            | Target::ShadowSmoothing
             | Target::FullReflections
             | Target::RawReflections
             | Target::FirstPerson
@@ -1193,6 +1198,7 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::TextureDetail
             | Target::TextureSharpness
             | Target::AnisotropicFiltering
+            | Target::ShadowSmoothing
             | Target::FullReflections
             | Target::RawReflections
             | Target::FirstPerson

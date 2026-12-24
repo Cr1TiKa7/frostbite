@@ -96,6 +96,9 @@ pub enum Target {
     /// Whether the title's anisotropic samplers filter at 16x
     /// (`larp_gpu::ask_aniso16`): 0 at its own level, 1 at 16x (default).
     AnisotropicFiltering,
+    /// Whether the ray-traced shadows of lamps get our softer filter
+    /// (`larp_gpu::shader_replace::ask_smooth_shadows`): 0 the console's, 1 ours (default).
+    ShadowSmoothing,
     /// Whether reflections are traced on the full grid at every quality level, as the
     /// title's Ultra does (`apps/larp`, `gi_ultra`): 0 the level's own, 1 the full grid.
     FullReflections,
@@ -189,6 +192,7 @@ impl Target {
             Target::TextureDetail => Some("full"),
             Target::TextureSharpness => Some("sharp"),
             Target::AnisotropicFiltering => Some("on"),
+            Target::ShadowSmoothing => Some("on"),
             Target::FullReflections => Some("off"),
             Target::RawReflections => Some("off"),
             Target::FirstPerson => Some("off"),
@@ -271,6 +275,7 @@ impl Target {
             | Target::TextureDetail
             | Target::TextureSharpness
             | Target::AnisotropicFiltering
+            | Target::ShadowSmoothing
             | Target::FullReflections
             | Target::RawReflections
             | Target::FirstPerson
@@ -700,9 +705,10 @@ impl Setting {
     /// Whether a settings profile carries it. The controller's options are
     /// this PC's own, and older launchers refuse a profile with a key they do
     /// not know. Overlay position and opacity are newly exposed to the
-    /// launcher and stay out of shared profiles until a release reads them.
+    /// launcher and stay out of shared profiles until a release reads them,
+    /// as does the smoothing of lamp shadows.
     pub fn in_profiles(&self) -> bool {
-        !matches!(self.page, Page::Controller) && !matches!(self.key, "panel_position" | "overlay_opacity")
+        !matches!(self.page, Page::Controller) && !matches!(self.key, "panel_position" | "overlay_opacity" | "shadow_smoothing")
     }
 
     /// The default shown for this option: the overlay options share
@@ -1353,6 +1359,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("off", 0.0), c("on", 1.0)],
         when: When::Start("the title's samplers and pipelines are made with it"),
         env: Some("LARP_ANISO_16"),
+    },
+    Setting {
+        key: "shadow_smoothing",
+        page: Page::Picture,
+        label: "Smooth lamp shadows",
+        about: "Softens the grainy edges of ray-traced lamp shadows. Only with Ray-traced local shadows (rt_local_shadows) on Medium or higher. Costs some GPU time.",
+        target: Target::ShadowSmoothing,
+        choices: &[c("off", 0.0), c("on", 1.0)],
+        when: When::Start("the filter's program is chosen once, at start"),
+        env: Some("LARP_SHADOW_SMOOTHING"),
     },
     Setting {
         key: "full_reflections",

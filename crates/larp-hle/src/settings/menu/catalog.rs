@@ -441,6 +441,9 @@ options! {
         "anisotropic_filtering" => row("16x anisotropic filtering",
             "Keeps roads, floors and walls sharp when seen at a low angle. Off uses the game's own, lower levels. Applies \
              after a restart, which prepares some shaders again."),
+        "shadow_smoothing" => row("Smooth lamp shadows",
+            "Softens the grainy edges of ray-traced lamp shadows. Only works with Ray-traced local shadows on Medium or \
+             higher. Costs some FPS. Applies after a restart."),
         "full_reflections" => row("Full-detail reflections",
             "Reflections in water and glass look sharper. Costs some FPS. Applies after a restart."),
         "draw_scale" => row("Draw distance",

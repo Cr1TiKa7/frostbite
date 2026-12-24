@@ -2307,4 +2307,7 @@ export default {
   "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "Wyłącz, aby ją ukryć. Przycisk Graj pozostaje na pasku u dołu pozostałych stron.",
   "Clear New tags on exit": "Usuwaj oznaczenia przy zamykaniu",
   "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "Nowe i Zmienione oznaczają opcje dodane lub zmienione przez aktualizację. Wyłącz, aby zachować oznaczenia.",
+  "Smooth lamp shadows": "Gładkie cienie lamp",
+  "Softens the grainy edges of ray-traced lamp shadows. Costs some FPS.": "Wygładza ziarniste krawędzie cieni lamp z ray tracingiem. Kosztuje kilka FPS.",
+  "Needs {0} on {1} or higher.": "Wymaga opcji {0} na poziomie {1} lub wyższym.",
 } satisfies Record<string, string>

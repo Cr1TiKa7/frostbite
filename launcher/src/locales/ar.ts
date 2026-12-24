@@ -2307,4 +2307,7 @@ export default {
   "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "أوقفه لإخفائها. يبقى زر اللعب في الشريط أسفل الصفحات الأخرى.",
   "Clear New tags on exit": "مسح العلامات عند الخروج",
   "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "تشير علامتا «جديد» و«محدَّث» إلى خيارات أضافها تحديث أو غيّرها. أوقفه للاحتفاظ بالعلامات.",
+  "Smooth lamp shadows": "ظلال مصابيح ناعمة",
+  "Softens the grainy edges of ray-traced lamp shadows. Costs some FPS.": "ينعّم الحواف المحبّبة لظلال المصابيح بتتبع الأشعة. يكلّف بعض الإطارات في الثانية.",
+  "Needs {0} on {1} or higher.": "يتطلب ضبط {0} على {1} أو أعلى.",
 } satisfies Record<string, string>

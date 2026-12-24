@@ -1523,6 +1523,70 @@ fn overlay_environment_overrides_are_fixed_and_leave_the_file_alone() {
 }
 
 #[test]
+fn another_upscaler_waits_for_enter() {
+    if !isolated(&[]) { return }
+    let mut s = menu_with_options();
+    s.path = std::env::temp_dir().join(format!("larp-upscaler-enter-{}.ini", std::process::id()));
+    let text = "[picture]\nupscaler = dlss\n";
+    std::fs::write(&s.path, text).unwrap();
+    s.file = file::File::parse(text);
+    s.opts = crate::settings::options(&s.path, &s.file);
+    s.opts.iter_mut().for_each(|opt| opt.env = None);
+    let item = Item::Option("upscaler");
+    let saved = |s: &State| std::fs::read_to_string(&s.path).unwrap();
+    let row = |s: &State| {
+        let v = s.menu.shown.as_ref().unwrap();
+        let Row::Setting(row) = &v.rows[v.selected] else { panic!() };
+        let Control::Stepper { value, .. } = &row.control else { panic!("{:?}", row.control) };
+        (value.clone(), row.tag.as_ref().map(|t| t.text.clone()), v.rows.len())
+    };
+    select(&mut s, Tab::Graphics, item);
+    let before = row(&s);
+    assert_eq!((before.0.as_str(), &before.1), ("DLSS", &None));
+
+    // An arrow only shows the choice, however long it stays there.
+    press(&mut s, RIGHT);
+    assert_eq!(row(&s), ("FSR".into(), Some("Not applied".into()), before.2), "and no other row changes");
+    let status = s.menu.shown.as_ref().unwrap().status.as_ref().unwrap().text.clone();
+    assert!(status.contains("Enter") && status.ends_with("switch to FSR."), "{status}");
+    let later = Instant::now() + Duration::from_secs(60);
+    input::poll_at(&mut s, 0, false, &[], later);
+    assert_eq!(saved(&s), text);
+
+    // Back at the choice in use there is nothing to confirm.
+    press(&mut s, LEFT);
+    assert!(s.menu.pending.is_none());
+    assert_eq!(row(&s), before);
+
+    // Going on, to another row, page or out of the menu, drops it.
+    for leave in [DOWN, NEXT_PAGE, BACK, TOGGLE] {
+        press(&mut s, RIGHT);
+        assert!(s.menu.unconfirmed().is_some());
+        let now = Instant::now();
+        input::poll_at(&mut s, leave, true, &[], now);
+        input::poll_at(&mut s, 0, false, &[], now);
+        assert!(s.menu.pending.is_none(), "{leave:#x}");
+        assert_eq!(saved(&s), text, "{leave:#x}");
+        s.menu.open = true;
+        select(&mut s, Tab::Graphics, item);
+        assert_eq!(row(&s).0, "DLSS");
+    }
+
+    press(&mut s, RIGHT);
+    press(&mut s, CONFIRM);
+    assert!(saved(&s).contains("upscaler = fsr"));
+    assert!(s.menu.pending.is_none());
+    assert_ne!(row(&s).1.as_deref(), Some("Not applied"));
+    // Enter with nothing to confirm does nothing, and other settings still go by themselves.
+    press(&mut s, CONFIRM);
+    assert!(saved(&s).contains("upscaler = fsr"));
+    select(&mut s, Tab::Graphics, Item::Option("upscaler_mode"));
+    press(&mut s, RIGHT);
+    assert!(s.menu.unconfirmed().is_none() && s.menu.pending.as_ref().unwrap().due.is_some());
+    std::fs::remove_file(&s.path).unwrap();
+}
+
+#[test]
 fn raw_reflections_lock_dlss_and_ray_reconstruction_and_nothing_else_turns_them_off() {
     if !isolated(&[]) { return }
     use larp_gpu::rrraw::{ArmReport, TitleMode, arm, running};

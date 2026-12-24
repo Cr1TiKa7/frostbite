@@ -375,7 +375,7 @@ test('N14 a delayed background scan cannot reinstate an obsolete setup failure',
 
 test('a default saved under its own name does not count as changed', () => {
   const s = fixture()
-  for (const [key, same, other] of [['texture_sharpness', 'sharp', 'soft'], ['anisotropic_filtering', 'on', 'off']]) {
+  for (const [key, same, other] of [['texture_sharpness', 'sharp', 'soft'], ['anisotropic_filtering', 'on', 'off'], ['shadow_smoothing', 'on', 'off']]) {
     for (const [value, modified] of [['default', false], [same, false], [other, true]]) {
       s.values[key] = value
       assert.equal(s.isTitleModified(key), modified, key + ' ' + value)

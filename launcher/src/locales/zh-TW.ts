@@ -2532,4 +2532,7 @@ export default {
   "Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.": "關閉後隱藏此頁面。其他頁面底部列中的「啟動遊戲」按鈕仍會保留。",
   "Clear New tags on exit": "結束時清除標記",
   "New and Updated mark options that an update added or changed. Turn off to keep the marks.": "「新增」和「已更新」標示更新所加入或變更的選項。關閉後保留標記。",
+  "Smooth lamp shadows": "平滑燈光陰影",
+  "Softens the grainy edges of ray-traced lamp shadows. Costs some FPS.": "柔化光線追蹤燈光陰影的顆粒狀邊緣。會損失少量 FPS。",
+  "Needs {0} on {1} or higher.": "需要將「{0}」設為「{1}」或更高。",
 } satisfies Record<string, string>

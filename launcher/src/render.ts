@@ -319,6 +319,9 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
   if (key === 'allowTearing' && state.config.launch.vsync) {
     return { disabled: true, offHint: t('No effect while VSync is on. Turn off VSync to use it.') }
   }
+  if (key === 'shadow_smoothing' && ['default', 'low'].includes(settingValue('rt_local_shadows'))) {
+    return { disabled: true, offHint: t('Needs {0} on {1} or higher.', t('Ray-traced local shadows'), t('Medium')) }
+  }
   if (key === 'first_person_fov' && settingValue('first_person') !== 'on') {
     return { disabled: true, offHint: t('Turn on {0} first.', t('First-person view')) }
   }

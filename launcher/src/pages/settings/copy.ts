@@ -90,6 +90,11 @@ export const settingCopy: Record<string, SettingCopy> = {
     label: '16x anisotropic filtering',
     description: 'Keeps roads, floors and walls sharp when seen at a low angle. Off uses the game’s own, lower levels. After a change, the next start prepares some shaders again.',
   },
+  shadow_smoothing: {
+    label: 'Smooth lamp shadows',
+    description: 'Softens the grainy edges of ray-traced lamp shadows. Costs some FPS.',
+    impact: { GPU: 1 },
+  },
   full_reflections: {
     label: 'Full-detail reflections',
     description: 'Reflections in water and glass look sharper. Costs some FPS.',

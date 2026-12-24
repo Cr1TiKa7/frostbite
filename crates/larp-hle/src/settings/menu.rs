@@ -100,7 +100,8 @@ struct Pending {
     item: Item,
     // Always the underlying choice, even if its place in the list changes.
     index: usize,
-    due: Instant,
+    /// Saved by itself then. None waits for Enter ([`change::confirmed`]).
+    due: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -145,6 +146,11 @@ impl Menu {
 
     fn shown_index(&self, item: Item) -> Option<usize> {
         self.pending.as_ref().filter(|p| p.item == item).map(|p| p.index)
+    }
+
+    /// The choice only shown so far: it is not saved before the player confirms it.
+    fn unconfirmed(&self) -> Option<Item> {
+        self.pending.as_ref().filter(|p| p.due.is_none()).map(|p| p.item)
     }
 
     fn report(&mut self, result: Result<(), String>, success: &str) {
