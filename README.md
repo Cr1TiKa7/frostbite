@@ -3,7 +3,7 @@
 A modified version of [VODKA](https://git.gtahub.st/skuza/vodka) 0.9.2. This version is **0.9.2-fix 1.2.3**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
 
 > [!IMPORTANT]
-> **Nobody has played this version yet.** It was checked by automated tests and by reading the code only. Back up your saves before you try it, and see [Good to know](#good-to-know).
+> **Tested on one PC only**, with an RTX 4070 SUPER. Other graphics cards, Linux and most settings were checked by automated tests and by reading the code only. Back up your saves before you try it, and see [Good to know](#good-to-know).
 
 **[Download](https://git.gtahub.st/ClemEsBot1/vodka/releases)** · **[Report a problem](https://git.gtahub.st/ClemEsBot1/vodka/issues)** · **[Guide to settings, HDR, mods and Linux](https://git.gtahub.st/ClemEsBot1/vodka/src/branch/main/docs/vodka-guide.md)**
 
@@ -22,7 +22,7 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 - Resting command lists no longer hold on to upload buffers. ([#63](https://git.gtahub.st/skuza/vodka/pulls/63), `@Ibn_batutta`)
 - Upload memory that nobody uses is given back even while the game is busy, and sooner when the PC is short of memory. ([#48](https://git.gtahub.st/skuza/vodka/pulls/48), `@Ibn_batutta`)
 - When the PC is short of memory, streaming blocks that a late read was still using are freed too. ([#41](https://git.gtahub.st/skuza/vodka/pulls/41), `@Ibn_batutta`)
-- With less than 6 GB of RAM free, empty parts of the game's memory leave RAM first. In one session about 2.4 GB of RAM held nothing but zeros. Nothing is thrown away, and with enough free RAM nothing changes. (this fork)
+- With less than 6 GB of RAM free, empty parts of the game's memory leave RAM first. That was about 180 MB in one session, and more with a mod that reads all of the game's memory. Nothing is thrown away, and with enough free RAM nothing changes. (this fork)
 - Two memory blocks for copies between the PC and the card start at 32 MB instead of 128 MB each. (this fork)
 - Looking for changed data in a memory page needs less temporary memory. ([#47](https://git.gtahub.st/skuza/vodka/pulls/47), `@Ibn_batutta`)
 - Ray tracing work memory that was just freed under pressure no longer fills up again with old buffers. ([#44](https://git.gtahub.st/skuza/vodka/pulls/44), `@Ibn_batutta`)
