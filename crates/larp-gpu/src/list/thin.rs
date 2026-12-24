@@ -1386,6 +1386,11 @@ pub(crate) struct DetileQueued {
 }
 
 impl DetileQueued {
+    #[cfg(test)]
+    pub(crate) fn pending_for_test() -> Option<usize> {
+        stream_enabled().then(|| stream().detiles.load(Acquire))
+    }
+
     pub(crate) fn new() -> Self {
         let bus = stream();
         if stream_enabled() && matches!(bus.detiles.fetch_add(1, AcqRel), 0 | 3 | 7 | 11 | 23) {

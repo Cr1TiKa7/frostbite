@@ -1804,8 +1804,26 @@ struct WorkQueue<T> {
 }
 
 struct QueueState<T> {
-    jobs: VecDeque<(T, crate::list::DetileQueued)>,
+    jobs: VecDeque<(T, QueuePressure)>,
     closed: bool,
+}
+
+enum QueuePressure {
+    Local { _marker: crate::list::DetileQueued },
+    Loaded(Arc<LoadedJob>),
+}
+
+impl Drop for QueuePressure {
+    fn drop(&mut self) {
+        // A worker pop or queue destruction may beat the first claim.
+        // Leave the snapshot available to its owner in either case.
+        if let Self::Loaded(job) = self
+            && !job.landing.claimed.load(Relaxed)
+            && let Some((_, marker)) = job.cell.lock().unwrap_or_else(|e| e.into_inner()).as_mut()
+        {
+            marker.take();
+        }
+    }
 }
 
 impl<T> WorkQueue<T> {
@@ -1820,14 +1838,27 @@ impl<T> WorkQueue<T> {
     // Producers may hold the handle lock. Never wait for capacity: return
     // the job so mandatory work can run inline after that lock is released.
     fn try_push(&self, job: T) -> Result<(), (Given, T)> {
+        self.try_push_reclaiming(job, |_| false, |_| QueuePressure::Local { _marker: crate::list::DetileQueued::new() })
+    }
+
+    fn try_push_reclaiming(
+        &self,
+        job: T,
+        stale: impl Fn(&T) -> bool,
+        mark: impl FnOnce(&T) -> QueuePressure,
+    ) -> Result<(), (Given, T)> {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if state.closed {
             return Err((Given::Stopped, job));
         }
         if state.jobs.len() >= self.capacity {
-            return Err((Given::Full, job));
+            state.jobs.retain(|(queued, _)| !stale(queued));
+            if state.jobs.len() >= self.capacity {
+                return Err((Given::Full, job));
+            }
         }
-        state.jobs.push_back((job, crate::list::DetileQueued::new()));
+        let marker = mark(&job);
+        state.jobs.push_back((job, marker));
         drop(state);
         self.ready.notify_one();
         Ok(())
@@ -3386,6 +3417,7 @@ struct Landing {
     done: Mutex<bool>,
     woke: Condvar,
     needed: AtomicBool,
+    claimed: AtomicBool,
     #[cfg(test)]
     waited: AtomicBool,
 }
@@ -3617,7 +3649,9 @@ struct LoadedDetile {
 
 struct LoadedJob {
     handle: u64,
-    cell: Mutex<Option<LoadedDetile>>,
+    // A loaded snapshot can leave the queue through the drain or release.
+    // Its pressure marker follows the snapshot until the first claim.
+    cell: Mutex<Option<(LoadedDetile, Option<crate::list::DetileQueued>)>>,
     landing: Arc<Landing>,
 }
 
@@ -3634,14 +3668,19 @@ impl LoadedJob {
     // owns the Arc (even while claimed), so its address cannot be reused.
     fn register(handle: u64, detile: LoadedDetile) -> Arc<Self> {
         let hosted = detile.hosted.clone();
-        let job = Arc::new(Self { handle, landing: detile.landing.clone(), cell: Mutex::new(Some(detile)) });
+        let job = Arc::new(Self { handle, landing: detile.landing.clone(), cell: Mutex::new(Some((detile, None))) });
         PENDING_LOADED.lock().unwrap_or_else(|e| e.into_inner()).insert(Arc::as_ptr(&hosted) as usize, job.clone());
         hosted.set_unlanded(true);
         job
     }
 
     fn claim(&self) -> Option<LoadedDetile> {
-        self.cell.lock().unwrap_or_else(|e| e.into_inner()).take()
+        let (detile, marker) = self.cell.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+        drop(marker);
+        // The cell decides ownership. The queue only needs to know
+        // that it can never hand this snapshot to another worker.
+        self.landing.claimed.store(true, Relaxed);
+        Some(detile)
     }
 
     fn run(&self) {
@@ -3702,6 +3741,25 @@ pub(crate) fn land_needed() {
     }
 }
 
+impl WorkQueue<Arc<LoadedJob>> {
+    fn try_push_loaded(&self, job: Arc<LoadedJob>) -> Result<(), (Given, Arc<LoadedJob>)> {
+        // The drain or handle release can take a detile before its
+        // queue entry reaches a worker. Only sweep a full queue.
+        self.try_push_reclaiming(
+            job,
+            |queued| queued.landing.claimed.load(Relaxed),
+            |job| {
+                // Install only on acceptance. A drain may have claimed the
+                // snapshot before the producer even reached the queue.
+                if let Some((_, marker)) = job.cell.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+                    *marker = Some(crate::list::DetileQueued::new());
+                }
+                QueuePressure::Loaded(job.clone())
+            },
+        )
+    }
+}
+
 fn send_loaded_detile(job: Arc<LoadedJob>) -> Result<(), Arc<LoadedJob>> {
     // Bound small jobs as well as snapshot bytes (STAGED). A full queue
     // returns the original snapshot and Landing for immediate inline work.
@@ -3710,7 +3768,7 @@ fn send_loaded_detile(job: Arc<LoadedJob>) -> Result<(), Arc<LoadedJob>> {
         Workers::start("larp-detile", EARLY_MOST as usize, |job: Arc<LoadedJob>| job.run())
     });
     match workers {
-        Some(workers) => workers.queue.try_push(job).map_err(|(_, job)| job),
+        Some(workers) => workers.queue.try_push_loaded(job).map_err(|(_, job)| job),
         None => Err(job),
     }
 }
@@ -4746,6 +4804,12 @@ mod loaded_tests {
 
     // These tests exercise the actual drain and its shared OPS queue.
     static SERIAL: Mutex<()> = Mutex::new(());
+
+    fn serial() -> std::sync::MutexGuard<'static, ()> {
+        // Let each test report its own failure if a previous test panicked.
+        SERIAL.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     const KEY: [u32; 14] = [3, 0, 0, 0, 64, 0, 64, 0x10001, 28, 1, 0, 1, 0, 0];
 
     // An inert, immortal COM buffer. Only AddRef and Release are used: no
@@ -4856,7 +4920,7 @@ mod loaded_tests {
 
     #[test]
     fn sent_does_not_block_while_mips_write_lock_is_held() {
-        let _serial = SERIAL.lock().unwrap();
+        let _serial = serial();
         let (handle, first) = queued_upload();
         let next = Hosted::for_compaction_test(2);
         let last = Hosted::for_compaction_test(3);
@@ -4900,7 +4964,7 @@ mod loaded_tests {
 
     #[test]
     fn release_cancels_only_its_own_in_flight_exchange() {
-        let _serial = SERIAL.lock().unwrap();
+        let _serial = serial();
         let (old, _) = queued_upload();
         field_names(old, false);
         let (mut r, _, hosted) = fixture();
@@ -4923,7 +4987,7 @@ mod loaded_tests {
 
     #[test]
     fn sent_drain_race_never_strands_notification() {
-        let _serial = SERIAL.lock().unwrap();
+        let _serial = serial();
         let (handle, first) = queued_upload();
         let rounds = 512;
         std::thread::scope(|scope| {
@@ -4980,7 +5044,7 @@ mod loaded_tests {
 
     #[test]
     fn needed_job_is_run_by_the_drain() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         let (job, hosted) = pending(upload);
         needed(&hosted);
         needed(&hosted);
@@ -4993,8 +5057,107 @@ mod loaded_tests {
     }
 
     #[test]
+    fn pressure_ends_on_claim_before_the_worker_pops() {
+        let _guard = serial();
+        let q = WorkQueue::new(3);
+        let (a, ha) = pending(upload);
+        let (b, hb) = pending(upload);
+        let (c, hc) = pending(upload);
+        let count = crate::list::DetileQueued::pending_for_test;
+        let before = count();
+        assert!(q.try_push_loaded(a.clone()).is_ok());
+        assert!(q.try_push_loaded(b.clone()).is_ok());
+        let queued = count();
+        let detile = a.claim().unwrap();
+        let claimed = count();
+        field_names(b.handle, false);
+        assert_removed(&hb);
+        let released = count();
+        // The registry can expose a job before its producer enqueues it.
+        c.run();
+        assert_uploaded(c.handle, &hc);
+        assert!(q.try_push_loaded(c).is_ok());
+        let late = count();
+        run_loaded_detile(a.handle, detile);
+        assert_uploaded(a.handle, &ha);
+        q.close();
+        while let Some(job) = q.pop() {
+            job.run();
+        }
+        assert!(take().is_empty());
+        assert_eq!(queued, before.map(|n| n + 2));
+        assert_eq!(claimed, before.map(|n| n + 1));
+        assert_eq!((released, late, count()), (before, before, before));
+    }
+
+    #[test]
+    fn pop_and_queue_drop_release_pressure_without_claiming() {
+        let _guard = serial();
+        let q = WorkQueue::new(2);
+        let (a, ha) = pending(upload);
+        let (b, hb) = pending(upload);
+        let count = crate::list::DetileQueued::pending_for_test;
+        let before = count();
+        assert!(q.try_push_loaded(a.clone()).is_ok());
+        assert!(q.try_push_loaded(b.clone()).is_ok());
+        let first = q.pop().unwrap();
+        let popped = count();
+        drop(q);
+        let discarded = count();
+        first.run();
+        assert_uploaded(a.handle, &ha);
+        b.run();
+        assert_uploaded(b.handle, &hb);
+        assert_eq!(popped, before.map(|n| n + 1));
+        assert_eq!((discarded, count()), (before, before));
+    }
+
+    #[test]
+    fn full_detile_queue_reclaims_claimed_jobs_in_place() {
+        let _guard = serial();
+        let q = WorkQueue::new(4);
+        let (a, ha) = pending(upload);
+        let (b, hb) = pending(upload);
+        let (c, hc) = pending(upload);
+        let (d, hd) = pending(upload);
+        let (released, hr) = pending(upload);
+        for job in [&a, &b, &released, &c] {
+            assert!(q.try_push_loaded(job.clone()).is_ok());
+        }
+        let (why, returned) = q.try_push_loaded(d.clone()).unwrap_err();
+        assert_eq!(why, Given::Full);
+        assert!(Arc::ptr_eq(&returned, &d));
+
+        // The drain has claimed b but has not published it. Releasing
+        // another handle also takes its snapshot out of the queue.
+        let detile = b.claim().unwrap();
+        field_names(released.handle, false);
+        assert_removed(&hr);
+        if let Err((why, _)) = q.try_push_loaded(returned) {
+            // Leave no pending handles for the next drain test.
+            for job in [&a, &b, &c, &d] {
+                field_names(job.handle, false);
+            }
+            panic!("expected a reclaimed detile slot, got {why:?}");
+        }
+        assert!(hb.unlanded() && take().is_empty());
+        run_loaded_detile(b.handle, detile);
+        assert_uploaded(b.handle, &hb);
+        q.close();
+        for (expected, texture) in [(a, ha), (c, hc), (d, hd)] {
+            let job = q.pop().unwrap();
+            assert!(Arc::ptr_eq(&job, &expected));
+            job.run();
+            assert_uploaded(job.handle, &texture);
+        }
+        assert!(q.pop().is_none());
+        b.run();
+        assert!(take().is_empty());
+    }
+
+    #[test]
     fn claimed_job_bounds_the_drain() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         let (job, hosted) = pending(upload);
         let (resume, hold) = mpsc::channel();
         let (claimed, ready) = mpsc::channel();
@@ -5020,7 +5183,7 @@ mod loaded_tests {
 
     #[test]
     fn claimed_jobs_share_one_drain_deadline() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         let (first, a) = pending(upload);
         let (second, b) = pending(upload);
         let (queued, c) = pending(upload);
@@ -5048,7 +5211,7 @@ mod loaded_tests {
 
     #[test]
     fn pending_cleanup_survives_unwind_and_checks_job_identity() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         let (job, hosted) = pending(upload);
         let detile = job.claim().unwrap();
         assert!(remove_pending(&hosted, &Arc::new(Landing::default())).is_none());
@@ -5064,7 +5227,7 @@ mod loaded_tests {
 
     #[test]
     fn unused_job_is_not_forced() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         let (job, hosted) = pending(upload);
         land_needed();
         assert!(take().is_empty() && hosted.unlanded());
@@ -5075,7 +5238,7 @@ mod loaded_tests {
 
     #[test]
     fn no_upload_is_never_ready() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         let (job, hosted) = pending(|_| None);
         needed(&hosted);
         land_needed();
@@ -5093,7 +5256,7 @@ mod loaded_tests {
 
     #[test]
     fn released_handle_job_is_dropped() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         for claimed in [false, true] {
             let (job, hosted) = pending(upload);
             needed(&hosted);
