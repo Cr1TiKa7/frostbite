@@ -3644,6 +3644,21 @@ impl Drop for State {
 }
 
 impl State {
+    /// At final back-list return keep small allocations for reuse.
+    /// The host list still owns the uploaded buffers. Hand oversized
+    /// storage and the indirect cache to the caller to drop off-lock.
+    #[must_use]
+    pub(crate) fn take_back_buffers(&mut self) -> impl Sized + use<> {
+        let blocks = &mut self.upload_blocks;
+        let oversized = if vec_retained_bytes(blocks) > crate::host::KEEP_BYTES {
+            std::mem::take(blocks)
+        } else {
+            blocks.clear();
+            Vec::new()
+        };
+        (oversized, self.rect_indirect_cache.take().map(|cache| cache.buffer))
+    }
+
     /// The list's submission has run (submissions are waited for): the
     /// dynamic slots its lists and root views took, and what those slots
     /// show, are given back, not kept until the title resets the list.
@@ -17448,6 +17463,47 @@ mod tests {
                 assert!(!b.sized_for(count + 1), "count {count}: another count still builds whole");
             }
         }
+    }
+
+    #[test]
+    fn back_return_keeps_only_small_upload_block_allocations() {
+        let mut state = Box::<State>::default();
+        state.upload_block(0x1000, 256);
+        let small = state.upload_blocks.capacity();
+        crate::list::release_back_for_test(&mut state);
+        assert!(state.upload_blocks.is_empty());
+        assert_eq!(state.upload_blocks.capacity(), small);
+
+        state.upload_blocks.reserve(crate::host::KEEP_BYTES / size_of::<UploadBlock>() + 1);
+        crate::list::release_back_for_test(&mut state);
+        assert_eq!(state.upload_blocks.capacity(), 0);
+    }
+
+    #[test]
+    fn back_return_drops_cached_buffers_after_table_retirement() {
+        let mut state = Box::<State>::default();
+        state.upload_block(0x1000, 256);
+        state.upload_blocks[0].copy = Some((crate::mips::test_buffer(), 0, 0x2000));
+        state.rect_indirect_cache = Some(RectIndirectCache {
+            list_id: 1,
+            epoch: 0,
+            kind: 0,
+            stride: 16,
+            max: 1,
+            arguments: 0x3000,
+            count: None,
+            buffer: crate::mips::test_buffer(),
+            offset: 0,
+            dst_stride: 16,
+        });
+
+        state.tables_done();
+        assert!(state.upload_blocks[0].copy.is_some());
+        assert!(state.rect_indirect_cache.is_some());
+        // Final return may encounter tables already given back.
+        crate::list::release_back_for_test(&mut state);
+        assert!(state.upload_blocks.is_empty());
+        assert!(state.rect_indirect_cache.is_none());
     }
 
     #[test]
