@@ -8861,7 +8861,7 @@ impl State {
         // By host object: a title pipeline released and another made at its
         // address is another host pipeline (the list keeps the old one).
         let token = if compute && crate::rrraw::armed() { self.raw_bind_token(p) } else { crate::rrraw::state::Token::STOCK };
-        let pso = p.bound_pso(token);
+        let (pso, first_bind) = p.bound_pso(token);
         if self.host_pipeline != pso.as_raw() as usize {
             let list_id = list.id();
             if self.kept_list != list_id {
@@ -8873,7 +8873,7 @@ impl State {
             // SAFETY: an open list and a live pipeline. A PSO's first bind is
             // not run on two threads at once (`FirstBind`, #2624).
             let set_pipeline = || {
-                p.first_bind.run(pso.as_raw() as usize, || unsafe { l.SetPipelineState(pso) })
+                first_bind.run(pso.as_raw() as usize, || unsafe { l.SetPipelineState(pso) })
             };
             if let Some(trace) = &p.bind_trace {
                 let (bind, elapsed_us) = if compute {
