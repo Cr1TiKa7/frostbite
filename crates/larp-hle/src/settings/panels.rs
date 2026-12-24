@@ -78,9 +78,16 @@ mod tests {
                 let values: Vec<f64> = def.choices.iter().map(|c| c.value).collect();
                 assert_eq!(
                     values,
-                    [PanelPosition::TopLeft, PanelPosition::TopRight, PanelPosition::BottomLeft, PanelPosition::BottomRight]
+                    [PanelPosition::TopLeft, PanelPosition::TopRight, PanelPosition::BottomLeft, PanelPosition::BottomRight,
+                        PanelPosition::TopCenter, PanelPosition::BottomCenter]
                         .map(|position| position as u32 as f64),
                 );
+                for choice in def.choices {
+                    let roundtrip = PanelPosition::from_index(choice.value as u32);
+                    assert_eq!(roundtrip as u32 as f64, choice.value, "{}", choice.text);
+                }
+                assert_eq!(parse(def, "top-center"), Some(Some(4)));
+                assert_eq!(parse(def, "bottom-center"), Some(Some(5)));
                 assert_eq!(parse(def, "middle"), None);
                 continue;
             }

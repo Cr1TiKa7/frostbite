@@ -1464,7 +1464,8 @@ fn panel_edits_preview_before_save_round_trip_and_reset() {
     let now = Instant::now();
     for (key, action, saved, expected) in [
         ("panel_position", Action::Step(1), "top-right", (TopRight, 100, 80)),
-        ("panel_position", Action::Fraction(1.0), "bottom-right", (BottomRight, 100, 80)),
+        ("panel_position", Action::Fraction(0.8), "top-center", (TopCenter, 100, 80)),
+        ("panel_position", Action::Fraction(1.0), "bottom-center", (BottomCenter, 100, 80)),
         ("menu_scale", Action::Fraction(0.125), "80%", (TopLeft, 80, 80)),
         ("menu_scale", Action::Fraction(1.0), "115%", (TopLeft, 115, 80)),
         ("overlay_opacity", Action::Fraction(0.0), "40%", (TopLeft, 100, 40)),

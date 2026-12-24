@@ -191,7 +191,7 @@ export const settingCopy: Record<string, SettingCopy> = {
   panel_scale: { label: 'Performance overlay size' },
   panel_position: {
     label: 'Performance overlay position',
-    description: 'Choose which corner of the screen shows the performance overlay.',
+    description: 'Choose where on the screen to show the performance overlay.',
   },
   overlay_opacity: {
     label: 'Overlay opacity',

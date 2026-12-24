@@ -845,12 +845,14 @@ const PANEL_SCALES: &[Choice] = &[
     c("150%", 1.50),
     c("200%", 2.0),
 ];
-/// Performance overlay corner; values follow `PanelPosition` in `larp-gpu`.
+/// Performance overlay position; values follow `PanelPosition` in `larp-gpu`.
 const PANEL_POSITIONS: &[Choice] = &[
     c("top-left", 0.0),
     c("top-right", 1.0),
     c("bottom-left", 2.0),
     c("bottom-right", 3.0),
+    c("top-center", 4.0),
+    c("bottom-center", 5.0),
 ];
 /// Opacity of the performance overlay, settings and notices.
 const OVERLAY_OPACITIES: &[Choice] = &[
@@ -1652,7 +1654,7 @@ pub const SETTINGS: &[Setting] = &[
         key: "panel_position",
         page: Page::Picture,
         label: "Performance overlay position",
-        about: "Choose which corner of the screen shows the performance overlay.",
+        about: "Choose where on the screen to show the performance overlay.",
         target: Target::PanelScale,
         choices: PANEL_POSITIONS,
         when: When::Now,
@@ -3170,9 +3172,9 @@ mod tests {
         assert_eq!(position.env, Some("LARP_PANEL_POSITION"));
         assert!(position.label.len() < 32 && lines(position.about, 74) <= 2);
         let texts: Vec<&str> = position.choices.iter().map(|c| c.text).collect();
-        assert_eq!(texts, ["top-left", "top-right", "bottom-left", "bottom-right"]);
+        assert_eq!(texts, ["top-left", "top-right", "bottom-left", "bottom-right", "top-center", "bottom-center"]);
         let values: Vec<f64> = position.choices.iter().map(|c| c.value).collect();
-        assert_eq!(values, [0.0, 1.0, 2.0, 3.0]);
+        assert_eq!(values, [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]);
 
         let opacity = SETTINGS.iter().find(|s| s.key == "overlay_opacity").unwrap();
         assert_eq!(opacity.page, Page::Picture);

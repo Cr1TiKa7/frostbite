@@ -596,13 +596,13 @@ test('Display groups the overlay controls with their saved mode and localizes th
     const added = [
       settingCopy.panel_position.label, friendlyDescriptions.panel_position,
       settingCopy.overlay_opacity.label, friendlyDescriptions.overlay_opacity,
-      'Top left', 'Top right', 'Bottom left', 'Bottom right',
+      'Top left', 'Top right', 'Bottom left', 'Bottom right', 'Top center', 'Bottom center',
     ]
     for (const text of added) {
       assert.ok(catalog[text] && catalog[text] !== text, code + ' ' + text)
       assert.doesNotMatch(catalog[text], /\?/, code + ' corrupted ' + text)
     }
-    assert.equal(new Set(added.slice(-4).map(text => catalog[text])).size, 4, code + ' corners must stay distinct')
+    assert.equal(new Set(added.slice(-6).map(text => catalog[text])).size, 6, code + ' positions must stay distinct')
   }
 })
 

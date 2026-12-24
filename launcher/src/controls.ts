@@ -822,7 +822,7 @@ export const friendlyDescriptions: Record<string, string> = {
   first_person_key: 'Choose Off to free F7 for another action.',
   panel_key: 'Cycle the performance overlay between Off, Simple and Full. Choose Off to disable the shortcut.',
   panel_scale: 'Resize the performance overlay and its text.',
-  panel_position: 'Choose which corner of the screen shows the performance overlay.',
+  panel_position: 'Choose where on the screen to show the performance overlay.',
   overlay_opacity: 'Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid.',
   left_stick_sensitivity: 'Adjusts left stick speed. Below 100% caps movement speed.',
   left_stick_curve: 'Quadratic gives finer precision on small stick movements.',

@@ -554,7 +554,7 @@ mod tests {
         let defs = definitions();
         let position = defs.iter().find(|d| d.key == "panel_position").unwrap();
         assert_eq!(position.default_detail, Some("top-left"));
-        assert_eq!(position.choices, ["top-left", "top-right", "bottom-left", "bottom-right"]);
+        assert_eq!(position.choices, ["top-left", "top-right", "bottom-left", "bottom-right", "top-center", "bottom-center"]);
         assert!(!position.advanced && !position.launch_only);
         let opacity = defs.iter().find(|d| d.key == "overlay_opacity").unwrap();
         assert_eq!(opacity.default_detail, Some("80%"));
