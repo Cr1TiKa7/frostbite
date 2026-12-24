@@ -1382,6 +1382,46 @@ test('all 14 catalogs and English fallback cover the stick messages', async () =
   for (const message of messages) assert.equal(t(message), message)
 })
 
+test('launcher errors and status messages are shown in Simplified Chinese', async () => {
+  const sources = ['main', 'config', 'runtimes', 'updater', 'process/diagnose', 'pcsetup/shaders', 'platform/windows/launch', 'platform/windows/desktop']
+    .map(file => read('../src-tauri/src/' + file + '.rs')).join('\n')
+  await setLanguage('zh-CN', null)
+  for (const message of [
+    'An installation is already in progress',
+    'An operation is already running',
+    'Another installation or update is already in progress',
+    'Choose a console',
+    'Choose a ray tracing mode',
+    'Choose a supported DLSS INT8 mode',
+    'Choose a supported DLSS preset',
+    'Choose a supported game language',
+    'Choose a supported launcher language',
+    'Choose a supported resolution',
+    'Choose at least one runtime file',
+    'Could not determine VODKA install directory',
+    'DirectStorage cache cap is too large',
+    'File exceeds the download limit',
+    'Game Assertion (0x80000003): Corrupted or truncated .rpf archive in your game folder. Re-copy your game files.',
+    'Game Assertion (0x80000003): Missing or corrupted appdata0.rpf. Ensure game_scarlett_master.exe is in the same folder as your .rpf files.',
+    'Mip bias must be a finite number',
+    'Missing file name',
+    'Release is missing SHA256SUMS.txt — cannot verify update integrity',
+    'Release is missing vodka-win64.zip',
+    'Starting vodka.exe',
+    'Stop VODKA before installing an update',
+    'The Windows folder could not be located',
+    'Unknown runtime package',
+    'Unknown theme',
+    'Update archive exceeded size limit',
+    'Update archive exceeds size limit',
+    'shader-replace is already clean.',
+  ]) {
+    assert.ok(sources.includes(JSON.stringify(message)), 'Native message changed: ' + message)
+    assert.match(backendText(message), /\p{Script=Han}/u, message)
+  }
+  await setLanguage('en', null)
+})
+
 test('catalogs cover launcher controls, messages and runtime descriptions', async () => {
   const required = requiredMessages()
   const tokens = text => (text.match(/\{\d+\}|<\/?[a-z]+>/gi) ?? []).sort()
