@@ -3259,16 +3259,18 @@ pub(crate) fn check_fed_cbv_epochs(list: &HostList, shadow: &std::sync::Arc<crat
     assert!(!steady);
 }
 
+#[cfg(all(test, windows))]
+static FED_TEST_HEAP: [u8; 65 * 256] = [0x5a; 65 * 256];
+
 // Publish a real fed heap only in the isolated WARP child. The feed retains
 // its source address for the rest of the process.
 #[cfg(all(test, windows))]
 pub(crate) fn check_fed_cbv_scaling(list: &HostList) {
     use crate::host::{inline_card_barriers, inline_card_copies};
 
-    static HEAP: [u8; 65 * 256] = [0x5a; 65 * 256];
-    let base = HEAP.as_ptr() as usize;
-    let mut shadow = crate::shadow::Shadow::fed_for_test(base as u64, HEAP.len() as u64);
-    crate::heapfeed::cards_own(&[(base + 64 * 256 + 4, base + HEAP.len())]);
+    let base = FED_TEST_HEAP.as_ptr() as usize;
+    let mut shadow = crate::shadow::Shadow::fed_for_test(base as u64, FED_TEST_HEAP.len() as u64);
+    crate::heapfeed::cards_own(&[(base + 64 * 256 + 4, base + FED_TEST_HEAP.len())]);
     assert!(crate::heapfeed::fill(&mut shadow));
 
     let mut state = State::default();
@@ -3297,6 +3299,43 @@ pub(crate) fn check_fed_cbv_scaling(list: &HostList) {
     assert!(!bind(last));
     assert_eq!(inline_card_copies() - copies_before, 1);
     assert_eq!(inline_card_barriers() - barriers_before, 2);
+}
+
+// After [`check_fed_cbv_scaling`], in the heap it published: a view shorter
+// than what the shader reads of it, as a buffer view and as a constant view.
+#[cfg(all(test, windows))]
+pub(crate) fn check_fed_srv_padding(list: &HostList) {
+    use crate::host::inline_card_copies;
+
+    let base = FED_TEST_HEAP.as_ptr() as u64;
+    let mut state = State::default();
+    let mut bind = |address: u64, bytes: bool| {
+        state.prepare_srv_cache(list.refresh_key(), list.indirect_epoch(), 0);
+        let decoded = if bytes {
+            DecodedRecord::Staged(crate::descriptor::Record { i: 1, generation: 1, carried: [0; 5] })
+        } else {
+            DecodedRecord::Constant(address, 64)
+        };
+        let input = ResolvedInput { decoded: Some(decoded), bytes: bytes.then_some((address, 64)) };
+        let mut steady = true;
+        let (gpu, bias) = state.promoted_srv_gpu_with(list, false, 0, 0, 256, Some(input), &mut steady).unwrap();
+        assert_ne!(gpu, crate::shadow::zeros().unwrap());
+        assert_eq!(bias, 0);
+        gpu
+    };
+    for (n, bytes) in [(1, true), (2, false)] {
+        let at = base + n * 256;
+        let copies = inline_card_copies();
+        let first = bind(at, bytes);
+        // From the fed copy ahead of the list, not title memory at submission.
+        assert!(list.table_fill_destinations(at).is_empty());
+        assert_eq!(inline_card_copies(), copies);
+        assert_eq!(bind(at, bytes), first);
+        // A write of this list's is not in that snapshot.
+        list.note_gpu_write(at as usize, 64);
+        assert_ne!(bind(at, bytes), first);
+        assert_eq!(inline_card_copies(), copies + 1);
+    }
 }
 
 /// A root CBV has no descriptor bound. Recycled upload bytes after the
@@ -12388,6 +12427,56 @@ impl State {
         Some(self.cache_srv_snapshot(key, gpu))
     }
 
+    /// The first `copy_len` bytes of a fed-heap view, `key` its title address,
+    /// length and the bytes the shader reads (`need`), with zeros after them.
+    /// The bytes come from where a promoted CBV takes them ([`fed_cbv_copy`]):
+    /// a frame heap may have been reused by submission, so only the transient
+    /// pool is filled from title memory, and what the GPU writes is copied
+    /// where the list stands. With whether a bind may be replayed without
+    /// asking again; None if no snapshot could be made.
+    fn fed_srv_padded(&mut self, list: &HostList, key: (u64, u32, u32), copy_len: u64, need: u64) -> Option<(u64, bool)> {
+        let at = key.0;
+        let (from, bytes) = (at as usize, copy_len as usize);
+        let copy = fed_cbv_copy(
+            crate::heapfeed::touches_cards_own(at, copy_len),
+            || promoted_mirror_source(list, at, copy_len),
+            || crate::regions::in_execute_read(from, bytes),
+        );
+        // A GPU writer must bypass a snapshot from before its write.
+        let kept = if copy == FedCbvCopy::GpuWritten { &self.fed_pad_gpu_cache } else { &self.fed_srv_pad_cache };
+        if let Some(&gpu) = kept.get(&key) {
+            inc_promoted_srv(2);
+            return Some((gpu, copy != FedCbvCopy::GpuWritten));
+        }
+        let shadow = crate::heapfeed::copy_holding(at, copy_len);
+        if let Some(shadow) = shadow {
+            hold_fed_once(&mut self.fed_held, list, shadow, at, copy_len, Who::TableSrv);
+        }
+        let gpu = match (copy, shadow) {
+            (FedCbvCopy::GpuWritten, shadow) => {
+                inc_promoted_srv(11);
+                list.card_srv_padded(shadow?, at, copy_len, need)
+            }
+            (FedCbvCopy::FrameSnapshot, Some(shadow)) => {
+                inc_promoted_srv(11);
+                list.prelude_card_snapshot(shadow, at, copy_len, need)
+            }
+            // (No fed copy yet: the same bytes only title memory has.)
+            (FedCbvCopy::TransientFill, _) | (FedCbvCopy::FrameSnapshot, None) => {
+                let (_, _, gpu, to) = list.scratch_view(need)?;
+                // SAFETY: scratch is mapped for `need` bytes and copy_len <= need.
+                unsafe { std::ptr::write_bytes(to.add(bytes), 0, need as usize - bytes) };
+                list.defer_fill(to, at as *const u8, bytes, crate::host::StepFrom::FillTable);
+                inc_promoted_srv(1);
+                Some(gpu)
+            }
+        }
+        .filter(|&gpu| gpu != 0)?;
+        let kept = if copy == FedCbvCopy::GpuWritten { &mut self.fed_pad_gpu_cache } else { &mut self.fed_srv_pad_cache };
+        kept.insert(key, gpu);
+        Some((gpu, copy != FedCbvCopy::GpuWritten))
+    }
+
     /// Resolves a promoted static constant-offset read-only table buffer SRV
     /// `(table_slot, entry, max_bytes)` to a guaranteed 16-byte-aligned
     /// `(gpu_va, bias)` pair for `Set*RootShaderResourceView`, where `bias`
@@ -12454,6 +12543,13 @@ impl State {
                         0,
                     ));
                 }
+                if crate::heapfeed::copy_holding(address, u64::from(size)).is_some() {
+                    let Some((gpu, steady)) = self.fed_srv_padded(list, (address, size, max_bytes), u64::from(size), need) else {
+                        return Ok(zeros(PromotedNull::Missed));
+                    };
+                    *steady_out &= steady;
+                    return Ok((gpu, 0));
+                }
                 if let Some(shadow) = self.promoted_constant_shadow(list, address, u64::from(size))? {
                     let gpu = list.card_srv_padded(shadow, address, u64::from(size), need).ok_or(UploadUnavailable)?;
                     *steady_out = false;
@@ -12492,37 +12588,11 @@ impl State {
             }
             if crate::heapfeed::holds(at, view_len) {
                 let copy_len = view_len.min(need);
-                let pad_key = (at, len, max_bytes);
-                if !crate::heapfeed::touches_cards_own(at, copy_len) {
-                    if let Some(&sg) = self.fed_srv_pad_cache.get(&pad_key) {
-                        inc_promoted_srv(2);
-                        return Ok((sg, 0));
-                    }
-                    if let Some((_, _, sg, to)) = list.scratch_view(need) {
-                        let copy_len = copy_len as usize;
-                        // SAFETY: scratch is mapped for `need` bytes and copy_len <= need.
-                        unsafe { std::ptr::write_bytes(to.add(copy_len), 0, need as usize - copy_len) };
-                        list.defer_fill(to, at as *const u8, copy_len, crate::host::StepFrom::FillTable);
-                        self.fed_srv_pad_cache.insert(pad_key, sg);
-                        inc_promoted_srv(1);
-                        return Ok((sg, 0));
-                    }
+                let Some((gpu, steady)) = self.fed_srv_padded(list, (at, len, max_bytes), copy_len, need) else {
                     return Ok(zeros(PromotedNull::Missed));
-                }
-                if let Some(&sg) = self.fed_pad_gpu_cache.get(&pad_key) {
-                    inc_promoted_srv(2);
-                    return Ok((sg, 0));
-                }
-                if let Some(copy) = crate::heapfeed::copy_holding(at, copy_len) {
-                    hold_fed_once(&mut self.fed_held, list, copy, at, copy_len, Who::TableSrv);
-                    inc_promoted_srv(11);
-                    let Some(va) = list.card_srv_padded(copy, at, copy_len, need).filter(|&va| va != 0) else {
-                        return Ok(zeros(PromotedNull::Missed));
-                    };
-                    self.fed_pad_gpu_cache.insert(pad_key, va);
-                    return Ok((va, 0));
-                }
-                return Ok(zeros(PromotedNull::Missed));
+                };
+                *steady_out &= steady;
+                return Ok((gpu, 0));
             }
         }
         // Fast path 2: per-list cache keyed by immutable descriptor `(i, generation, max_bytes)`.
