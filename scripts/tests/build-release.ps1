@@ -132,7 +132,9 @@ version = "1.2.3"
     $symbols = "Cs1234Abcd_8larp_hle`0Cs0123456789abcdef_11larp_loader"
     Set-FixtureFile $pdb $symbols
     Set-FixtureFile $runtime $id
-    Set-FixtureFile 'target/launcher/release/larp-launcher.exe' $id
+    $mark = 'VODKA-FIX-RELEASE:v1.2.3-vram.4.5.6;'
+    Set-FixtureFile 'FIX_VERSION' '4.5.6'
+    Set-FixtureFile 'target/launcher/release/larp-launcher.exe' ($id + $mark)
     $native = Join-Path $target 'linux launcher'
     $header = [byte[]]::new(64)
     $header[0] = 127
@@ -180,6 +182,18 @@ version = "1.2.3"
     Assert-PackageFailure 'cannot be used with -SkipBuild' @{ PgoProfdata = (Join-Path $fixture 'dist/valid.profdata') }
     Assert-PackageFailure 'cannot be used with -SkipBuild' @{ Toolchain = 'stable' }
     Remove-Item -LiteralPath (Join-Path $fixture 'dist/valid.profdata')
+
+    # Launchers refuse an update that does not name its release.
+    foreach ($wrong in '', 'VODKA-FIX-RELEASE:v1.2.3-vram.4.5.60;', 'VODKA-FIX-RELEASE:v1.2.4-vram.4.5.6;') {
+        Set-FixtureFile 'target/launcher/release/larp-launcher.exe' ($id + $wrong)
+        Assert-PackageFailure 'does not contain .VODKA-FIX-RELEASE:v1\.2\.3-vram\.4\.5\.6;'
+    }
+    Set-FixtureFile 'target/launcher/release/larp-launcher.exe' ($id + $mark)
+    foreach ($wrong in "4.5.6`n", '4.5', '04.5.6', '') {
+        Set-FixtureFile 'FIX_VERSION' $wrong
+        Assert-PackageFailure 'FIX_VERSION must be three numbers'
+    }
+    Set-FixtureFile 'FIX_VERSION' '4.5.6'
 
     # Exercise an actual native exit code, not a failure to launch a text file.
     $runtimePath = Join-Path $fixture $runtime
@@ -452,14 +466,14 @@ public class ManifestFixture {
     foreach ($leak in "$env:USERPROFILE\.cargo\registry", $env:USERPROFILE.Replace('\', '/'),
         $env:USERPROFILE.Replace('\', '\\').ToUpperInvariant(), "D:\build\$env:USERNAME\vodka", 'D:\Users\Example\.rustup', '/home/example/.cargo') {
         foreach ($encoding in [Text.Encoding]::UTF8, [Text.Encoding]::Unicode) {
-            [IO.File]::WriteAllBytes($launcherPath, [byte[]]([Text.Encoding]::ASCII.GetBytes("$id`0") + $encoding.GetBytes($leak)))
+            [IO.File]::WriteAllBytes($launcherPath, [byte[]]([Text.Encoding]::ASCII.GetBytes("$id$mark`0") + $encoding.GetBytes($leak)))
             Assert-PackageFailure 'zipped vodka-launcher\.exe names a folder'
         }
     }
-    Set-FixtureFile $launcherFile "$id`0vodka\crates`0cargo\registry`0${env:USERNAME}s`0C:\Users\`0home\AppData\Local`0/home/`0/homes/example/"
+    Set-FixtureFile $launcherFile "$id$mark`0vodka\crates`0cargo\registry`0${env:USERNAME}s`0C:\Users\`0home\AppData\Local`0/home/`0/homes/example/"
     Set-FixtureFile 'README.md' 'Packages from /home/example/vodka also work.'
     & $packager -TargetDir $target -SkipBuild -SkipInstaller -SkipManifestCheck
-    Set-FixtureFile $launcherFile $id
+    Set-FixtureFile $launcherFile ($id + $mark)
     [IO.File]::WriteAllBytes($native, [byte[]]($elf + [Text.Encoding]::ASCII.GetBytes("`0/home/example/.cargo")))
     Assert-PackageFailure 'Linux launcher names a folder' @{
         SkipManifestCheck = $true; WithLinux = $true; LinuxLauncher = $native

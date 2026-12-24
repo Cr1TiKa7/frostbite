@@ -1,5 +1,6 @@
 name: Release
 
+# The launcher updates from GTA Hub, not from GitHub: see docs/development/fork-release.md.
 # Builds the package on GitHub. Run it from the Actions tab, after raising
 # FIX_VERSION on main. Without "publish" it only keeps the package as an artifact.
 on:

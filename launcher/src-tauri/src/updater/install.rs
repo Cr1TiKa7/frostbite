@@ -8,6 +8,12 @@ pub(super) struct Package {
     vodka: bool,
 }
 
+impl Package {
+    pub(super) fn launcher(&self) -> Option<&[u8]> {
+        self.launcher.as_deref()
+    }
+}
+
 pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Package> {
     let mut archive = ZipArchive::new(archive_file).context("Opening downloaded ZIP archive")?;
     let mut entries: Vec<(PathBuf, Vec<u8>)> = Vec::new();

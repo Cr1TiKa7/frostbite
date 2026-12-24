@@ -814,6 +814,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
     let shaders = shader_inventory(temp.reopen()?)?;
     let archive = temp.reopen().context("Reopening downloaded update archive")?;
     let package = install::unpack(archive, version)?;
+    history::verify_release(&info.latest_version, package.launcher().context("Release is missing vodka-launcher.exe")?)?;
     drop(temp);
 
     let transaction = begin_file_transaction()?;

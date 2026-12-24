@@ -278,6 +278,18 @@ function Assert-BuildId([string]$Name, [byte[]]$Bytes, [string]$Expected) {
     }
 }
 
+# The launcher refuses an update whose package does not name the release it was
+# published as (launcher/src-tauri/src/updater/history.rs, RELEASE_MARK).
+function Assert-ReleaseMark([byte[]]$Bytes, [string]$Version) {
+    $file = Join-Path $repo 'FIX_VERSION'
+    $fix = if ([IO.File]::Exists($file)) { [IO.File]::ReadAllText($file) } else { '' }
+    if ($fix -cnotmatch '\A(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\z') { throw 'FIX_VERSION must be three numbers without a line break.' }
+    $mark = "VODKA-FIX-RELEASE:v$Version-vram.$fix;"
+    if (-not [Text.Encoding]::GetEncoding(28591).GetString($Bytes).Contains($mark)) {
+        throw "vodka-launcher.exe does not contain '$mark'. Launchers would refuse this update."
+    }
+}
+
 # Panic messages and debug lines hold the path of every source file. These flags
 # name the build's folders instead of this PC's. The longest match has to win, and
 # rustc takes the last one. MSVC builds already name the PDB without its folder.
@@ -519,6 +531,7 @@ if (-not $SkipManifestCheck) {
     }
 }
 Assert-BuildId 'vodka-launcher.exe' ([IO.File]::ReadAllBytes($launcherExe)) $buildId
+Assert-ReleaseMark ([IO.File]::ReadAllBytes($launcherExe)) $version
 
 # build.rs writes shader output below the checkout, independent of CARGO_TARGET_DIR.
 $shaderSource = Join-Path $repo 'shaders\replace'

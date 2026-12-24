@@ -1,7 +1,7 @@
 # The original VODKA guide
 
 > This is the original VODKA guide to settings, HDR, mods, Linux and building. Its performance figures were measured by the original project, not with this fork.\
-> What this fork changes is in the [README](../README.md). Its launcher updates from, and goes back to, this fork's own releases only, from 1.2.0 onward. They are also on [its releases page](https://git.gtahub.st/ClemEsBot1/vodka/releases).
+> What this fork changes is in the [README](../README.md). Its launcher updates from, and goes back to, this fork's own releases only, from 1.2.1 onward. They are also on [its releases page](https://git.gtahub.st/ClemEsBot1/vodka/releases).
 
 **[🌐 vodka.build](https://vodka.build/)** · **[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**
 
@@ -61,7 +61,7 @@ If the launcher reports a missing Microsoft Edge WebView2 Runtime, install or re
 
 To watch the opening videos, turn off **Settings → Game → Skip intro videos** before starting the game.
 
-**Go back to an older version** in **Settings → Launcher → Version → Other versions**. Select an eligible stable release from v0.4.15 onward, then confirm **Install and restart**. This changes the VODKA launcher and runtime together. Game files, saves and caches stay in place. Older launchers may ignore newer settings, so keep a copy of custom settings and shaders. Use **Check for updates** to return to the latest release.
+**Go back to an older version** in **Settings → Launcher → Version → Other versions**. Select a release of this fork from 0.9.2-fix 1.2.1 onward, then confirm **Install and restart**. This changes the VODKA launcher and runtime together. Game files, saves and caches stay in place. Older launchers may ignore newer settings, so keep a copy of custom settings and shaders. Use **Check for updates** to return to the latest release.
 
 ### In-game settings and performance
 

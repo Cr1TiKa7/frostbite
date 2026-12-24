@@ -180,7 +180,7 @@ You need a working VODKA folder. If you have none, follow the [quick start in th
 4. Extract the ZIP over your VODKA folder and replace the files. Your runtimes and mods stay in place.
 5. Start `vodka-launcher.exe` from that folder. It should show **0.9.2-fix 1.2.1**.
 
-From 1.2.1 on, the launcher tells you about later versions of this fork and installs them when you choose **Update**. It checks the download against the published checksum and backs up your saves first. **Other versions**, in the menu of the version number, goes back to an older release. Coming from 1.2.0 or earlier, install by hand once.
+From 1.2.1 on, the launcher tells you about later versions of this fork and installs them when you choose **Update**. It checks the download against the published checksum and backs up your saves first. **Other versions**, in the menu of the version number, goes back to an older release, 1.2.1 at the earliest, because the launchers before it cannot update. Coming from 1.2.0 or earlier, install by hand once.
 
 Installing a release of the original by hand replaces this fork's changes.
 
