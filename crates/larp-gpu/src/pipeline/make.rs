@@ -3305,7 +3305,7 @@ fn start(p: &Arc<Pending>, priority: u8) {
     }
 }
 
-/// How many pipeline workers may run concurrently during active gameplay
+/// How many pipeline workers may take any job during active gameplay
 /// (`!bulk_building()`): `(logical / 6).clamp(1, 3)` (MiniXS #501, 2 on 6C/12T),
 /// overrideable via `LARP_IN_WORLD_PIPELINE_WORKERS`.
 fn in_world_worker_cap() -> usize {
@@ -3313,13 +3313,11 @@ fn in_world_worker_cap() -> usize {
     *CAP.get_or_init(|| {
         let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
         let default = (logical / 6).clamp(1, 3);
-        let cap = std::env::var("LARP_IN_WORLD_PIPELINE_WORKERS")
+        std::env::var("LARP_IN_WORLD_PIPELINE_WORKERS")
             .ok()
             .and_then(|s| s.trim().parse::<usize>().ok())
             .map(|n| n.max(1))
-            .unwrap_or(default);
-        tracing::info!(in_world_cap = cap, logical, "host pipeline workers: in-world concurrency cap");
-        cap
+            .unwrap_or(default)
     })
 }
 
@@ -3582,6 +3580,13 @@ struct WorkerPlan {
 }
 
 impl WorkerPlan {
+    /// Workers that may take any job, then the total that may take a
+    /// requested job. Startup-only workers retire before either limit applies.
+    fn in_world_limits(self, started: usize, cap: usize, requested_cap: usize) -> (usize, usize) {
+        let available = started.min(self.steady);
+        (available.min(cap), available.min(requested_cap))
+    }
+
     /// The pool sized once by the RAM free now (`LARP_PIPELINE_RECOVERY=0`).
     fn fitted(self, avail_phys: Option<u64>) -> Self {
         let fit = |n| fit_to_free_ram(n, avail_phys);
@@ -4238,6 +4243,10 @@ fn workers() -> bool {
         // start() cannot enqueue until this OnceLock returns. Use the
         // actual contiguous pool size in case some spawns failed.
         QUEUE.lock().unwrap_or_else(|e| e.into_inner()).finish_spawning(fit, started);
+        let (in_world_cap, requested_cap) =
+            plan.in_world_limits(started, in_world_worker_cap(), in_world_requested_cap());
+        let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
+        tracing::info!(in_world_cap, requested_cap, logical, "host pipeline workers: in-world concurrency cap");
         let pool = Pool { plan, ceiling, started, prebind };
         let warm = WARM_START.lock().unwrap_or_else(|e| e.into_inner()).pool_started(pool);
         if let Some(pool) = warm {
@@ -5044,6 +5053,26 @@ mod tests {
         assert_eq!(queue.push(&p, REQUESTED), Some(true));
         assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &p));
         assert!(queue.pop(0).is_none());
+    }
+
+    #[test]
+    fn reported_limits_follow_retirement_and_requested_only_work() {
+        let plan = |limit| worker_plan(12, Some(31), None, None, limit);
+        // On twelve threads the default and an explicit two both allow
+        // two general workers, but only the former keeps a third for requests.
+        assert_eq!(plan(None).in_world_limits(8, 2, 3), (2, 3));
+        assert_eq!(plan(Some(2)).in_world_limits(8, 2, 3), (2, 2));
+        for plan in [plan(None), plan(Some(2)), plan(Some(12))] {
+            for started in 0..=plan.spawn {
+                let (cap, requested) = plan.in_world_limits(started, 2, 3);
+                for worker in 0..plan.spawn {
+                    let live = worker < started && !leaves(worker, plan.steady, false);
+                    let work = Work::for_worker(worker, 2, 3, false);
+                    assert_eq!(worker < cap, live && work == Work::Any);
+                    assert_eq!(worker < requested, live && work != Work::Parked);
+                }
+            }
+        }
     }
 
     #[test]

@@ -312,6 +312,8 @@ Each hitch report shows the time and volume of data copied from the game's memor
 
 `dlssfg_ms` measures the frame thread's call into the frame generation path. `fg_lock_ms` measures waits for presenter state, `fg_submit_ms` measures elapsed time submitting VODKA's frame generation lists and signalling their fence, and `fg_present_ms` includes both the wait for the built-in presenter's present lock and the swap chain call. The pacer can submit and present on another thread, so these times can overlap or exceed `dlssfg_ms`. Submission can also overlap `residency_ms`. The three `fg_*` fields stay zero with XeSS frame generation. None of these timings measures GPU execution or scanout. The normal presentation path still reports `present_ms`.
 
+The `host pipeline workers: in-world concurrency cap` line shows two limits after startup. `in_world_cap` counts workers eligible for any job. `requested_cap` includes those same workers plus any reserved for pipelines the game requests. For example, `2` and `3` allow up to three workers in total. Setting `LARP_IN_WORLD_PIPELINE_WORKERS=2` in that case leaves two for both limits.
+
 Optional environment variables for troubleshooting are listed below. Restart the game after changing one.
 
 | Variable | Effect |
