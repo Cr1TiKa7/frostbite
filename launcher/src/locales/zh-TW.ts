@@ -2514,4 +2514,7 @@ export default {
   "Bottom right": "右下",
   "Top center": "中上",
   "Bottom center": "中下",
+  "{0} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.": "{0}：遊戲記憶體已損毀（堆積損毀，0xC0000374）。請附上 launcher.log 以及對應的當機記錄（如有）。僅憑結束代碼無法判斷是哪個元件損毀了記憶體。",
+  "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the graphics driver version.": "{0}：當機發生在 Direct3D 12 執行階段中（d3d12core.dll+0x{1}，0xC0000005）。請分享 launcher.log 和 crashes.log。請註明顯示卡驅動程式版本。",
+  "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the runner and vkd3d-proton versions.": "{0}：當機發生在 Direct3D 12 執行階段中（d3d12core.dll+0x{1}，0xC0000005）。請分享 launcher.log 和 crashes.log。請註明執行器和 vkd3d-proton 的版本。",
 } satisfies Record<string, string>

@@ -2289,4 +2289,7 @@ export default {
   "Bottom right": "Sağ alt",
   "Top center": "Orta üst",
   "Bottom center": "Orta alt",
+  "{0} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.": "{0}: Oyunun belleği bozuldu (yığın bozulması, 0xC0000374). launcher.log dosyasını ve varsa ilgili çökme kaydını ekleyin. Çıkış kodu tek başına belleği hangi bileşenin bozduğunu göstermez.",
+  "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the graphics driver version.": "{0}: Çökme, Direct3D 12 çalışma zamanında oluştu (d3d12core.dll+0x{1}, 0xC0000005). launcher.log ve crashes.log dosyalarını paylaşın. Grafik sürücüsünün sürümünü belirtin.",
+  "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the runner and vkd3d-proton versions.": "{0}: Çökme, Direct3D 12 çalışma zamanında oluştu (d3d12core.dll+0x{1}, 0xC0000005). launcher.log ve crashes.log dosyalarını paylaşın. Çalıştırıcının ve vkd3d-proton'un sürümlerini belirtin.",
 } satisfies Record<string, string>

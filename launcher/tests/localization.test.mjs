@@ -1553,6 +1553,30 @@ test('Play: the lost drive hint is localized', async () => {
   }
 })
 
+test('heap corruption and D3D12Core messages are localized with the action and the address', async () => {
+  const source = read('../src-tauri/src/process/diagnose.rs')
+  const heap = '{} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.'
+  const d3d12 = '{} stopped on an access violation in d3d12core.dll+0x{offset:x} (0xC0000005). Share launcher.log and crashes.log. {details}'
+  const details = ['Include the graphics driver version.', 'Include the runner and vkd3d-proton versions.']
+  for (const text of [heap, d3d12, ...details]) assert.ok(source.includes(JSON.stringify(text)), 'Native message changed: ' + text)
+  for (const code of languages) {
+    await setLanguage(code, null)
+    for (const kind of ['Play', 'Prepare Shaders']) {
+      for (const [text, ...kept] of [
+        [heap.replace('{}', kind), '0xC0000374', 'launcher.log'],
+        ...details.map(detail => [d3d12.replace('{}', kind).replace('{offset:x}', '1d36be').replace('{details}', detail),
+          '1d36be', '0xC0000005', 'crashes.log']),
+      ]) {
+        const shown = backendText(text)
+        assert.ok([t(kind), ...kept].every(part => shown.includes(part)), code + ' ' + shown)
+        assert.doesNotMatch(shown, /stopped|Include|Share/, code)
+      }
+    }
+  }
+  await setLanguage('en', null)
+  assert.equal(backendText(heap.replace('{}', 'Play')), heap.replace('{}', 'Play'))
+})
+
 test('Play: the damaged archive hint is localized', async () => {
   const hint = 'One of the game\'s .rpf archives contains damaged data. Look for "request failed" in launcher.log, replace the archive named there with an intact copy and check the storage drive.'
   assert.ok(read('../src-tauri/src/process/evidence.rs').includes(JSON.stringify(hint)), 'Native damaged archive hint changed')
