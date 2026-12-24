@@ -2392,6 +2392,20 @@ fn wake_on(work: &Condvar, wake_count: usize) {
     }
 }
 
+// Immediate submissions time the batch from close. Submit-ahead starts
+// timing on the finishing thread, after the title thread closed the lists.
+fn submission_trace_us(
+    includes_close: bool,
+    total: u64,
+    closed: u64,
+    inline: u64,
+    sleep: u64,
+) -> (u64, Option<u64>, u64) {
+    let (in_window, earlier) = if includes_close { (closed, None) } else { (0, Some(closed)) };
+    let other = total.saturating_sub(in_window).saturating_sub(inline).saturating_sub(sleep);
+    (in_window, earlier, other)
+}
+
 /// Optional per-submission wall times. Worker activity can overlap every
 /// interval. This cannot by itself attribute time to the GPU or driver.
 fn trace_us() -> u64 {
@@ -4365,10 +4379,11 @@ impl Batch {
         let total_us = (thin_t0.elapsed().as_micros() as u64).saturating_sub(send_us);
         crate::host::note_hitch_us(crate::host::HITCH_THIN_WAIT, total_us);
         if threshold != 0 && total_us >= threshold {
+            let (closed_us, earlier_close_us, other_us) =
+                submission_trace_us(steal, total_us, closed_us, inline_us, sleep_us);
             tracing::info!(
                 total_us, closed_us, inline_us, sleep_us, inline_lists, waits, incomplete,
-                lists,
-                other_us = total_us.saturating_sub(closed_us + inline_us + sleep_us),
+                lists, other_us, earlier_close_us,
                 tail_boosts = (tail_boosts != 0).then_some(tail_boosts),
                 "deferred lists: submission time on the calling thread"
             );
@@ -5737,6 +5752,14 @@ mod scheduler_tests {
         list.object = Object::new(&THIN_FUNCTIONS);
         list.thin.get_mut().unwrap().recording = Some(recording);
         list
+    }
+
+    #[test]
+    fn submission_trace_only_subtracts_close_inside_the_timed_interval() {
+        assert_eq!(submission_trace_us(true, 9_000, 2_000, 1_000, 4_000), (2_000, None, 2_000));
+        assert_eq!(submission_trace_us(false, 9_000, 2_000, 0, 4_000), (0, Some(2_000), 5_000));
+        assert_eq!(submission_trace_us(false, 9_000, 12_000, 0, 4_000), (0, Some(12_000), 5_000));
+        assert_eq!(submission_trace_us(true, 9_000, 2_000, 3_000, 4_000), (2_000, None, 0));
     }
 
     /// The contract `Ahead` rests on: the title's call is over and its lists
