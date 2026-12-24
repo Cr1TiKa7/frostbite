@@ -51,9 +51,9 @@ jobs:
           if ($LASTEXITCODE -or -not $tag) { throw 'No earlier release' }
           git diff --quiet $tag HEAD -- shaders
           if ($LASTEXITCODE) { throw "shaders/ changed since $tag. Build this release locally." }
-          gh release download $tag -p vodka-win64.zip -p SHA256SUMS.txt -D $env:RUNNER_TEMP
+          gh release download $tag -p vodka-continued-win64.zip -p SHA256SUMS.txt -D $env:RUNNER_TEMP
           if ($LASTEXITCODE) { throw 'Download failed' }
-          $zip = Join-Path $env:RUNNER_TEMP 'vodka-win64.zip'
+          $zip = Join-Path $env:RUNNER_TEMP 'vodka-continued-win64.zip'
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
           if (-not (Select-String -Quiet -SimpleMatch $hash (Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt'))) { throw 'Wrong checksum' }
           Expand-Archive $zip (Join-Path $env:RUNNER_TEMP 'last')
@@ -66,9 +66,9 @@ jobs:
         run: .\scripts\build-release.ps1 -SkipInstaller
       - uses: actions/upload-artifact@v4
         with:
-          name: vodka-win64
+          name: vodka-continued-win64
           path: |
-            dist/vodka-win64.zip
+            dist/vodka-continued-win64.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
@@ -90,7 +90,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: vodka-win64
+          name: vodka-continued-win64
           path: dist
       - name: Publish
         run: |
@@ -101,5 +101,5 @@ jobs:
           tr -d '\r' < dist/SHA256SUMS.txt | (cd dist && sha256sum -c -)
           notes=(--generate-notes)
           if [ -n "$NOTES" ]; then notes=(--notes "$NOTES"); fi
-          gh release create "v$base-vram.$version" dist/vodka-win64.zip dist/SHA256SUMS.txt \
+          gh release create "v$base-vram.$version" dist/vodka-continued-win64.zip dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --title "VODKA $base-fix $version" --latest "${notes[@]}"

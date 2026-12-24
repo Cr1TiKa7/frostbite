@@ -21,11 +21,11 @@ const script = launcherScript(functions.map(n => n.getText().replace(/^export /,
 function fixture() {
   const calls = []
   const config = {
-    launch: {}, paths: { larpExe: '/install/vodka.exe', gameDir: '/game' },
+    launch: {}, paths: { larpExe: '/install/vodka-continued.exe', gameDir: '/game' },
     linux: { runner: 'proton', wine: '', pins: { frame_generation: 'off' } },
   }
   const platform = {
-    updateMode: 'manual', archive: 'vodka-linux-x86_64.tar.gz', profile: false, agility: false,
+    updateMode: 'manual', archive: 'vodka-continued-linux-x86_64.tar.gz', profile: false, agility: false,
     defaultPins: { frame_generation: 'off' }, requiredChecks: ['setup'], runnerChoices: ['proton', 'wine'], actions: ['checkSetup', 'installCompiler'],
     pickers: [['gameDir', 'fileOrDirectory'], ['wine', 'file'], ['proton', 'directory']],
     runtimeDir: '/install', core: config.paths.larpExe, messages: [],
@@ -56,19 +56,19 @@ test('System opens the selected component or root by ID and never asks for a dir
   await s.openRuntimeFolder('dlss')
   await s.openRuntimeFolder('')
   assert.deepEqual(structuredClone(s.calls), [
-    ['open_runtime_folder', { larpExe: '/install/vodka.exe', id: 'dlss' }],
-    ['open_runtime_folder', { larpExe: '/install/vodka.exe', id: null }],
+    ['open_runtime_folder', { larpExe: '/install/vodka-continued.exe', id: 'dlss' }],
+    ['open_runtime_folder', { larpExe: '/install/vodka-continued.exe', id: null }],
   ])
 })
 
 test('manual releases exclude updater calls and Agility even with a stale catalog', async () => {
   const s = fixture()
-  assert.match(s.updateMenu(), /vodka-linux-x86_64\.tar\.gz[^]*data-link="releases"/)
+  assert.match(s.updateMenu(), /vodka-continued-linux-x86_64\.tar\.gz[^]*data-link="releases"/)
   assert.doesNotMatch(s.updateMenu(), /check-update|previous-versions/)
   // Windows files go over the installed folder, so its menu must not say "new folder".
-  s.boot.platform.archive = 'vodka-win64.zip'
+  s.boot.platform.archive = 'vodka-continued-win64.zip'
   assert.match(s.updateMenu(), /data-link="releases"/)
-  assert.doesNotMatch(s.updateMenu(), /vodka-win64|new folder/)
+  assert.doesNotMatch(s.updateMenu(), /vodka-continued-win64|new folder/)
   await s.checkForUpdates(false)
   await s.checkForUpdates(true)
   await s.showPreviousVersions()

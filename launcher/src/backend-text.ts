@@ -82,14 +82,14 @@ export function backendText(source: string): string {
   if (conflict) return t('The selected core differs from this installation. Select {0}.', conflict[1])
   const script = /^Missing or linked launcher script: (.+)$/.exec(source)
   if (script) return t('Missing or linked launcher script: {0}', script[1])
-  const widePack = /^(?:Warning: )?shader-replace matches launcher build (\S+) \(9-bit wide-tile format\)\. The selected vodka\.exe (.+)$/.exec(source)
+  const widePack = /^(?:Warning: )?shader-replace matches launcher build (\S+) \(9-bit wide-tile format\)\. The selected vodka-continued\.exe (.+)$/.exec(source)
   if (widePack) {
     const other = /^is (.+?)\. Mixing tile formats across releases /.exec(widePack[2])
-    if (other) return t('shader-replace uses 9-bit tiles (build {0}). The selected vodka.exe is {1}. Mixing formats causes horizontal shadow striping and broken lighting. Use both from the same release.', widePack[1], other[1])
-    if (widePack[2].startsWith('has no matching release stamp (custom/dev build).')) return t('shader-replace uses 9-bit tiles (build {0}). This custom/dev vodka.exe has no matching stamp. Builds based on v0.8.1 or older cause horizontal shadow striping. If lighting looks wrong, restore the official vodka.exe from this release.', widePack[1])
+    if (other) return t('shader-replace uses 9-bit tiles (build {0}). The selected vodka-continued.exe is {1}. Mixing formats causes horizontal shadow striping and broken lighting. Use both from the same release.', widePack[1], other[1])
+    if (widePack[2].startsWith('has no matching release stamp (custom/dev build).')) return t('shader-replace uses 9-bit tiles (build {0}). This custom/dev vodka-continued.exe has no matching stamp. Builds based on v0.8.1 or older cause horizontal shadow striping. If lighting looks wrong, restore the official vodka-continued.exe from this release.', widePack[1])
   }
-  const incomplete = /^Incomplete bundled shader pack \((\d+) missing\) in (.+)\. This is the shader-replace folder next to the selected vodka\.exe: .*Missing files: (.+)$/.exec(source)
-  if (incomplete) return t('Incomplete bundled shader pack ({0} missing) in {1}. Restore the matching pack or select the new vodka.exe in Settings → Launcher → Folders → VODKA core. Missing files: {2}', incomplete[1], incomplete[2], incomplete[3])
+  const incomplete = /^Incomplete bundled shader pack \((\d+) missing\) in (.+)\. This is the shader-replace folder next to the selected vodka-continued\.exe: .*Missing files: (.+)$/.exec(source)
+  if (incomplete) return t('Incomplete bundled shader pack ({0} missing) in {1}. Restore the matching pack or select the new vodka-continued.exe in Settings → Launcher → Folders → VODKA core. Missing files: {2}', incomplete[1], incomplete[2], incomplete[3])
   const oldShaders = /^(?:Warning: )?The selected shader folder (.+) holds files from an older VODKA release\. This version cannot start with them, and reinstalling does not change the setting\. (.+)$/s.exec(source)
   if (oldShaders) return t('The selected shader folder {0} holds files from an older VODKA release. This version cannot start with them, and reinstalling does not change the setting.', oldShaders[1]) + ' ' + t(oldShaders[2])
   const override = /^The environment variable LARP_SHADER_REPLACE selects the shader folder (.+)\. Remove the variable and restart VODKA to use the bundled shaders\.$/s.exec(source)
@@ -101,9 +101,9 @@ export function backendText(source: string): string {
   const gpu = /^(\d+) adapter\(s\): (.+)\. Guest selection unverified\.$/.exec(source)
   if (gpu) return t('{0} adapter(s): {1}. Guest selection unverified.', gpu[1], gpu[2])
   // The expected directory can contain parentheses and is only shown here.
-  const missingShaders = /^Missing 'shader-replace' folder next to vodka\.exe \((.+)\)\. Extract the full vodka-win64\.zip archive \(including the shader-replace folder\) into one folder, not just the \.exe files\.$/.exec(source)
+  const missingShaders = /^Missing 'shader-replace' folder next to vodka-continued\.exe \((.+)\)\. Extract the full vodka-continued-win64\.zip archive \(including the shader-replace folder\) into one folder, not just the \.exe files\.$/.exec(source)
   if (missingShaders) {
-    return t('Missing shader-replace folder next to vodka.exe. Extract the full vodka-win64.zip archive (including shader-replace) into one folder.') + ' (' + missingShaders[1] + ')'
+    return t('Missing shader-replace folder next to vodka-continued.exe. Extract the full vodka-continued-win64.zip archive (including shader-replace) into one folder.') + ' (' + missingShaders[1] + ')'
   }
   const singleKey = /^([A-Za-z0-9_]+) accepts only one key\. Remove extra bindings before saving\.$/.exec(source)
   if (singleKey) return t('{0}: {1}', singleKey[1], t('Keep only one key for this action.'))

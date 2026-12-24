@@ -8,10 +8,10 @@ fn fixture(root: &Path) -> Config {
     fs::create_dir_all(&game).unwrap();
     fs::create_dir_all(root.join("shader-replace")).unwrap();
     fs::write(game.join(GAME_EXE), "").unwrap();
-    fs::write(root.join("vodka.exe"), "").unwrap();
+    fs::write(root.join("vodka-continued.exe"), "").unwrap();
     Config {
         paths: config::Paths {
-            larp_exe: root.join("vodka.exe"),
+            larp_exe: root.join("vodka-continued.exe"),
             game_dir: game,
             cache_dir: root.join("warm cache"),
             data_dir: root.join("profile"),
@@ -72,7 +72,7 @@ fn play() -> Env {
 }
 
 fn assert_command(child: &Command, root: &Path, args: &[&str], env: Env) {
-    assert_eq!(child.get_program(), root.join("vodka.exe").as_os_str());
+    assert_eq!(child.get_program(), root.join("vodka-continued.exe").as_os_str());
     assert_eq!(child.get_current_dir(), Some(root));
     assert_eq!(
         child
@@ -426,7 +426,7 @@ fn only_an_unsupported_failed_preparation_can_fall_back_and_never_balanced() {
     let console = "error: unexpected argument '--console' found";
     for mode in ["fast", "balanced", "full"] {
         let message = decide(Kind::Shaders, mode, 2, console).unwrap_err().to_string();
-        assert!(message.contains("older release") && message.contains("bundled vodka.exe"));
+        assert!(message.contains("older release") && message.contains("bundled vodka-continued.exe"));
         assert!(message.contains("Settings → Launcher → Folders → VODKA core"));
         assert!(decide(Kind::Shaders, mode, 2, &format!("prepare-shaders: {console}")).is_err());
     }

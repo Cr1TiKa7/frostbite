@@ -144,7 +144,7 @@ pub(crate) fn core_mismatch(selected: &Path) -> Option<CoreMismatch> {
         return None;
     }
     let launcher = std::env::current_exe().ok()?;
-    compare_cores(selected, &launcher.with_file_name("vodka.exe"), env!("VODKA_BUILD_ID"))
+    compare_cores(selected, &launcher.with_file_name("vodka-continued.exe"), env!("VODKA_BUILD_ID"))
 }
 
 fn compare_cores(selected: &Path, sibling: &Path, launcher_build: &'static str) -> Option<CoreMismatch> {
@@ -227,8 +227,8 @@ impl SidecarRepair {
         match self {
             Self::Nothing | Self::Restored(_) => None,
             Self::OtherRuntime(runtime) => Some(format!(
-                ". Missing declarations were not restored because the selected vodka.exe is {} and this launcher is build {}. \
-                 Select vodka.exe and shader-replace from the same release as this launcher.",
+                ". Missing declarations were not restored because the selected vodka-continued.exe is {} and this launcher is build {}. \
+                 Select vodka-continued.exe and shader-replace from the same release as this launcher.",
                 runtime.describe(),
                 env!("VODKA_BUILD_ID"),
             )),
@@ -353,14 +353,14 @@ fn shader_pack_issue(
             let (status, detail) = match runtime {
                 SelectedRuntime::Paired => return None,
                 SelectedRuntime::Unpaired(Some(_)) => (Status::Bad, format!(
-                    "{pack} The selected vodka.exe is {}. Mixing tile formats across releases causes horizontal \
-                     shadow striping and broken lighting. Select vodka.exe and shader-replace from the same release.",
+                    "{pack} The selected vodka-continued.exe is {}. Mixing tile formats across releases causes horizontal \
+                     shadow striping and broken lighting. Select vodka-continued.exe and shader-replace from the same release.",
                     runtime.describe()
                 )),
                 SelectedRuntime::Unpaired(None) => (Status::Warn, format!(
-                    "{pack} The selected vodka.exe has no matching release stamp (custom/dev build). \
+                    "{pack} The selected vodka-continued.exe has no matching release stamp (custom/dev build). \
                      A core based on v0.8.1 or older causes horizontal shadow striping with this pack. \
-                     If shadows or lighting look wrong, restore the official vodka.exe from this release."
+                     If shadows or lighting look wrong, restore the official vodka-continued.exe from this release."
                 )),
             };
             return Some(Check::new("shaders", "Shader replacements", status, detail));
@@ -385,7 +385,7 @@ fn bundled_shader_issue(config: &Config, dir: &Path, launcher_build: &str) -> Op
     })
 }
 
-/// Older shader files are right for an older vodka.exe. A known other release
+/// Older shader files are right for an older vodka-continued.exe. A known other release
 /// is the subject of [`core_mismatch`], so only judge this launcher's own core
 /// and builds without a stamp.
 fn old_custom_shaders(config: &Config, root: &Path, launcher_build: &str) -> Option<Check> {
@@ -1106,7 +1106,7 @@ mod shared_tests {
         remove_sidecars(&bundled);
         let before = listing(&bundled);
         config.paths.shader_replace.clear();
-        config.paths.larp_exe = temp.path().join("vodka.exe");
+        config.paths.larp_exe = temp.path().join("vodka-continued.exe");
         repair_bundled_promoted_sidecars(&config, temp.path());
         assert_eq!(listing(&bundled), before);
         let check = check_shader_replace(&config, temp.path());
@@ -1125,7 +1125,7 @@ mod shared_tests {
         const CURRENT: &str = "926b76cb0a93-20261215054955";
         let temp = tempfile::tempdir().unwrap();
         let selected = temp.path().join("custom.exe");
-        let sibling = temp.path().join("vodka.exe");
+        let sibling = temp.path().join("vodka-continued.exe");
         let stamp = |file: &Path, id: &str| {
             fs::write(file, format!("MZ\0VODKA-BUILD-ID:{id};")).unwrap();
         };
@@ -1139,7 +1139,7 @@ mod shared_tests {
         assert!(check().unwrap().bundled.is_none());
         stamp(&sibling, OLD_RUNTIME);
         assert!(check().unwrap().bundled.is_none());
-        assert!(compare_cores(&sibling, &temp.path().join("./vodka.exe"), CURRENT).unwrap().bundled.is_none());
+        assert!(compare_cores(&sibling, &temp.path().join("./vodka-continued.exe"), CURRENT).unwrap().bundled.is_none());
         stamp(&sibling, CURRENT);
         let offer = check().unwrap();
         assert_eq!(offer.selected, selected);
@@ -1260,14 +1260,14 @@ mod shared_tests {
             }
         }
         let temp = tempfile::tempdir().unwrap();
-        let exe = temp.path().join("vodka.exe");
+        let exe = temp.path().join("vodka-continued.exe");
         for bytes in ["MZ", "MZ\0VODKA-BUILD-ID:dev;"] {
             fs::write(&exe, bytes).unwrap();
             let runtime = SelectedRuntime::of(crate::updater::installed_build_id(&exe), launcher);
             let issue = check(Some(runtime)).unwrap();
             assert_eq!(issue.status, Status::Warn);
             assert!(issue.fix.is_none());
-            for term in [launcher, "custom/dev", "v0.8.1 or older", "horizontal shadow striping", "official vodka.exe"] {
+            for term in [launcher, "custom/dev", "v0.8.1 or older", "horizontal shadow striping", "official vodka-continued.exe"] {
                 assert!(issue.detail.contains(term), "{}", issue.detail);
             }
         }

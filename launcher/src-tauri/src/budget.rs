@@ -293,7 +293,7 @@ mod tests {
         let mut hw = adapter("GeForce RTX 3080", 10.0);
         (hw.display_width, hw.display_height) = (Some(3840), Some(2160));
         let mut config = Config::default();
-        config.paths.larp_exe = dir.path().join("vodka.exe");
+        config.paths.larp_exe = dir.path().join("vodka-continued.exe");
         config.launch.console = "series-x".into();
         for (text, ultrawide, output) in [
             ("res_x = 2176\nres_y = 1224\n", true, "2176x1224"),

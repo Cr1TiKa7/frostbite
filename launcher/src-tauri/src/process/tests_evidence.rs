@@ -508,7 +508,7 @@ fn tile_layout_failure_surfaces_the_repair_instead_of_a_crash_card() {
     #[cfg(windows)]
     use std::os::windows::process::ExitStatusExt;
 
-    let guidance = "Incompatible lighting-tile shaders: restore vodka.exe and shader-replace/ together.";
+    let guidance = "Incompatible lighting-tile shaders: restore vodka-continued.exe and shader-replace/ together.";
     let error = format!("Error: {guidance} Folder path. Affected files: example.compute.dxil");
     for kind in [Kind::Play, Kind::Shaders] {
         let mut report = RunReport {
@@ -566,7 +566,7 @@ fn release_preflight_pairs_the_actual_pack_with_the_selected_core() {
     config.paths.shader_replace.clear();
     config.paths.larp_exe.clear();
     assert!(shader_pack_warning(&config, root, launcher).is_none());
-    config.paths.larp_exe = temp.path().join("vodka.exe");
+    config.paths.larp_exe = temp.path().join("vodka-continued.exe");
     for (stamp, expected) in [
         (launcher, None),
         ("da4549a76632-20261219050901", Some("v0.8.1")),
@@ -653,7 +653,7 @@ fn breakpoint_hints_require_the_actual_game_fault_site() {
 fn crash_record_is_scoped_to_this_process_and_launch() {
     let log = format!(
         "unix time 17, process 42\nlarp: panic on thread \"worker\": os error 1455\n\
-         unix time 19, process 42\nlarp: unhandled exception 0xc000001d at vodka.exe+0x28589f\n{}\
+         unix time 19, process 42\nlarp: unhandled exception 0xc000001d at vodka-continued.exe+0x28589f\n{}\
          unix time 20, process 142\nlarp: host GPU failure: device removed\n",
         "  #1  other.dll+0x1\n".repeat(40)
     );
@@ -667,9 +667,9 @@ fn crash_record_is_scoped_to_this_process_and_launch() {
 #[test]
 fn illegal_instruction_only_reports_a_matching_site() {
     let code = Some(0xC000_001D_u32 as i32);
-    let tail = "larp: unhandled exception 0xc000001d at vodka.exe+0x28589f (code 07 85 e9)";
+    let tail = "larp: unhandled exception 0xc000001d at vodka-continued.exe+0x28589f (code 07 85 e9)";
     let message = diagnose_run(Kind::Play, code, None, tail);
-    assert!(message.contains("illegal instruction (0xC000001D) at vodka.exe+0x28589f"));
+    assert!(message.contains("illegal instruction (0xC000001D) at vodka-continued.exe+0x28589f"));
     assert!(!message.contains("07 85"));
     for invalid in [
         String::new(),
@@ -1225,7 +1225,7 @@ const RTSS_AV: &[&str] = &[
     "  #5  sl.dlss_g.dll+0x4fd25",
     "  #6  sl.dlss_g.dll+0x550ab",
     "  #7  sl.interposer.dll+0x29158",
-    "  #8  vodka.exe+0xd38bef",
+    "  #8  vodka-continued.exe+0xd38bef",
 ];
 
 #[test]
@@ -1348,7 +1348,7 @@ fn rtss_play_advice_preserves_unmapped_site_and_real_codes() {
             assert!(card["exceptionCode"].is_null());
         }
         assert!(card["faultingModule"].is_null() && card["faultingOffset"].is_null());
-        assert!(message.contains("RTSS") && message.contains("vodka.exe"));
+        assert!(message.contains("RTSS") && message.contains("vodka-continued.exe"));
         assert!(
             message.contains("MSI Afterburner") && message.contains("disabling Frame Generation")
         );

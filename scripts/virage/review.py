@@ -139,7 +139,7 @@ def prepare_diff(out, runs, assets):
             counts = " ".join(f"{k}={row[k]}" for k in ("frames", "pending", "dropped_count", "indirect_count"))
             lines.append(f"{stamp.isoformat()} render interval totals {counts}\n")
         (folder / "intervals.log").write_text("".join(lines), encoding="utf-8")
-        exe = next(x for x in p["package"]["files"] if x["path"] == "vodka.exe")
+        exe = next(x for x in p["package"]["files"] if x["path"] == "vodka-continued.exe")
         proof.atomic(folder / "run.json", dict(run_id=p["runId"], build_sha256=exe["sha256"],
                      replacements_sha256=p["package"]["sidecarsSha256"], frames=frames, ready=True,
                      draw_samples=draws, settings=p["settings"], require_interval_totals=True,

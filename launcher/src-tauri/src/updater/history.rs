@@ -2,9 +2,9 @@
 use super::*;
 use serde::de::DeserializeOwned;
 
-// The first release of this fork whose launcher can update. Going back to an
-// earlier one would leave the player without a way forward.
-const FIRST_RELEASE: &str = "0.9.2-vram.1.2.1";
+// The first release under this name. Earlier ones look for updates at an address
+// that is gone and hold programs with other names, so they have to be installed by hand.
+const FIRST_RELEASE: &str = "0.9.2-vram.1.3.0";
 
 /// Says in the launcher's bytes which release it is, for [`verify_release`].
 /// `scripts/build-release.ps1` checks that it is there.
@@ -108,15 +108,22 @@ fn info(release: ReleaseMetadata, requested: Option<&str>) -> Result<UpdateInfo>
         );
         Ok(file)
     };
-    let zip = asset(ASSET_NAME)?;
-    let sums = asset(CHECKSUMS_NAME)?;
-    ensure!(
-        (1..=MAX_RELEASE_ZIP).contains(&zip.size) && (1..=65536).contains(&sums.size),
-        "Invalid release asset size"
-    );
+    let update_available = is_newer(RELEASE_VERSION, tag);
+    // With nothing newer, the files do not matter. The latest release can be one
+    // from before 1.3.0, whose package has another name.
+    let files = if requested.is_none() && !update_available {
+        None
+    } else {
+        let (zip, sums) = (asset(ASSET_NAME)?, asset(CHECKSUMS_NAME)?);
+        ensure!(
+            (1..=MAX_RELEASE_ZIP).contains(&zip.size) && (1..=65536).contains(&sums.size),
+            "Invalid release asset size"
+        );
+        Some((zip, sums))
+    };
     Ok(UpdateInfo {
         current_version: DISPLAY_VERSION.to_owned(),
-        update_available: is_newer(RELEASE_VERSION, tag),
+        update_available,
         latest_version: shown(&tag[1..]),
         release_name: release
             .name
@@ -124,9 +131,9 @@ fn info(release: ReleaseMetadata, requested: Option<&str>) -> Result<UpdateInfo>
             .unwrap_or_else(|| tag.to_owned()),
         release_url,
         notes: release.body.unwrap_or_default(),
-        asset_url: Some(zip.browser_download_url.clone()),
-        asset_size: Some(zip.size),
-        checksums_url: Some(sums.browser_download_url.clone()),
+        asset_url: files.map(|(zip, _)| zip.browser_download_url.clone()),
+        asset_size: files.map(|(zip, _)| zip.size),
+        checksums_url: files.map(|(_, sums)| sums.browser_download_url.clone()),
         source: RELEASE_HOST.to_owned(),
     })
 }
@@ -155,7 +162,8 @@ fn eligible(releases: Vec<ReleaseMetadata>, current: &str) -> Vec<UpdateInfo> {
     let mut versions = std::collections::BTreeMap::new();
     for release in releases {
         if let Ok(version) = older_release(&release.tag_name, current)
-            && let Ok(info) = info(release, None)
+            && let tag = release.tag_name.clone()
+            && let Ok(info) = info(release, Some(&tag))
         {
             versions.entry(version).or_insert(info);
         }
@@ -272,15 +280,16 @@ mod tests {
             "v0.9.2",
             "v0.9.2-fix 1.2.0",
             "v0.9.0-vram.1.1.2",
-            // Its launcher cannot update.
+            // Released under the old name.
             "v0.9.2-vram.1.2.0",
+            "v0.9.2-vram.1.2.3",
             "v999.0.0-vram.1.2.0",
             &format!("v{RELEASE_VERSION}"),
         ] {
             assert!(rollback_version(tag).is_err(), "{tag}");
         }
-        assert!(older_release("v0.9.2-vram.1.2.1", "0.9.2-vram.1.2.2").is_ok());
-        assert!(older_release("v0.9.2-vram.1.2.2", "0.9.2-vram.1.2.2").is_err());
+        assert!(older_release("v0.9.2-vram.1.3.0", "0.9.2-vram.1.3.1").is_ok());
+        assert!(older_release("v0.9.2-vram.1.3.1", "0.9.2-vram.1.3.1").is_err());
     }
 
     #[test]
@@ -304,6 +313,15 @@ mod tests {
         assert!(found(&format!("v{CURRENT_VERSION}-vram.999.0.0")).unwrap());
         assert!(found(&format!("v{later}-vram.0.0.1")).unwrap());
         assert!(is_newer("0.9.2-vram.1.9.0", "v0.9.2-vram.1.10.0"));
+        // The package had another name before 1.3.0. That matters only for a download.
+        let renamed = |tag: &str| {
+            let mut release = fixture(tag);
+            release.assets[0].name = "vodka-win64.zip".into();
+            info(release, None)
+        };
+        let old = renamed("v0.9.2-vram.1.2.3").unwrap();
+        assert!(!old.update_available && old.asset_url.is_none());
+        assert!(renamed(&format!("v{CURRENT_VERSION}-vram.999.0.0")).is_err());
         // The original's own versions are no release of this fork.
         assert!(found("v9.9.9").is_err());
         let next = info(fixture(&format!("v{later}-vram.0.0.1")), None).unwrap();
@@ -326,13 +344,13 @@ mod tests {
     #[test]
     fn history_excludes_incomplete_drafts_and_duplicates_and_sorts_numerically() {
         let mut input: Vec<_> = [
-            "v0.9.2-vram.1.2.1", "v0.9.2-vram.1.9.0", "v0.9.2-vram.1.10.0", "v0.9.2-vram.1.2.1",
-            "v0.9.2-vram.1.2.0", "v0.9.0-vram.1.1.2", "v0.9.2", "v0.4.15", "v0.9.2-vram.2.0.0",
+            "v0.9.2-vram.1.3.0", "v0.9.2-vram.1.9.0", "v0.9.2-vram.1.10.0", "v0.9.2-vram.1.3.0",
+            "v0.9.2-vram.1.2.3", "v0.9.0-vram.1.1.2", "v0.9.2", "v0.4.15", "v0.9.2-vram.2.0.0",
         ]
         .map(|tag| fixture(tag))
         .into();
         let names = |list| eligible(list, "0.9.2-vram.2.0.0").into_iter().map(|i| i.latest_version).collect::<Vec<_>>();
-        assert_eq!(names(std::mem::take(&mut input)), ["0.9.2-fix 1.10.0", "0.9.2-fix 1.9.0", "0.9.2-fix 1.2.1"]);
+        assert_eq!(names(std::mem::take(&mut input)), ["0.9.2-fix 1.10.0", "0.9.2-fix 1.9.0", "0.9.2-fix 1.3.0"]);
         let broken: [fn(&mut ReleaseMetadata); 4] = [
             |r| r.draft = true,
             |r| r.prerelease = true,
@@ -340,7 +358,7 @@ mod tests {
             |r| drop(r.assets.remove(0)),
         ];
         for spoil in broken {
-            let mut release = fixture("v0.9.2-vram.1.2.1");
+            let mut release = fixture("v0.9.2-vram.1.3.0");
             spoil(&mut release);
             assert!(names(vec![release]).is_empty());
         }

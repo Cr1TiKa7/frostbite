@@ -52,6 +52,7 @@ import {
   normalizeHex,
   resolveEffectiveTokens,
 } from './palette'
+import { PageTurn, canScroll, fadeIn } from './page-turn'
 import { changePath, pickPath, refreshReady } from './paths'
 import { scene } from './scene'
 import { refreshSettings, saveConfig, scheduleColorSave } from './persistence'
@@ -643,6 +644,7 @@ function selectTab(destination: string, focus = false): void {
     : destination === 'Benchmark' ? 'Health'
     : next === state.tab ? state.subTab : subTabs[next]?.[0] ?? ''
   if (state.tab !== next || sub !== state.subTab) {
+    const before = primary.indexOf(primaryTab())
     state.subTab = sub
     state.tab = next
     if (state.tab === 'Mods') state.mods = undefined
@@ -650,6 +652,7 @@ function selectTab(destination: string, focus = false): void {
     renderPane()
     const canvas = el('canvas')
     if (canvas) canvas.scrollTop = 0
+    fadePage(primary.indexOf(primaryTab()) - before)
     if (state.tab === 'Settings' || state.tab === 'Play') {
       void refreshSettings()
       // Both show sizes and an estimate for the display and uw-options.ini.
@@ -668,6 +671,37 @@ function selectTab(destination: string, focus = false): void {
     const canvas = el('canvas')
     if (canvas) canvas.scrollTop = 0
   }
+}
+
+/** `moved` is how far the main menu went. The items come from that side. */
+export function fadePage(moved: number): void {
+  const home = el('app-frame')?.dataset.home === 'true'
+  fadeIn([
+    moved ? el('page-title') : null, el('pane'),
+    ...(home ? ['foot-status', 'home-facts'].map(id => el(id)) : []),
+  ], moved < 0 ? -1 : 1)
+}
+
+const pageTurn = new PageTurn()
+
+/** The wheel goes on to the next main page once this one is at its end. */
+function turnPage(event: WheelEvent): void {
+  if (event.defaultPrevented || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey ||
+      !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
+  if (state.editingProfile || state.paletteOpen || document.querySelector('dialog[open], :popover-open')) return
+  const frame = event.currentTarget as Element
+  const delta = event.deltaMode === 0 ? event.deltaY : event.deltaY * 40
+  const scroller = el('settings-scroll') ?? el('canvas')
+  const scrolls = [event.target as Element, scroller].some(node => canScroll(node, frame, delta))
+  const turn = pageTurn.wheel(delta, event.timeStamp, scrolls)
+  if (turn === 'hold') event.preventDefault()
+  if (turn !== 1 && turn !== -1) return
+  const next = primary[primary.indexOf(primaryTab()) + turn]
+  if (!next) return
+  event.preventDefault()
+  selectTab(next)
+  // Going back continues from the end of the page before.
+  if (turn < 0) for (const id of ['canvas', 'settings-scroll']) el(id)?.scrollTo(0, 1e6)
 }
 
 export function redrawFilteredSettings(): void {
@@ -1101,6 +1135,7 @@ function mountShell(): void {
     if ((event as ToggleEvent).newState === 'open' && !state.updateInfo?.updateAvailable) void checkForUpdates(true)
   })
   el('canvas')!.addEventListener('scroll', positionUpdateMenu)
+  el('app-frame')!.addEventListener('wheel', turnPage, { passive: false })
   shellObserver?.disconnect()
   shellObserver = new ResizeObserver(entries => {
     if (entries.some(entry => entry.target !== menu)) fitShell()

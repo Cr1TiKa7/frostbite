@@ -157,11 +157,11 @@ version = "1.2.3"
         ForEach-Object { $_.FullName.Substring($fixture.Length).Replace('\', '/') }
     Set-FixtureFile '.git/info/exclude' (($baseline + '/dist/') -join "`n")
     foreach ($i in 1..7) { Set-FixtureFile "launcher/src-tauri/icons/icon-$i.png" 'draft' }
-    Set-FixtureFile 'dist/VODKA-Setup.exe' 'old installer'
-    Set-FixtureFile 'dist/vodka-win64.zip' 'old zip'
-    Set-FixtureFile 'dist/vodka-win64/README.md' 'old folder'
-    $setup = Join-Path $fixture 'dist\VODKA-Setup.exe'
-    $zip = Join-Path $fixture 'dist\vodka-win64.zip'
+    Set-FixtureFile 'dist/Vodka-Continued-Setup.exe' 'old installer'
+    Set-FixtureFile 'dist/vodka-continued-win64.zip' 'old zip'
+    Set-FixtureFile 'dist/vodka-continued-win64/README.md' 'old folder'
+    $setup = Join-Path $fixture 'dist\Vodka-Continued-Setup.exe'
+    $zip = Join-Path $fixture 'dist\vodka-continued-win64.zip'
     # A missing installer tool must be diagnosed before checking an absent
     # binary, even in a checkout whose name contains wildcard characters.
     $oldNsis = $env:MAKENSIS
@@ -386,7 +386,7 @@ public class ManifestFixture {
         # A successful check with redirected stderr must reach the next gate.
         Set-FixtureFile 'dist/valid-key' 'ok'
         $handle = [IO.File]::Open($setup, 'Open', 'Read', 'None')
-        try { Assert-PackageFailure 'VODKA-Setup\.exe' @{} 2>&1 | Out-Null } finally { $handle.Dispose() }
+        try { Assert-PackageFailure 'Vodka-Continued-Setup\.exe' @{} 2>&1 | Out-Null } finally { $handle.Dispose() }
     } finally {
         Remove-Item -LiteralPath "Env:$sentinel" -ErrorAction SilentlyContinue
         Set-FixtureFile $runtime $id
@@ -398,7 +398,7 @@ public class ManifestFixture {
     }
 
     if ([IO.File]::ReadAllText($zip) -ne 'old zip') { throw 'Published zip with locked installer.' }
-    if ([IO.File]::ReadAllText((Join-Path $fixture 'dist\vodka-win64\README.md')) -ne 'old folder') {
+    if ([IO.File]::ReadAllText((Join-Path $fixture 'dist\vodka-continued-win64\README.md')) -ne 'old folder') {
         throw 'Did not restore the previous folder with locked installer.'
     }
     & {
@@ -429,7 +429,7 @@ public class ManifestFixture {
     }
     if (Test-Path -LiteralPath $setup) { throw 'Stale installer survived.' }
     $sums = [IO.File]::ReadAllText((Join-Path $fixture 'dist\SHA256SUMS.txt')).Trim()
-    if ($sums -ne "$((Get-FileHash -LiteralPath $zip).Hash)  vodka-win64.zip") { throw 'Incorrect sums.' }
+    if ($sums -ne "$((Get-FileHash -LiteralPath $zip).Hash)  vodka-continued-win64.zip") { throw 'Incorrect sums.' }
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
         $reader = [IO.StreamReader]::new($archive.GetEntry('licenses/Archivo-OFL.txt').Open())
@@ -469,7 +469,7 @@ public class ManifestFixture {
         $env:USERPROFILE.Replace('\', '\\').ToUpperInvariant(), "D:\build\$env:USERNAME\vodka", 'D:\Users\Example\.rustup', '/home/example/.cargo') {
         foreach ($encoding in [Text.Encoding]::UTF8, [Text.Encoding]::Unicode) {
             [IO.File]::WriteAllBytes($launcherPath, [byte[]]([Text.Encoding]::ASCII.GetBytes("$id$mark`0") + $encoding.GetBytes($leak)))
-            Assert-PackageFailure 'zipped vodka-launcher\.exe names a folder'
+            Assert-PackageFailure 'zipped vodka-continued-launcher\.exe names a folder'
         }
     }
     Set-FixtureFile $launcherFile "$id$mark`0vodka\crates`0cargo\registry`0${env:USERNAME}s`0C:\Users\`0home\AppData\Local`0/home/`0/homes/example/"
@@ -489,11 +489,11 @@ public class ManifestFixture {
     if ((Get-FileHash -LiteralPath $zip).Hash -ne $published) { throw 'Published a zip that names the user.' }
 
     # An old archive on disk must not join a Windows-only mirror upload.
-    $linuxName = 'vodka-linux-x86_64.tar.gz'
+    $linuxName = 'vodka-continued-linux-x86_64.tar.gz'
     $linuxArchive = Join-Path $fixture "dist\$linuxName"
     Set-FixtureFile "dist/$linuxName" 'old archive'
     $assets = @(& $mirror @mirrorArgs)
-    if (Compare-Object @('vodka-win64.zip', 'SHA256SUMS.txt') $assets) { throw "Unexpected Windows assets: $assets" }
+    if (Compare-Object @('vodka-continued-win64.zip', 'SHA256SUMS.txt') $assets) { throw "Unexpected Windows assets: $assets" }
 
     foreach ($bad in @(
         @{},
@@ -512,14 +512,14 @@ public class ManifestFixture {
     & $packager -TargetDir $target -SkipBuild -SkipInstaller -SkipManifestCheck -WithLinux @linuxBuild
     $sums = @(Get-Content -LiteralPath (Join-Path $fixture 'dist\SHA256SUMS.txt'))
     $expectedSums = @(
-        "$((Get-FileHash -LiteralPath $zip).Hash)  vodka-win64.zip"
+        "$((Get-FileHash -LiteralPath $zip).Hash)  vodka-continued-win64.zip"
         "$((Get-FileHash -LiteralPath $linuxArchive).Hash)  $linuxName"
     )
     if (Compare-Object $expectedSums $sums) { throw "Incorrect combined sums: $sums" }
     $assets = @(& $mirror @mirrorArgs)
-    if (Compare-Object @('vodka-win64.zip', $linuxName, 'SHA256SUMS.txt') $assets) { throw "Unexpected combined assets: $assets" }
+    if (Compare-Object @('vodka-continued-win64.zip', $linuxName, 'SHA256SUMS.txt') $assets) { throw "Unexpected combined assets: $assets" }
     $entries = @(python -B -c "import sys, tarfile; print(*tarfile.open(sys.argv[1]).getnames(), sep='\n')" $linuxArchive)
-    if ($LASTEXITCODE -or 'vodka/vodka-launcher' -notin $entries -or
+    if ($LASTEXITCODE -or 'vodka/vodka-continued-launcher' -notin $entries -or
         'vodka/licenses/Archivo-OFL.txt' -notin $entries -or
         'vodka/licenses/NIS-LICENSE.txt' -notin $entries -or
         @($entries -like '*launcher*').Count -ne 1 -or @($entries -like '*.py').Count -ne 0 -or
@@ -527,10 +527,10 @@ public class ManifestFixture {
         throw "Incorrect Linux archive: $entries"
     }
     [IO.File]::Delete($linuxArchive)
-    Assert-MirrorFailure 'Missing .*vodka-linux-x86_64\.tar\.gz'
+    Assert-MirrorFailure 'Missing .*vodka-continued-linux-x86_64\.tar\.gz'
     # A valid ZIP digest elsewhere in SHA256SUMS.txt must not validate this archive.
     Copy-Item -LiteralPath $zip -Destination $linuxArchive
-    Assert-MirrorFailure 'does not match vodka-linux-x86_64\.tar\.gz'
+    Assert-MirrorFailure 'does not match vodka-continued-linux-x86_64\.tar\.gz'
 
     $odPath = Join-Path $fixture "target/$odName"
     Remove-Item -LiteralPath $odPath
@@ -543,7 +543,7 @@ public class ManifestFixture {
     [IO.File]::SetLastWriteTimeUtc($odPath, [DateTime]::UtcNow.AddDays(-1))
     Assert-PackageFailure 'nvidia-od.*incomplete or stale'
     Set-FixtureFile "target/$odName" ('2' * 32)
-    $extra = 'dist/vodka-win64/shader-replace/nvidia-od/bbbbbbbbbbbbbbbb.compute.dxil'
+    $extra = 'dist/vodka-continued-win64/shader-replace/nvidia-od/bbbbbbbbbbbbbbbb.compute.dxil'
     Set-FixtureFile $extra 'user file'
     Assert-PackageFailure 'Move .*nvidia-od.*bbbbbbbbbbbbbbbb'
     Remove-Item -LiteralPath (Join-Path $fixture $extra)

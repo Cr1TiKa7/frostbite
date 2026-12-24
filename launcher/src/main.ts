@@ -77,7 +77,7 @@ import {
   redrawFilteredSettings,
   renderPane,
   runAction,
-  selectTab, navigate, selectSub,
+  selectTab, navigate, selectSub, fadePage,
   setPaletteOpen,
   startBootSplash,
   syncWindowMaxState,
@@ -162,7 +162,9 @@ function wireEvents(): void {
         cancelRemapCapture()
       } else if (button.dataset.jumpSettings || button.dataset.settingsTab) {
         state.capturingRemap = null
+        const section = state.settingsTab
         selectSettingsSection((button.dataset.jumpSettings || button.dataset.settingsTab) as SettingsTab, selectTab, button.dataset.focusPath)
+        if (state.settingsTab !== section) fadePage(0)
         if (button.hasAttribute('data-show-overrides')) {
           const pins = document.querySelector<HTMLDetailsElement>('.runner-pins')
           if (pins) {

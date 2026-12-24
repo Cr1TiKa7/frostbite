@@ -292,7 +292,7 @@ mod tests {
 
     const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     const NONCE: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
-    const EXE: &str = r"D:\VODKA\vodka.exe";
+    const EXE: &str = r"D:\VODKA\vodka-continued.exe";
 
     #[derive(Default)]
     struct Memory(Vec<(String, Approval)>);

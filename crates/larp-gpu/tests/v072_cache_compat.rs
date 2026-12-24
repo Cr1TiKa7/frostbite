@@ -370,7 +370,7 @@ fn shipped_replacements() {
 // replacement shaders, and the 5 PR #2460 (#1601) shadow-tile tracers with
 // Windows SDK 10.0.26100.0 DXC. Added d4f7cbbbf181e452.pixel.dxil
 // (the concrete road, #4431) with the same DXC. Other files come from
-// the published vodka-win64.zip (SHA-256
+// the published vodka-continued-win64.zip (SHA-256
 // 1409b689d96a380bb0b36298226e581eb538212732ccae8a753325f211e23760).
 const SHA256SUMS: &str = "\
 4acb8c74c1ef58f8ac8c932005b8ff78b2d35c4418c2f721c3e4a527318206ff  002e93a6cc2aa355.compute.dxil

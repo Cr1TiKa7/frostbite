@@ -87,12 +87,12 @@ class Local(Offline):
         self.base.mkdir()
         self.old = self.root / "installed"
         self.zip = distribution(self.root / "dist")
-        shutil.copytree(self.zip.parent / "vodka-win64", self.old)
+        shutil.copytree(self.zip.parent / "vodka-continued-win64", self.old)
         (self.old / "bindings.ini").write_text("custom")
         game = self.root / "game"
         game.mkdir()
         (game / GAME).write_bytes(b"inert")
-        self.paths = dict(larpExe=str(self.old / "vodka.exe"), gameDir=str(game),
+        self.paths = dict(larpExe=str(self.old / "vodka-continued.exe"), gameDir=str(game),
                           cacheDir=str(self.root / "cache"), dataDir=str(self.root / "data"), shaderReplace="")
         self.config = self.base / CONFIG
         self.original = b"\xef\xbb\xbf" + proof.canonical(dict(paths=self.paths, extra=[2**60 + 1, "\u03bb"])) + b"\r\n"
@@ -302,7 +302,7 @@ class Local(Offline):
     def test_restore_identity(self):
         receipt = self.execute(code=0)
         journal = proof.read(receipt)
-        for file in [receipt.parent / BACKUP, self.old / "vodka.exe", self.old / "shader-replace" / SHADOW,
+        for file in [receipt.parent / BACKUP, self.old / "vodka-continued.exe", self.old / "shader-replace" / SHADOW,
                      Path(journal["new"]), self.config]:
             original = file.read_bytes()
             file.write_bytes(original + b"x")
@@ -311,7 +311,7 @@ class Local(Offline):
             self.assertEqual(self.config.read_bytes(), before)
             file.write_bytes(original)
         self.execute(receipt, 0)
-        (self.old / "vodka.exe").unlink()
+        (self.old / "vodka-continued.exe").unlink()
         self.execute(receipt)
 
     def test_interrupted_swap(self):

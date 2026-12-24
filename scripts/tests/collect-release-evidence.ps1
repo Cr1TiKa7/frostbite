@@ -48,7 +48,7 @@ class Collector(Offline):
         dist = self.root / "dist"
         archive = distribution(dist)
         for name in ("README.md", "CHANGELOG.md", "LICENSE"):
-            shutil.copyfile(REPO / name, dist / "vodka-win64" / name)
+            shutil.copyfile(REPO / name, dist / "vodka-continued-win64" / name)
         pack(dist)
         version = tomllib.loads((REPO / "apps/larp/Cargo.toml").read_text("utf-8"))["package"]["version"]
         candidate = inspect_package(archive, f.REV, version, True)
@@ -95,7 +95,7 @@ class Collector(Offline):
             self.assertEqual(env["LARP_FRAME_RATE"], "60")
             self.assertEqual(env["LARP_UPSCALER_SCALE"], scale)
             self.assertEqual(env.get(fallback), "1" if kind == "restart" else None)
-            self.assertEqual(Path(cmd["program"]), root / "candidate/vodka.exe")
+            self.assertEqual(Path(cmd["program"]), root / "candidate/vodka-continued.exe")
             self.assertEqual(Path(cmd["cwd"]), root / "candidate")
             self.assertEqual(Path(env["LARP_SHADER_REPLACE"]), root / "candidate/shader-replace")
             caches.append(env["LARP_CACHE_DIR"])

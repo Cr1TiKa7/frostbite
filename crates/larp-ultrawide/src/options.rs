@@ -252,7 +252,7 @@ fn screen_size() -> Option<(u32, u32)> {
 
 /// The primary monitor's size in pixels, if it is inside the range res_x/res_y accept.
 ///
-/// VODKA: asked per-monitor DPI aware. vodka.exe is not DPI aware at startup, so Windows answered with the size
+/// VODKA: asked per-monitor DPI aware. vodka-continued.exe is not DPI aware at startup, so Windows answered with the size
 /// divided by the display scale (5120x2160 at 150% came back as 3413x1440) and the game was patched to that, then
 /// stretched to the monitor: HUD and text drawn at two thirds of the monitor's resolution.
 #[cfg(windows)]

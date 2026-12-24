@@ -1,4 +1,4 @@
-//! `vodka.exe` carries the VODKA icon.
+//! `vodka-continued.exe` carries the VODKA icon.
 
 #[path = "../build_support/exe_icon.rs"]
 mod exe_icon;

@@ -33,7 +33,7 @@ def uid(n):
 
 def package(root, variant="a"):
     root.mkdir(exist_ok=True)
-    for name in ("vodka.exe", "vodka-launcher.exe", "shader-replace/base.dxil",
+    for name in ("vodka-continued.exe", "vodka-continued-launcher.exe", "shader-replace/base.dxil",
                  "shader-replace/nvidia-od/test.dxil"):
         path = root / name
         path.parent.mkdir(exist_ok=True, parents=True)
@@ -123,7 +123,7 @@ def schedule(root, p, hitches, house_stalls, extra_us):
     events.append(event("finish", "session", start))
     (root / "scenario.jsonl").write_bytes(b"".join(proof.canonical(x) + b"\n" for x in events))
     dll = cmp.LOCK["tools"]["local/tools/virage.dll"]
-    exe = next(f["sha256"] for f in p["package"]["files"] if f["path"] == "vodka.exe")
+    exe = next(f["sha256"] for f in p["package"]["files"] if f["path"] == "vodka-continued.exe")
     env = ["LARP_RAIN_FIX", "LARP_WEATHER"] if name == "vodka-rain-gate" else []
     return dict(schema=2, id=p["runId"], status="complete", track=p["track"], passes=passes,
                 scenario=dict(events=events), summary=summary(all_ticks), save_mode="direct",

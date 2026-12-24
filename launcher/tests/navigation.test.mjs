@@ -56,7 +56,7 @@ function fixture() {
       if (id === 'app-frame') return frame
       return { dataset: {}, querySelector() {}, scrollTo() {}, focus: () => calls.push('focus ' + id), scrollIntoView: () => calls.push('scroll ' + id) }
     },
-    updateChrome() {},
+    updateChrome() {}, fadePage: moved => { state.moved = moved },
     renderProfileControls: () => 'PROFILE BAR',
     refreshPcChecks: async () => calls.push('checks'),
     selectedRuntimes: () => ({ pending: [] }), setupChecks: [], t: (text, ...args) => text.replace(/\{(\d+)\}/g, (_, i) => args[i]),
@@ -170,6 +170,7 @@ test('import shortcut opens Saves without running PC or runtime checks', async (
   const s = fixture()
   s.tab = 'Settings'
   await s.runAction('show-saves')
+  assert.equal(s.moved, 1)
   assert.equal(s.pane.innerHTML, 'saves')
   assert.deepEqual(s.calls, ['saves', 'focus saves-heading', 'scroll saves-heading'])
 })

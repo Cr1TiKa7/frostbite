@@ -45,7 +45,7 @@ fn main() {
     build_id();
 }
 
-/// Gives `vodka.exe` the launcher's icon, for Explorer and the taskbar.
+/// Gives `vodka-continued.exe` the launcher's icon, for Explorer and the taskbar.
 fn icon() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap();
     let from = repo.join("launcher/src-tauri/icons/icon.ico");

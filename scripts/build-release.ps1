@@ -1,25 +1,25 @@
 <#
 .SYNOPSIS
-Builds and packages the portable Windows x64 release (vodka.exe and vodka-launcher.exe).
+Builds and packages the portable Windows x64 release (vodka-continued.exe and vodka-continued-launcher.exe).
 .DESCRIPTION
 Both programs are built from the current checkout with a fresh build ID (commit + time) that is
 compiled into them (apps/larp/build.rs, launcher/src-tauri/build.rs). Before and after zipping,
 the script checks that both executables carry that ID, so an executable left over from an
 earlier build or another target folder can never be packaged (v0.4.14 shipped a stale
-vodka.exe that way). It also refuses a checkout with uncommitted changes, versions that
+vodka-continued.exe that way). It also refuses a checkout with uncommitted changes, versions that
 disagree between the launcher manifests and CHANGELOG.md, and packaged files that name this
 PC's user folder.
 .PARAMETER TargetDir
 Cargo output directory. Defaults to CARGO_TARGET_DIR, then the checkout's target directory.
 The launcher is built into <TargetDir>\launcher.
 .PARAMETER PgoProfdata
-Merged LLVM profile for vodka.exe only. The runtime toolchain needs llvm-tools to verify it.
+Merged LLVM profile for vodka-continued.exe only. The runtime toolchain needs llvm-tools to verify it.
 If present, <profile>.meta.json must match rustc and the larp package version.
 The linked vodka.pdb must share core crate symbols with the profile.
 .PARAMETER AllowSlowToolchain
 Allow rustc 1.98.x for PGO despite the LLVM 22 stall. All compatibility checks still apply.
 .PARAMETER Toolchain
-Optional rustup toolchain for vodka.exe only (for example, stable).
+Optional rustup toolchain for vodka-continued.exe only (for example, stable).
 .PARAMETER SkipBuild
 Packages existing builds. Both must carry a build ID of the current commit, from the same run
 of this script.
@@ -28,7 +28,7 @@ For packaging tests with dummy executables only. Requires -SkipBuild.
 .PARAMETER SkipInstaller
 Builds only portable packages and removes any previous installer from dist.
 .PARAMETER WithLinux
-Also package vodka-linux-x86_64.tar.gz for Wine or Proton using Python 3.10+ on PATH.
+Also package vodka-continued-linux-x86_64.tar.gz for Wine or Proton using Python 3.10+ on PATH.
 Omitting this switch removes any previous Linux archive from dist.
 .PARAMETER LinuxLauncher
 Path to the native x86-64 Tauri launcher from a trusted Linux build of this commit.
@@ -286,7 +286,7 @@ function Assert-ReleaseMark([byte[]]$Bytes, [string]$Version) {
     if ($fix -cnotmatch '\A(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\z') { throw 'FIX_VERSION must be three numbers without a line break.' }
     $mark = "VODKA-FIX-RELEASE:v$Version-vram.$fix;"
     if (-not [Text.Encoding]::GetEncoding(28591).GetString($Bytes).Contains($mark)) {
-        throw "vodka-launcher.exe does not contain '$mark'. Launchers would refuse this update."
+        throw "vodka-continued-launcher.exe does not contain '$mark'. Launchers would refuse this update."
     }
 }
 
@@ -474,7 +474,7 @@ if ($SkipBuild) {
     Invoke-Build $launcherDir $uiEnv { & $pnpm @pnpmArgs install --frozen-lockfile }
     Invoke-Build $launcherDir $uiEnv { & $pnpm @pnpmArgs run build }
 
-    # vodka.exe: fat LTO and one codegen unit, as the published builds are.
+    # vodka-continued.exe: fat LTO and one codegen unit, as the published builds are.
     $selector = @(if ($Toolchain) { "+$Toolchain" })
     $remap = @(Get-PathRemapFlags)
     $flags = @('-C', 'target-cpu=x86-64-v3') + $remap
@@ -516,7 +516,7 @@ if ($SkipBuild) {
     } { cargo build --release --locked }
 }
 
-Assert-BuildId 'vodka.exe' ([IO.File]::ReadAllBytes($exe)) $buildId
+Assert-BuildId 'vodka-continued.exe' ([IO.File]::ReadAllBytes($exe)) $buildId
 if (-not $SkipManifestCheck) {
     $cleanEnv = @{}
     foreach ($variable in Get-ChildItem Env: | Where-Object Name -Like 'LARP_*') {
@@ -526,11 +526,11 @@ if (-not $SkipManifestCheck) {
         $PSNativeCommandUseErrorActionPreference = $false
         & $exe shader-key
         if ($LASTEXITCODE -ne 0) {
-            throw "vodka.exe shader-key failed (exit $LASTEXITCODE). The embedded translation manifest is stale or invalid. Regenerate it with shader-manifest and rebuild vodka.exe before packaging."
+            throw "vodka-continued.exe shader-key failed (exit $LASTEXITCODE). The embedded translation manifest is stale or invalid. Regenerate it with shader-manifest and rebuild vodka-continued.exe before packaging."
         }
     }
 }
-Assert-BuildId 'vodka-launcher.exe' ([IO.File]::ReadAllBytes($launcherExe)) $buildId
+Assert-BuildId 'vodka-continued-launcher.exe' ([IO.File]::ReadAllBytes($launcherExe)) $buildId
 Assert-ReleaseMark ([IO.File]::ReadAllBytes($launcherExe)) $version
 
 # build.rs writes shader output below the checkout, independent of CARGO_TARGET_DIR.
@@ -633,17 +633,17 @@ if ($actualShaderPack -cne $pinnedShaderPack) {
     throw "SHADER_PACK_SHA256 in '$pcsetupPath' ($pinnedShaderPack) disagrees with compiled shader-replace ($actualShaderPack). Update SHADER_PACK_SHA256 before packaging."
 }
 
-$package = 'vodka-win64'
+$package = 'vodka-continued-win64'
 $zipName = "$package.zip"
-$setupName = 'VODKA-Setup.exe'
-$linuxName = 'vodka-linux-x86_64.tar.gz'
+$setupName = 'Vodka-Continued-Setup.exe'
+$linuxName = 'vodka-continued-linux-x86_64.tar.gz'
 $dist = Join-Path $repo 'dist'
 $release = Join-Path $dist $package
 $stage = Join-Path $dist ('.release-' + [guid]::NewGuid().ToString('N') + '.part')
 $payload = Join-Path $stage $package
 $backup = Join-Path $stage 'previous'
 
-$rootFiles = @('vodka.exe', 'vodka-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md')
+$rootFiles = @('vodka-continued.exe', 'vodka-continued-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md')
 $subfolders = @{
     'linux' = '^((setup|run|common)\.sh|README\.md)$'
     'scripts' = '^get-runtimes\.ps1$'
@@ -705,8 +705,8 @@ try {
     foreach ($folder in $subfolders.Keys) {
         New-Item -ItemType Directory -Path (Join-Path $payload $folder) | Out-Null
     }
-    Copy-Item -LiteralPath $exe -Destination (Join-Path $payload 'vodka.exe')
-    Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $payload 'vodka-launcher.exe')
+    Copy-Item -LiteralPath $exe -Destination (Join-Path $payload 'vodka-continued.exe')
+    Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $payload 'vodka-continued-launcher.exe')
     foreach ($name in $copies.Keys) {
         Copy-Item -LiteralPath (Join-Path $repo $copies[$name]) -Destination (Join-Path $payload $name)
     }
@@ -715,13 +715,13 @@ try {
     $notices = Join-Path $payload 'licenses/D3D12MA-NOTICES.txt'
     $archivo = [IO.File]::ReadAllText((Join-Path $payload 'licenses/Archivo-OFL.txt'))
     [IO.File]::AppendAllText($notices, "`r`n`r`nArchivo`r`n`r`n$archivo")
-    # The launcher's typeface is compiled into vodka-launcher.exe.
+    # The launcher's typeface is compiled into vodka-continued-launcher.exe.
     $outfit = [IO.File]::ReadAllText((Join-Path $repo 'launcher\src\fonts\OFL.txt'))
     [IO.File]::AppendAllText($notices, "`r`n`r`nOutfit`r`n`r`n$outfit")
     $nis = [IO.File]::ReadAllText((Join-Path $payload 'licenses/NIS-LICENSE.txt'))
     $nis = $nis -replace '(?m)^// ?', ''
     [IO.File]::AppendAllText($notices, "`r`n`r`nNVIDIA Image Scaling (NIS)`r`n`r`n$nis")
-    # These two are compiled into vodka.exe and ask for their notice with it.
+    # These two are compiled into vodka-continued.exe and ask for their notice with it.
     foreach ($library in 'opus-1.5.2', 'libdeflate-1.27') {
         $text = [IO.File]::ReadAllText((Join-Path $repo "third-party\$library\COPYING"))
         [IO.File]::AppendAllText($notices, "`r`n`r`n$library`r`n`r`n$text")
@@ -736,7 +736,7 @@ try {
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = Join-Path $stage $zipName
-    $entryNames = @('vodka.exe', 'vodka-launcher.exe') + @($copies.Keys) +
+    $entryNames = @('vodka-continued.exe', 'vodka-continued-launcher.exe') + @($copies.Keys) +
         @($shaderFiles.Keys | ForEach-Object { "shader-replace/$_" })
     $archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
     try {
@@ -761,7 +761,7 @@ try {
             $stream = $entries[$name].Open()
             try { $stream.CopyTo($memory) } finally { $stream.Dispose() }
             $bytes = $memory.ToArray()
-            $program = $name -in 'vodka.exe', 'vodka-launcher.exe'
+            $program = $name -in 'vodka-continued.exe', 'vodka-continued-launcher.exe'
             if ($program) { Assert-BuildId "zipped $name" $bytes $buildId }
             Assert-NoUserPath "zipped $name" $bytes -Program:$program
         }

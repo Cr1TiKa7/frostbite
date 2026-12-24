@@ -13,7 +13,7 @@ use layout::Layout;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PerfView {
-    /// The version of the `vodka.exe` that runs.
+    /// The version of the `vodka-continued.exe` that runs.
     pub version: String,
     /// The title's own frames a second, over the last second.
     pub fps: Option<f32>,

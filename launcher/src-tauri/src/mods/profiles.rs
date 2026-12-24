@@ -409,7 +409,7 @@ fn interrupted_switch_requires_explicit_recovery_after_first_or_last_move() -> R
 
         // A newly selected core adds its own folder to the original selection.
         if count == 2 {
-            config.paths.larp_exe = runner.join("vodka.exe");
+            config.paths.larp_exe = runner.join("vodka-continued.exe");
             fs::write(&config.paths.larp_exe, [])?;
         }
         let restored = edit(base, config, Action::Restore)?;

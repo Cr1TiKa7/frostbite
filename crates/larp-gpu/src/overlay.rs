@@ -18,7 +18,7 @@ pub(crate) use places::{hide_alert, hide_corner, hide_top, menu_shown, show_noti
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-/// The version of the running `vodka.exe`, for the panels. Set once at start.
+/// The version of the running `vodka-continued.exe`, for the panels. Set once at start.
 static VERSION: OnceLock<String> = OnceLock::new();
 
 pub fn set_version(version: &str) {

@@ -131,21 +131,21 @@ fn initial_paths_distinguish_working_directory_portable_and_base() {
             assert!(!use_legacy_directory(&install, false));
             fs::create_dir(install.join("cache")).unwrap();
             fs::create_dir(install.join("data")).unwrap();
-            fs::write(install.join("vodka.exe"), "").unwrap();
+            fs::write(install.join("vodka-continued.exe"), "").unwrap();
             fs::write(install.join(GAME_EXE), "").unwrap();
             assert_eq!(initial().game_dir, install);
             assert_eq!(initial().data_dir, install.join("data"));
 
             fs::write(game.join(GAME_EXE), "").unwrap();
             fs::write(game.join("bindings.ini"), "").unwrap();
-            fs::write(game.join("vodka.exe"), "").unwrap();
+            fs::write(game.join("vodka-continued.exe"), "").unwrap();
             fs::create_dir(game.join("data")).unwrap();
             fs::create_dir(game.join("cache")).unwrap();
             assert_eq!(
                 initial(),
                 Paths {
                     game_dir: game.clone(),
-                    larp_exe: install.join("vodka.exe"),
+                    larp_exe: install.join("vodka-continued.exe"),
                     bindings: game.join("bindings.ini"),
                     data_dir: game.join("data"),
                     cache_dir: install.join("cache"),
@@ -211,18 +211,18 @@ fn migration_prefers_legacy_sibling_and_persists_repairs() {
     let old = root.join("old");
     fs::create_dir(&old).unwrap();
     let stamp = format!("MZ\0VODKA-BUILD-ID:{};", env!("VODKA_BUILD_ID"));
-    fs::write(old.join("vodka.exe"), &stamp).unwrap();
-    fs::write(root.join("vodka.exe"), &stamp).unwrap();
+    fs::write(old.join("vodka-continued.exe"), &stamp).unwrap();
+    fs::write(root.join("vodka-continued.exe"), &stamp).unwrap();
     let mut paths = Paths {
         larp_exe: old.join("LARP.EXE"),
         ..Paths::default()
     };
     assert!(config::migrate_core_exe(&mut paths, Some(root)));
-    assert_eq!(paths.larp_exe, old.join("vodka.exe"));
+    assert_eq!(paths.larp_exe, old.join("vodka-continued.exe"));
     assert!(!config::migrate_core_exe(&mut paths, Some(root)));
     paths.larp_exe = old.join("missing.exe");
     assert!(config::migrate_core_exe(&mut paths, Some(root)));
-    assert_eq!(paths.larp_exe, root.join("vodka.exe"));
+    assert_eq!(paths.larp_exe, root.join("vodka-continued.exe"));
 
     for (workers, clamped) in [(0, 0), (1, 5), (5, 5), (6, 6), (7, 7), (8, 8), (99, 8)] {
         fs::write(
@@ -236,7 +236,7 @@ fn migration_prefers_legacy_sibling_and_persists_repairs() {
         )
         .unwrap();
         let loaded = Config::load(root).unwrap();
-        assert_eq!(loaded.paths.larp_exe, old.join("vodka.exe"));
+        assert_eq!(loaded.paths.larp_exe, old.join("vodka-continued.exe"));
         assert_eq!(loaded.language, "auto");
         assert_eq!(loaded.launch.game_language, "auto");
         assert_eq!(loaded.launch.rt, "hardware");
@@ -340,7 +340,7 @@ fn path_picker_contract_validates_type_extension_and_writable_ancestors() {
         GAME_EXE,
         "custom.EXE",
         "larp-launcher.exe",
-        "vodka-launcher.exe",
+        "vodka-continued-launcher.exe",
         "file.INI",
         "file.DLL",
     ] {
@@ -404,7 +404,7 @@ fn path_picker_contract_validates_type_extension_and_writable_ancestors() {
     }
     for name in [
         "larp-launcher.exe",
-        "vodka-launcher.exe",
+        "vodka-continued-launcher.exe",
         "file.INI",
         "missing.exe",
     ] {

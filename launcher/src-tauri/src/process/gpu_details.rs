@@ -90,7 +90,7 @@ mod tests {
     use super::*;
 
     fn switch(launch: &config::LaunchOptions, base: &Path, kind: Kind, user: Option<&str>) -> Option<String> {
-        let mut child = Command::new("vodka.exe");
+        let mut child = Command::new("vodka-continued.exe");
         let on = apply(&mut child, kind, launch, base, user.map(OsStr::new));
         let value = child
             .get_envs()
@@ -145,7 +145,7 @@ mod tests {
         // Full details: the launch itself sets them, but not over a value
         // set by hand.
         let full = |launch: &config::LaunchOptions, user: Option<&str>| {
-            let mut child = Command::new("vodka.exe");
+            let mut child = Command::new("vodka-continued.exe");
             apply_full(&mut child, launch, user.map(OsStr::new));
             child.get_envs().map(|(key, value)| (key.to_owned(), value.map(OsStr::to_owned))).collect::<Vec<_>>()
         };

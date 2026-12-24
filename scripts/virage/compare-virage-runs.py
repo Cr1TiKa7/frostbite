@@ -345,7 +345,7 @@ class Run:
                 and p["toolset"]["recorderSha256"] == digest(LOCK["tools"]), "policy/tool drift")
         build = raw["build"]
         dll = LOCK["tools"]["local/tools/virage.dll"]
-        exe = next(f["sha256"] for f in p["package"]["files"] if f["path"] == "vodka.exe")
+        exe = next(f["sha256"] for f in p["package"]["files"] if f["path"] == "vodka-continued.exe")
         require(build["executable_sha256"] == build.get("victory_sha256", exe) == exe
                 and build["virage_dll_sha256"] == raw["boot_dll_sha256"] == dll, "build mismatch")
         require(raw["frame_source"] == FRAME_SOURCE and raw["save_mode"] == "direct"

@@ -543,7 +543,7 @@ def preflight(args):
     verify_suite(args.suite, args.virage)
     pkg = proof.read(args.inventory)
     proof.verify_package(pkg, args.executable.parent)
-    proof.require(args.executable.name == "vodka.exe" and
+    proof.require(args.executable.name == "vodka-continued.exe" and
                   not any(x.lower().endswith("-60fps-play") for x in args.executable.resolve().parts),
                   "stage a clean private package")
     for f in pkg["files"]:

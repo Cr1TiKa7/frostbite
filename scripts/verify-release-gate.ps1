@@ -14,9 +14,9 @@ Virage requires -VirageBaselineRun and the repository collector inputs in -Virag
 .EXAMPLE
 .\scripts\verify-release-gate.ps1 -Base $shippedSha -TargetDir F:\DevCaches\vodka-gate
 .EXAMPLE
-.\scripts\verify-release-gate.ps1 -Base $shippedSha -Mode Full -ExePath F:\Build\vodka.exe -BenchScript F:\Tools\Run-Bench.ps1 -CacheSeed F:\Seeds\shipped
+.\scripts\verify-release-gate.ps1 -Base $shippedSha -Mode Full -ExePath F:\Build\vodka-continued.exe -BenchScript F:\Tools\Run-Bench.ps1 -CacheSeed F:\Seeds\shipped
 .EXAMPLE
-.\scripts\verify-release-gate.ps1 -Base $shippedSha -Mode Full -ExePath F:\Build\vodka.exe -Virage -VirageInputs $inputs -CacheSeed F:\Seeds\shipped -VirageBaselineRun F:\Runs\reference
+.\scripts\verify-release-gate.ps1 -Base $shippedSha -Mode Full -ExePath F:\Build\vodka-continued.exe -Virage -VirageInputs $inputs -CacheSeed F:\Seeds\shipped -VirageBaselineRun F:\Runs\reference
 #>
 [CmdletBinding()]
 param(

@@ -64,7 +64,7 @@ pub(crate) fn vodka_runner(exe: &Path) -> bool {
 
 fn runner(config: &Config) -> Result<&Path> {
     let exe = crate::pcsetup::setup_runner(&config.paths.larp_exe)?;
-    anyhow::ensure!(vodka_runner(exe), "Select a VODKA core (vodka.exe) from a VODKA release first.");
+    anyhow::ensure!(vodka_runner(exe), "Select a VODKA core (vodka-continued.exe) from a VODKA release first.");
     Ok(exe)
 }
 
@@ -73,7 +73,7 @@ fn runner_text(exe: &Path) -> Result<&str> {
 }
 
 fn app_name(exe: &Path) -> String {
-    exe.file_name().map_or_else(|| "vodka.exe".into(), |n| n.to_string_lossy().into_owned())
+    exe.file_name().map_or_else(|| "vodka-continued.exe".into(), |n| n.to_string_lossy().into_owned())
 }
 
 /// Shown for a restore point that cannot be read (translated in the UI).
@@ -414,12 +414,12 @@ mod tests {
             assert_eq!(helper_main(&bad), HelperCode::Usage as i32, "{bad:?}");
         }
         assert_eq!(
-            parse(&["dxr-restore", &token, op, &nonce, sid, r"D:\VODKA\vodka.exe"]),
-            Some(Request { verb: "dxr-restore", token: &token, operation: op, nonce: &nonce, sid, exe: Some(r"D:\VODKA\vodka.exe") })
+            parse(&["dxr-restore", &token, op, &nonce, sid, r"D:\VODKA\vodka-continued.exe"]),
+            Some(Request { verb: "dxr-restore", token: &token, operation: op, nonce: &nonce, sid, exe: Some(r"D:\VODKA\vodka-continued.exe") })
         );
         assert_eq!(parse(&["pagefile-restore", &token, op, &nonce, sid]).map(|r| r.exe), Some(None));
-        assert_eq!(command_line(&["dxr-apply", &token, "01", r"D:\VODKA\vodka.exe"]).unwrap(),
-            format!(r#""{HELPER_ARG}" "dxr-apply" "{token}" "01" "D:\VODKA\vodka.exe""#));
+        assert_eq!(command_line(&["dxr-apply", &token, "01", r"D:\VODKA\vodka-continued.exe"]).unwrap(),
+            format!(r#""{HELPER_ARG}" "dxr-apply" "{token}" "01" "D:\VODKA\vodka-continued.exe""#));
         assert_eq!(command_line(&["x", "a\"b"]), None);
         assert_eq!(command_line(&["x", r"C:\dir\"]), None);
     }

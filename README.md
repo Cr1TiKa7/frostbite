@@ -14,8 +14,9 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 ### The launcher
 
 - New look. The launcher opens on a **Play** page with an evening bay, the current graphics setup, display, shader state and expected video memory. The other pages share its colours and rounded controls, and short lists of choices show every option at once. (this fork)
+- The mouse wheel moves through the pages as if they were one long page. A page scrolls to its end first, and its items fade in. (this fork)
 - All six themes have their own version of the sky. **Sunset** replaces the orange theme and is the default. (this fork)
-- New name and icon for the launcher and for `vodka.exe`. The original logo keeps its shape and gets a plus sign. (this fork)
+- New name and icon. `vodka.exe` is now `vodka-continued.exe` and `vodka-launcher.exe` is `vodka-continued-launcher.exe`. The original logo keeps its shape and gets a plus sign. (this fork)
 - Links to the original's website, chat and donation page are gone. **GTA Hub** at the top right opens this project. (this fork)
 - The VIrage benchmark no longer appears unless it is already installed, because its download is gone. (this fork)
 
@@ -104,7 +105,7 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 - The launcher and F10 now say that async compute only works with 5 rendering threads. On most PCs more are used, so the switch did nothing. ([#116](https://git.gtahub.st/skuza/vodka/pulls/116), `@rodziggy`, adapted), ([#167](https://git.gtahub.st/skuza/vodka/pulls/167), `@Ibn_batutta`)
 - If the launcher's page cannot start, it tries once more with a separate browser profile. ([#241](https://git.gtahub.st/skuza/vodka/pulls/241), `@hombagay`)
 - The error box at startup opens in front of other windows. ([#230](https://git.gtahub.st/skuza/vodka/pulls/230), `@hombagay`)
-- `vodka.exe` has the VODKA icon. ([#256](https://git.gtahub.st/skuza/vodka/pulls/256), `@hombagay`)
+- `vodka-continued.exe` has the VODKA icon. ([#256](https://git.gtahub.st/skuza/vodka/pulls/256), `@hombagay`)
 - 28 error messages were translated to Simplified Chinese, and about a dozen others to all launcher languages. ([#257](https://git.gtahub.st/skuza/vodka/pulls/257), `@hombagay`), ([#203](https://git.gtahub.st/skuza/vodka/pulls/203), `@rodziggy`, adapted)
 - On Linux laptops, the launcher waits long enough for a sleeping NVIDIA card to answer. ([#237](https://git.gtahub.st/skuza/vodka/pulls/237), `@imbusy`)
 
@@ -177,7 +178,7 @@ The names in capitals are environment variables. Close the launcher, set the var
 
 ```powershell
 $env:LARP_ALIAS_SHARE = '0'
-.\vodka-launcher.exe
+.\vodka-continued-launcher.exe
 ```
 
 The other changes have no switch. To go back, restore the copy of your folder.
@@ -190,13 +191,14 @@ You need a working VODKA folder. If you have none, follow the [quick start in th
 
 1. Close the game and the launcher.
 2. Copy your VODKA folder, your saves and your launcher settings to a safe place. **Settings → Launcher → Folders** shows where your saves are. The launcher settings are in `launcher-config.json`, in `%APPDATA%\app.skuza.vodka` or beside the launcher.
-3. Download `vodka-win64.zip` and `SHA256SUMS.txt` from the [releases page](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases). Compare the checksum with `Get-FileHash -Algorithm SHA256 .\vodka-win64.zip`.
+3. Download `vodka-continued-win64.zip` and `SHA256SUMS.txt` from the [releases page](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases). Compare the checksum with `Get-FileHash -Algorithm SHA256 .\vodka-continued-win64.zip`.
 4. Extract the ZIP over your VODKA folder and replace the files. Your runtimes and mods stay in place.
-5. Start `vodka-launcher.exe` from that folder. It should show **0.9.2-fix 1.3.0**.
+5. Start `vodka-continued-launcher.exe` from that folder. It should show **0.9.2-fix 1.3.0**.
+6. Delete `vodka.exe` and `vodka-launcher.exe` if they are still in the folder. They are the old programs under their old names. Point your own shortcuts, and anything that watches for `vodka.exe`, to the new names. If you raised the driver's shader heap or chose the graphics card for `vodka.exe`, **System → Health** offers it again for the new name.
 
 **Coming from any version before 1.3.0, install this one by hand once.** The project's address has changed, and the older launchers only look at the old one. They do not show this update.
 
-From 1.3.0 on, the launcher tells you about later versions and installs them when you choose **Update**. It checks the download against the published checksum and backs up your saves first. **Other versions**, in the menu of the version number, goes back to an older release, 1.2.1 at the earliest. A launcher older than 1.3.0 does not find its way forward again, so you would have to install by hand once more.
+From 1.3.0 on, the launcher tells you about later versions and installs them when you choose **Update**. It checks the download against the published checksum and backs up your saves first. **Other versions**, in the menu of the version number, goes back to an older release, 1.3.0 at the earliest. Go back further by hand, with the files from the releases page.
 
 Installing a release of the original by hand replaces this fork's changes.
 

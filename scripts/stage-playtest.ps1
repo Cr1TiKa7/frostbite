@@ -7,7 +7,7 @@ Use a portable build from this checkout's HEAD with its SHA256SUMS.txt.
 The report's references are relative to the receipt directory (proof.py --root).
 No save or cache is replaced. Keep the old installation and the transaction files.
 .EXAMPLE
-.\scripts\stage-playtest.ps1 -Package dist\vodka-win64.zip -Profile profile.json -JsonOut playtest.json
+.\scripts\stage-playtest.ps1 -Package dist\vodka-continued-win64.zip -Profile profile.json -JsonOut playtest.json
 .EXAMPLE
 .\scripts\stage-playtest.ps1 --restore F:\private\receipt.json -JsonOut playtest.json
 #>
@@ -88,7 +88,7 @@ def staged_dir(old, pkg, tx):
 
 def config_bytes(original, root):
     saved = proof.loads(original.decode("utf-8-sig"))
-    saved["paths"].update(larpExe=str(root / "vodka.exe"), shaderReplace=str(root / "shader-replace"))
+    saved["paths"].update(larpExe=str(root / "vodka-continued.exe"), shaderReplace=str(root / "shader-replace"))
     bom = b"\xef\xbb\xbf"
     return (bom if original.startswith(bom) else b"") + proof.canonical(saved) + b"\n"
 
@@ -109,8 +109,8 @@ def restore(base, receipt, result):
     saved = proof.read(backup)["paths"]
     old = full_path(saved["larpExe"])
     stage = staged_dir(old, journal["package"], tx)
-    require(old.name.lower() == "vodka.exe" and old.drive.upper() == base.drive.upper() and
-            str(old) == journal["old"] and str(stage / "vodka.exe") == journal["new"]
+    require(old.name.lower() == "vodka-continued.exe" and old.drive.upper() == base.drive.upper() and
+            str(old) == journal["old"] and str(stage / "vodka-continued.exe") == journal["new"]
             and inventory(old, saved.get("shaderReplace")) == journal["oldFiles"], "old installation changed")
     config = full_path(base / CONFIG)
     result["backup"] = proof.reference(path.parent, BACKUP, "backup")
@@ -133,7 +133,7 @@ def check_plan(plan, stage, paths):
     for kind, args in (("prepare", ["prepare-shaders", str(game), "--pipelines"]),
                        ("localWarm", ["run", str(game / GAME), "--execute"])):
         cmd = plan[kind]
-        require(Path(cmd["program"]) == stage / "vodka.exe" and Path(cmd["cwd"]) == stage
+        require(Path(cmd["program"]) == stage / "vodka-continued.exe" and Path(cmd["cwd"]) == stage
                 and cmd["args"] == args, "launcher command mismatch")
         env = cmd["env"]
         require(all(k.startswith("LARP_") or k == "NO_COLOR" for k in env), "foreign plan variable")
@@ -329,7 +329,7 @@ def stage(base, archive, result, path, diagnostics, profile):
     before = proof.sha(config)
     paths = proof.read(config)["paths"]
     old = full_path(paths["larpExe"])
-    require(old.drive.upper() == base.drive.upper() and old.name.lower() == "vodka.exe" and
+    require(old.drive.upper() == base.drive.upper() and old.name.lower() == "vodka-continued.exe" and
             Path(paths["larpExe"]).is_absolute(), "expected absolute F: runner")
     old_files = inventory(old, paths.get("shaderReplace"))
     revision = git("rev-parse", "HEAD")
@@ -341,8 +341,8 @@ def stage(base, archive, result, path, diagnostics, profile):
         if item["role"] == "sidecar":
             require(Path(item["path"]) in replacements,
                     "extra replacement in previous installation: " + item["path"])
-    if (archive.parent / "vodka-win64").exists():
-        proof.verify_package(pkg, archive.parent / "vodka-win64")
+    if (archive.parent / "vodka-continued-win64").exists():
+        proof.verify_package(pkg, archive.parent / "vodka-continued-win64")
     result["package"] = pkg
     root = staged_dir(old, pkg, tx)
     require(not root.exists() and not root.is_relative_to(REPO), "unsafe stage destination")
@@ -381,12 +381,12 @@ def stage(base, archive, result, path, diagnostics, profile):
     preview = path.parent / CONFIG
     durable(preview, staged)
     journal = dict(transactionId=tx, package=pkg, before=before, after=proof.sha(preview),
-                   old=str(old), new=str(root / "vodka.exe"), oldFiles=old_files, phase="prepared")
+                   old=str(old), new=str(root / "vodka-continued.exe"), oldFiles=old_files, phase="prepared")
     proof.atomic(path, journal)
     diagnostics.append(dict(receipt=str(path), stage=str(root)))
     print("Receipt", path, flush=True)
     idle("plan")
-    plan = proof.loads(native([root / "vodka-launcher.exe", "--playtest-plan", path.parent], cwd=root, timeout=30))
+    plan = proof.loads(native([root / "vodka-continued-launcher.exe", "--playtest-plan", path.parent], cwd=root, timeout=30))
     check_plan(plan, root, paths)
     inventory_path = path.parent / "package.json"
     proof.atomic(inventory_path, pkg)

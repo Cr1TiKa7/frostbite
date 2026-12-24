@@ -100,6 +100,7 @@ fn releases(dir: &Path) -> Vec<PathBuf> {
             name.contains("vodka")
                 || name.contains("larp")
                 || dir.join("launcher-config.json").is_file()
+                || dir.join("vodka-continued.exe").is_file()
                 || dir.join("vodka.exe").is_file()
         })
         .map(|(_, dir)| dir)
@@ -250,7 +251,7 @@ mod tests {
         for data in [&nested, &renamed, &chosen, &unrelated] {
             story(data);
         }
-        fs::write(downloads.join("before/vodka.exe"), b"").unwrap();
+        fs::write(downloads.join("before/vodka-continued.exe"), b"").unwrap();
         let config = temp.path().join("config");
         fs::create_dir(&config).unwrap();
         let json = serde_json::json!({ "paths": { "dataDir": chosen, "gameDir": "relative" } });

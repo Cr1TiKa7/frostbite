@@ -36,7 +36,7 @@ pub struct Paths {
     pub cache_dir: PathBuf,
     pub bindings: PathBuf,
     pub shader_replace: PathBuf,
-    /// Extra mods folder (`LARP_MODS_DIR`), searched before `mods` beside vodka.exe.
+    /// Extra mods folder (`LARP_MODS_DIR`), searched before `mods` beside vodka-continued.exe.
     pub mods_dir: PathBuf,
 }
 
@@ -901,8 +901,9 @@ fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
                 "Check the VODKA core in Settings → Launcher → Folders."
             );
             ensure!(
-                !name.eq_ignore_ascii_case("vodka-launcher.exe")
-                    && !name.eq_ignore_ascii_case("larp-launcher.exe"),
+                !["vodka-continued-launcher.exe", "vodka-launcher.exe", "larp-launcher.exe"]
+                    .iter()
+                    .any(|own| name.eq_ignore_ascii_case(own)),
                 LAUNCHER
             );
         }
@@ -984,11 +985,11 @@ fn migrate_core_for_build(paths: &mut Paths, beside: Option<&Path>, build: &str)
         .larp_exe
         .file_name()
         .and_then(|n| n.to_str())
-        .is_some_and(|n| n.eq_ignore_ascii_case("larp.exe"));
+        .is_some_and(|n| ["larp.exe", "vodka.exe"].iter().any(|old| n.eq_ignore_ascii_case(old)));
     if is_legacy_name
         && let Some(parent) = paths.larp_exe.parent()
     {
-        let sibling = parent.join("vodka.exe");
+        let sibling = parent.join("vodka-continued.exe");
         if replacement(&sibling) {
             paths.larp_exe = sibling;
             return true;
@@ -997,7 +998,7 @@ fn migrate_core_for_build(paths: &mut Paths, beside: Option<&Path>, build: &str)
     if (paths.larp_exe.as_os_str().is_empty() || !paths.larp_exe.is_file())
         && let Some(dir) = beside
     {
-        let beside_vodka = dir.join("vodka.exe");
+        let beside_vodka = dir.join("vodka-continued.exe");
         if replacement(&beside_vodka) {
             paths.larp_exe = beside_vodka;
             return true;
@@ -1097,7 +1098,7 @@ mod tests {
         assert!(check_runner_names(game, Some(alias)).is_err());
         assert!(check_runner_names(alias, Some(launcher)).is_err());
         assert!(check_runner_names(launcher, None).is_err());
-        assert!(check_runner_names(alias, Some(Path::new("vodka.exe"))).is_ok());
+        assert!(check_runner_names(alias, Some(Path::new("vodka-continued.exe"))).is_ok());
     }
 
     #[test]
@@ -1287,9 +1288,9 @@ mod tests {
     #[test]
     fn release_migration_never_persists_an_unverified_replacement() {
         let dir = tempfile::tempdir().unwrap();
-        let bundled = dir.path().join("vodka.exe");
+        let bundled = dir.path().join("vodka-continued.exe");
         let current = "926b76cb0a93-20261215054955";
-        for name in ["missing.exe", "larp.exe"] {
+        for name in ["missing.exe", "larp.exe", "vodka.exe"] {
             let original = dir.path().join(name);
             let mut paths = Paths { larp_exe: original.clone(), ..Paths::default() };
             for bytes in ["unstamped", "MZ\0VODKA-BUILD-ID:88d765f72692-20261211220843;"] {
@@ -1381,18 +1382,17 @@ mod tests {
     }
 
     #[test]
-    fn migrates_legacy_larp_exe_to_vodka_exe() {
-        let dir = tempfile::tempdir().unwrap();
-        let legacy = dir.path().join("larp.exe");
-        let vodka = dir.path().join("vodka.exe");
-        fs::write(&legacy, b"old").unwrap();
-        fs::write(&vodka, format!("MZ\0VODKA-BUILD-ID:{};", env!("VODKA_BUILD_ID"))).unwrap();
-        let mut paths = Paths {
-            larp_exe: legacy,
-            ..Paths::default()
-        };
-        assert!(migrate_core_exe(&mut paths, None));
-        assert_eq!(paths.larp_exe, vodka);
+    fn migrates_the_core_from_its_earlier_names() {
+        for old in ["larp.exe", "vodka.exe", "VODKA.EXE"] {
+            let dir = tempfile::tempdir().unwrap();
+            let legacy = dir.path().join(old);
+            let current = dir.path().join("vodka-continued.exe");
+            fs::write(&legacy, b"old").unwrap();
+            fs::write(&current, format!("MZ\0VODKA-BUILD-ID:{};", env!("VODKA_BUILD_ID"))).unwrap();
+            let mut paths = Paths { larp_exe: legacy, ..Paths::default() };
+            assert!(migrate_core_exe(&mut paths, None));
+            assert_eq!(paths.larp_exe, current);
+        }
     }
 
     #[test]

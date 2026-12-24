@@ -66,7 +66,7 @@ pub(crate) fn capabilities(base: &Path, c: &Config) -> Capabilities {
     }
     let facts = Capabilities {
         update_mode: if UPDATES { "automatic" } else { "manual" },
-        archive: "vodka-win64.zip",
+        archive: "vodka-continued-win64.zip",
         profile: true,
         agility: true,
         shortcut: true,

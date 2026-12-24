@@ -38,7 +38,7 @@ function setup(gameDisplay, displays, gameDisplayName = '') {
   const launch = { console: 'series-x', resolution: 'default', ultrawide: false }
   state.boot = { defaultLaunch: { ...launch, gameDisplay: 'last', gameDisplayName: '' } }
   state.config = { activeProfile: 'Default', profiles: {}, language: 'en', theme: { preset: 'ember', colors: {} },
-    paths: { dataDir: 'D:\\data', larpExe: 'D:\\vodka\\vodka.exe' }, launch: { ...launch, gameDisplay, gameDisplayName } }
+    paths: { dataDir: 'D:\\data', larpExe: 'D:\\vodka\\vodka-continued.exe' }, launch: { ...launch, gameDisplay, gameDisplayName } }
   state.displays = displays
   state.hardware = { displayWidth: 3840, displayHeight: 2160 }
   state.hardwarePending = false
@@ -85,7 +85,7 @@ test('Auto resolution follows the display the game opens on', async () => {
   assert.equal(size(), '3840x2160')
   answer = () => ({ displays: twins, width: 2560, height: 1440 })
   await refreshDisplays()
-  assert.deepEqual(calls, [['game_displays', { choice: RIGHT, dataDir: 'D:\\data', larpExe: 'D:\\vodka\\vodka.exe' }]])
+  assert.deepEqual(calls, [['game_displays', { choice: RIGHT, dataDir: 'D:\\data', larpExe: 'D:\\vodka\\vodka-continued.exe' }]])
   assert.equal(size(), '2560x1440')
   assert.equal(redraws, 1)
   await refreshDisplays()

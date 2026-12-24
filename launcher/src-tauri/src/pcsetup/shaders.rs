@@ -46,7 +46,7 @@ fn environment_override() -> Option<PathBuf> {
 
 type KnownFiles = [(u64, &'static str)];
 
-/// The lighting-tile shaders of releases before v0.9.0 that vodka.exe refuses
+/// The lighting-tile shaders of releases before v0.9.0 that vodka-continued.exe refuses
 /// to start with: the files of `LEGACY_TILE_DXIL` in
 /// `crates/larp-gpu/src/shader_replace.rs`, here by size and SHA-256. The
 /// runtime stays the judge. This only finds out early, and says which folder.
@@ -249,7 +249,7 @@ pub(crate) fn check_shader_replace(config: &Config, root: &Path) -> Check {
             if crate::platform::WRAPPED {
                 "Missing shader-replace folder. Extract the complete Linux archive or select a shader folder."
             } else {
-                "Missing shader-replace folder next to vodka.exe. Extract the full vodka-win64.zip archive (including shader-replace) into one folder."
+                "Missing shader-replace folder next to vodka-continued.exe. Extract the full vodka-continued-win64.zip archive (including shader-replace) into one folder."
             },
         );
     };
@@ -305,8 +305,8 @@ pub(crate) fn check_shader_replace(config: &Config, root: &Path) -> Check {
             title,
             Status::Warn,
             format!(
-                "Incomplete bundled shader pack ({missing} missing) in {}. This is the shader-replace folder next to the selected vodka.exe: \
-                 restore it from the matching VODKA release, or select the vodka.exe of the new release in Settings → Launcher → Folders → VODKA core. Missing files: {names}",
+                "Incomplete bundled shader pack ({missing} missing) in {}. This is the shader-replace folder next to the selected vodka-continued.exe: \
+                 restore it from the matching VODKA release, or select the vodka-continued.exe of the new release in Settings → Launcher → Folders → VODKA core. Missing files: {names}",
                 dir.display()
             ),
         );
@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn only_the_folder_beside_the_core_counts_as_bundled() {
         let temp = tempfile::tempdir().unwrap();
-        let exe = temp.path().join("vodka.exe");
+        let exe = temp.path().join("vodka-continued.exe");
         let bundled = temp.path().join("shader-replace");
         let other = temp.path().join("my-shaders");
         fs::create_dir(&bundled).unwrap();
@@ -492,7 +492,7 @@ mod tests {
             assert_eq!(check.status, Status::Warn);
             assert!(check.detail.contains("1 missing") && check.fix.is_none());
             assert!(check.detail.contains(name.as_str()));
-            // #3799: name the scanned folder, which follows the selected vodka.exe.
+            // #3799: name the scanned folder, which follows the selected vodka-continued.exe.
             assert!(check.detail.contains(&dir.display().to_string()), "{}", check.detail);
             fs::write(dir.join(name), b"fixture").unwrap();
         }
@@ -655,7 +655,7 @@ mod tests {
         let shipped = RELEASE_SHADERS[0];
         fs::write(dir.join(shipped), b"vodka").unwrap();
         let unrelated = [
-            "vodka.exe",
+            "vodka-continued.exe",
             "launcher-config.json",
             "readme.txt",
             "custom.dxil",

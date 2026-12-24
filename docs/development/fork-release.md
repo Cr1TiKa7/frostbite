@@ -7,7 +7,7 @@ The launcher looks for updates in this fork's releases on GTA Hub and nowhere el
 3. Run `scripts/build-release.ps1 -SkipInstaller` on that commit. It refuses a package that names folders of the PC that built it.
 4. Tag the same commit `v<VODKA version>-vram.<FIX_VERSION>`, for example `v0.9.2-vram.1.2.1`, and push the tag.
 5. On GTA Hub, create a release for the tag. It must not be a draft or a prerelease.
-6. Attach `vodka-win64.zip` and `SHA256SUMS.txt` from `dist`, with exactly these names. Attach both before you publish: a release without them is an error for every launcher that looks.
+6. Attach `vodka-continued-win64.zip` and `SHA256SUMS.txt` from `dist`, with exactly these names. Attach both before you publish: a release without them is an error for every launcher that looks.
 
 The launcher checks the checksum and that the package carries the version of its tag. It has no signature, so the GTA Hub account protects the updates. Use two-factor sign-in.
 

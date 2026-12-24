@@ -45,7 +45,7 @@ pub(crate) fn ultrawide_display(ultrawide: bool, display: Option<(u32, u32)>) ->
     })
 }
 
-/// `res_x` and `res_y` of the options file Ultrawide reads beside vodka.exe, by
+/// `res_x` and `res_y` of the options file Ultrawide reads beside vodka-continued.exe, by
 /// the rules of `parse` in larp-ultrawide's options.rs. The game renders at that
 /// size on any display. The file is only read: the game creates it.
 pub(crate) fn ultrawide_size(larp_exe: &Path) -> Option<(u32, u32)> {
@@ -159,7 +159,7 @@ fn auto_ultrawide_output_is_the_display_size() {
 #[test]
 fn a_fixed_ultrawide_size_wins_over_the_display() {
     let dir = tempfile::tempdir().unwrap();
-    let exe = dir.path().join("vodka.exe");
+    let exe = dir.path().join("vodka-continued.exe");
     let ini = dir.path().join("ultrawide").join("uw-options.ini");
     assert_eq!(ultrawide_size(&exe), None);
     assert!(!ini.exists() && !ini.parent().unwrap().exists());
