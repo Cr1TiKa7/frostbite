@@ -548,6 +548,8 @@ export default {
   "The game tried to access invalid memory. The cause is unknown.": "Игра попыталась обратиться к неверному адресу памяти. Причина неизвестна.",
   "The graphics device stopped responding or became unavailable.": "Видеоустройство перестало отвечать или стало недоступно.",
   "The processor encountered an invalid instruction.": "Процессор получил недопустимую инструкцию.",
+  "The game's memory was damaged earlier in the run (heap corruption). The address only shows where it was noticed.": "Память игры была повреждена ранее в этом сеансе (повреждение кучи). Адрес показывает лишь место обнаружения.",
+  "A game thread ran out of stack space.": "Потоку игры не хватило места в стеке.",
   "Try Play again to reuse completed shaders.": "Снова нажмите «Играть», чтобы использовать уже готовые шейдеры.",
   "Try one session with the Series S profile.": "Попробуйте провести одну сессию с профилем Series S.",
   "Try disabling frame generation and Settings → Graphics → Frame generation → Unlock frame generation.": "Попробуйте отключить генерацию кадров и параметр «Настройки → Графика → Генерация кадров → Разблокировка генерации кадров».",

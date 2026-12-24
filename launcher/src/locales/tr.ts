@@ -553,6 +553,8 @@ export default {
   "The game tried to access invalid memory. The cause is unknown.": "Oyun geçersiz bir bellek adresine erişmeye çalıştı. Nedeni bilinmiyor.",
   "The graphics device stopped responding or became unavailable.": "Grafik aygıtı yanıt vermeyi durdurdu veya kullanılamaz hâle geldi.",
   "The processor encountered an invalid instruction.": "İşlemci geçersiz bir komutla karşılaştı.",
+  "The game's memory was damaged earlier in the run (heap corruption). The address only shows where it was noticed.": "Oyunun belleği bu oturumda daha önce bozuldu (yığın bozulması). Adres yalnızca bunun nerede fark edildiğini gösterir.",
+  "A game thread ran out of stack space.": "Oyunun bir iş parçacığının yığın alanı tükendi.",
   "Try Play again to reuse completed shaders.": "Hazır shader’ları yeniden kullanmak için tekrar Oyna’ya basın.",
   "Try one session with the Series S profile.": "Bir oturumda Series S profilini deneyin.",
   "Try disabling frame generation and Settings → Graphics → Frame generation → Unlock frame generation.": "Kare oluşturmayı ve Ayarlar → Grafikler → Kare oluşturma → Kare oluşturma kilidini aç seçeneğini kapatmayı deneyin.",

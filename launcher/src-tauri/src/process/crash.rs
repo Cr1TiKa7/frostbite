@@ -170,6 +170,8 @@ const RULES: &[Rule] = &[
     Rule("mission-read", |e| e.script_fault == Some(0x3de5030), Likely, "The game crashed while running a mission script.", &["Try the mission again.", BACK_UP_SAVES, "This crash seems more common on hard disks. One player got past it on an SSD. Try copying the game to an SSD and running it from there. Please include the crash log in your report.", LOGS]),
     Rule("access", |e| e.code == ACCESS, Unknown, "The game tried to access invalid memory. The cause is unknown.", &[LOGS, SYSTEM]),
     Rule("instruction", |e| e.code == 0xc000_001d, Unknown, "The processor encountered an invalid instruction.", &[SYSTEM, "Include your CPU model in the report."]),
+    Rule("heap", |e| e.code == 0xc000_0374, Unknown, "The game's memory was damaged earlier in the run (heap corruption). The address only shows where it was noticed.", &[LOGS, UPDATE]),
+    Rule("stack", |e| e.code == 0xc000_00fd, Unknown, "A game thread ran out of stack space.", &[LOGS, UPDATE]),
     Rule("breakpoint", |e| e.code == 0x8000_0003, Unknown, "The game stopped at a breakpoint or a failed internal check.", &[LOGS, VERIFY]),
     Rule("cpp", |e| e.code == 0xe06d_7363, Unknown, "The game or one of its components could not handle a C++ exception.", &[LOGS, UPDATE]),
     Rule("dxr", |e| e.code == 78, Likely, "The game could not use hardware ray tracing.", &[SYSTEM]),
@@ -413,6 +415,8 @@ mod tests {
             (0x8000_0003, "breakpoint"),
             (0xe06d_7363, "cpp"),
             (0xc000_001d, "instruction"),
+            (0xc000_0374, "heap"),
+            (0xc000_00fd, "stack"),
             (0x887a_0005, "gpu"),
             (0x887a_0006, "gpu"),
             (0x887a_0007, "gpu"),
@@ -440,6 +444,17 @@ mod tests {
         assert!(json["exceptionCode"].is_null());
         assert!(card(0x887A_0007, &lines, None).removal_reason.is_none());
         assert!(card(0x887A_0005, &lines[..1], None).removal_reason.is_none());
+    }
+
+    #[test]
+    fn heap_corruption_names_the_code_and_not_the_module_that_noticed_it() {
+        let line = "larp: unhandled exception 0xc0000374 at ntdll.dll+0x1234";
+        for exit in [0xc000_0374, FAST_FAIL] {
+            let crash = card(exit, &[line], Some(0x10de));
+            assert_eq!((crash.id, crash.confidence), ("heap", Unknown), "{exit:x}");
+            assert!(!crash.likely_cause.contains("ntdll"));
+            assert_eq!(crash.next_steps, [LOGS, UPDATE, REPORT]);
+        }
     }
 
     #[test]

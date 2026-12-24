@@ -547,6 +547,8 @@ export default {
   "The game tried to access invalid memory. The cause is unknown.": "ゲームが無効なメモリにアクセスしようとしました。原因は不明です。",
   "The graphics device stopped responding or became unavailable.": "グラフィックスデバイスが応答しなくなったか、利用できなくなりました。",
   "The processor encountered an invalid instruction.": "プロセッサーが無効な命令を検出しました。",
+  "The game's memory was damaged earlier in the run (heap corruption). The address only shows where it was noticed.": "ゲームのメモリがこのセッション中に破損していました (ヒープ破損)。アドレスは検出された場所を示すだけです。",
+  "A game thread ran out of stack space.": "ゲームのスレッドがスタック領域を使い切りました。",
   "Try Play again to reuse completed shaders.": "もう一度「プレイ」を押すと、完了済みのシェーダーを再利用します。",
   "Try one session with the Series S profile.": "Series S プロファイルで一度プレイしてみてください。",
   "Try disabling frame generation and Settings → Graphics → Frame generation → Unlock frame generation.": "フレーム生成と「設定 → グラフィックス → フレーム生成 → フレーム生成アンロッカー」をオフにしてみてください。",

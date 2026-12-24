@@ -553,6 +553,8 @@ export default {
   "The game tried to access invalid memory. The cause is unknown.": "حاولت اللعبة الوصول إلى عنوان ذاكرة غير صالح. السبب غير معروف.",
   "The graphics device stopped responding or became unavailable.": "توقّف جهاز الرسومات عن الاستجابة أو لم يعد متاحًا.",
   "The processor encountered an invalid instruction.": "واجه المعالج تعليمة غير صالحة.",
+  "The game's memory was damaged earlier in the run (heap corruption). The address only shows where it was noticed.": "تعرضت ذاكرة اللعبة للتلف في وقت سابق من الجلسة (تلف الكومة). يوضح العنوان مكان اكتشاف التلف فقط.",
+  "A game thread ran out of stack space.": "نفدت مساحة المكدس لدى أحد خيوط اللعبة.",
   "Try Play again to reuse completed shaders.": "اختر «اللعب» مجددًا لإعادة استخدام المظللات الجاهزة.",
   "Try one session with the Series S profile.": "جرّب جلسة لعب واحدة بملف تعريف Series S.",
   "Try disabling frame generation and Settings → Graphics → Frame generation → Unlock frame generation.": "جرّب تعطيل توليد الإطارات وخيار الإعدادات ← الرسومات ← توليد الإطارات ← أداة تفعيل توليد الإطارات.",

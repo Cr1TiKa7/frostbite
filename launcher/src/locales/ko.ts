@@ -553,6 +553,8 @@ export default {
   "The game tried to access invalid memory. The cause is unknown.": "게임이 잘못된 메모리 주소에 접근하려 했습니다. 원인은 알 수 없습니다.",
   "The graphics device stopped responding or became unavailable.": "그래픽 장치가 응답하지 않거나 사용할 수 없는 상태가 되었습니다.",
   "The processor encountered an invalid instruction.": "프로세서가 잘못된 명령어를 감지했습니다.",
+  "The game's memory was damaged earlier in the run (heap corruption). The address only shows where it was noticed.": "이번 실행 중에 게임 메모리가 먼저 손상되었습니다(힙 손상). 주소는 손상이 발견된 위치만 나타냅니다.",
+  "A game thread ran out of stack space.": "게임 스레드의 스택 공간이 부족해졌습니다.",
   "Try Play again to reuse completed shaders.": "이미 준비된 셰이더를 재사용하려면 ‘플레이’를 다시 누르세요.",
   "Try one session with the Series S profile.": "Series S 프로필로 한 번 플레이해 보세요.",
   "Try disabling frame generation and Settings → Graphics → Frame generation → Unlock frame generation.": "프레임 생성과 설정 → 그래픽 → 프레임 생성 → 프레임 생성 잠금 해제 도구 옵션을 꺼 보세요.",

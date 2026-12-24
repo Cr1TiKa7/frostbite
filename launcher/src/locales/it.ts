@@ -553,6 +553,8 @@ export default {
   "The game tried to access invalid memory. The cause is unknown.": "Il gioco ha tentato di accedere a un indirizzo di memoria non valido. Causa sconosciuta.",
   "The graphics device stopped responding or became unavailable.": "Il dispositivo grafico ha smesso di rispondere o non era più disponibile.",
   "The processor encountered an invalid instruction.": "Il processore ha rilevato un’istruzione non valida.",
+  "The game's memory was damaged earlier in the run (heap corruption). The address only shows where it was noticed.": "La memoria del gioco si è danneggiata in precedenza durante la sessione (corruzione dell’heap). L’indirizzo mostra solo dove è stato rilevato.",
+  "A game thread ran out of stack space.": "Un thread del gioco ha esaurito lo spazio dello stack.",
   "Try Play again to reuse completed shaders.": "Premi di nuovo «Gioca» per riutilizzare gli shader già pronti.",
   "Try one session with the Series S profile.": "Prova una sessione con il profilo Series S.",
   "Try disabling frame generation and Settings → Graphics → Frame generation → Unlock frame generation.": "Prova a disattivare la generazione di fotogrammi e Impostazioni → Grafica → Generazione fotogrammi → Sblocco generazione fotogrammi.",

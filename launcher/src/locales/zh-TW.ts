@@ -554,6 +554,8 @@ export default {
   "The game tried to access invalid memory. The cause is unknown.": "遊戲嘗試存取無效的記憶體，原因不明。",
   "The graphics device stopped responding or became unavailable.": "圖形裝置停止回應或無法使用。",
   "The processor encountered an invalid instruction.": "處理器遇到無效的指令。",
+  "The game's memory was damaged earlier in the run (heap corruption). The address only shows where it was noticed.": "遊戲記憶體在本次執行的稍早已損毀（堆積損毀）。該位址僅表示發現損毀的位置。",
+  "A game thread ran out of stack space.": "遊戲的某個執行緒用盡了堆疊空間。",
   "Try Play again to reuse completed shaders.": "請再次點選「啟動遊戲」，以重複使用已準備好的著色器。",
   "Try one session with the Series S profile.": "請試著用 Series S 設定檔玩一次。",
   "Try disabling frame generation and Settings → Graphics → Frame generation → Unlock frame generation.": "請嘗試關閉影格生成和「設定 → 畫面 → 影格生成 → 影格生成解鎖工具」。",
