@@ -20,7 +20,7 @@ import { ShaderStats } from '../src/shaderStats.ts'
 // Resolve the extensionless imports that Vite normally handles.
 registerHooks({
   resolve(specifier, context, next) {
-    return next(specifier.startsWith('.') && !specifier.endsWith('.ts') ? specifier + '.ts' : specifier, context)
+    return next(specifier.startsWith('.') && !/\.[jt]s$/.test(specifier) ? specifier + '.ts' : specifier, context)
   },
 })
 const { groups } = await import('../src/pages/settings/sections.ts')
@@ -62,6 +62,21 @@ test('Card wait, timeout and NVIDIA driver notices use the translated Play card 
       assert.deepEqual(translated, lines.map(line => t(line)), lang)
       for (const [i, line] of lines.entries()) assert.notEqual(translated[i], line, lang)
     }
+  }
+  await setLanguage('en', null)
+})
+
+test('the hardware error hint is shown translated on the crash card', async () => {
+  const { renderCrashCard } = await import('../src/pages/crash-card.ts')
+  const hint = read('../src-tauri/src/process/diagnose.rs').match(/then_some\("(VODKA crashed, and Windows logged [^"]+)"\)/)[1]
+  for (const lang of languages) {
+    await setLanguage(lang, null)
+    const html = renderCrashCard({
+      id: 'access', exitCode: 0xc0000005, exceptionCode: null, faultingModule: null, faultingOffset: null,
+      likelyCause: 'x', nextSteps: [hint], confidence: 'unknown',
+    })
+    assert.notEqual(t(hint), hint, lang)
+    assert.ok(html.includes(`<li><bdi>${esc(t(hint))}</bdi></li>`), lang)
   }
   await setLanguage('en', null)
 })
@@ -906,6 +921,9 @@ function requiredMessages() {
     "Backup already exists. Please retry the import.",
     "AMD shader compiler crashed (0xC0000005). Update your Radeon driver. If it happens again, share launcher.log.",
     "Crash (0xC0000005 in AMD shader compiler): Update your AMD Radeon driver, try Series S, and share launcher.log if the crash repeats.",
+    "CPU and RAM stability",
+    "No hardware errors logged by Windows in the last 7 days.",
+    "VODKA crashed, and Windows logged CPU or RAM hardware errors (WHEA-Logger) in the last 24 hours. An unstable CPU or RAM (overclock, XMP/EXPO, PBO) can cause such crashes. Reset the BIOS to defaults or lower the CPU clock, then try again. Review the PC checks in System.",
     "Access violation in FidelityFX Frame Generation (0xC0000005). Check launcher.log for an earlier GPU device error. If frame generation is enabled, retry with it off. If already off, share the matching crash record and GPU crash details.",
   ]) {
     assert.ok(nativeSources.includes(JSON.stringify(message)), 'Native message changed: ' + message)

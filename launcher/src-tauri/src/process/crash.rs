@@ -257,8 +257,13 @@ impl Crash {
     /// Says that the next runs record details (`gpu_details`), before the
     /// request for a report that ends the steps.
     pub(super) fn details_follow(&mut self) {
+        self.step_before_report(DETAILS);
+    }
+
+    /// Adds a step before the request for a report that ends the steps.
+    pub(super) fn step_before_report(&mut self, step: &'static str) {
         let last = self.next_steps.len().saturating_sub(1);
-        self.next_steps.insert(last, DETAILS);
+        self.next_steps.insert(last, step);
     }
 }
 
@@ -521,7 +526,7 @@ mod tests {
             compatibility_mode: false,
             diagnostics: Diagnostics::default(),
         };
-        let (message, startup, crash) = diagnose_exit(Kind::Play, &report, temp.path(), temp.path(), None);
+        let (message, _, startup, crash) = diagnose_exit(Kind::Play, &report, temp.path(), temp.path(), None);
         let crash = crash.unwrap();
         assert_eq!(startup, None);
         assert!(message.contains("NVIDIA / Frame Gen driver"));

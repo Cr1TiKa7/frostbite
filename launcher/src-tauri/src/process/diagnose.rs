@@ -130,7 +130,7 @@ pub(super) fn diagnose_exit(
     root: &Path,
     data_dir: &Path,
     vendor: Option<u32>,
-) -> (String, Option<StartupError>, Option<crash::Crash>) {
+) -> (String, Option<&'static str>, Option<StartupError>, Option<crash::Crash>) {
     let (tail, stack) = crash_evidence(report, root, data_dir);
     if matches!(kind, Kind::Play | Kind::Shaders)
         && report.exit.code() == Some(1)
@@ -138,7 +138,7 @@ pub(super) fn diagnose_exit(
         && report.diagnostics.panic.is_none()
         && let Some(message) = &report.diagnostics.shader_pack_error
     {
-        return (message.clone(), None, None);
+        return (message.clone(), None, None, None);
     }
     #[cfg(target_os = "linux")]
     {
@@ -146,6 +146,7 @@ pub(super) fn diagnose_exit(
         if let Some(signal) = report.exit.signal() {
             return (
                 format!("Linux runner terminated by signal {signal}"),
+                None,
                 None,
                 None,
             );
@@ -161,13 +162,14 @@ pub(super) fn diagnose_exit(
                 ),
                 None,
                 None,
+                None,
             );
         }
     }
     let code = guest_code(&tail).or_else(|| report.exit.code());
     let diagnostics = &report.diagnostics;
     let startup = diagnostics.startup_error(kind, code, &tail);
-    let crash = (kind == Kind::Play && !report.exit.success())
+    let mut crash = (kind == Kind::Play && !report.exit.success())
         .then(|| crash::classify(code, diagnostics, &tail, &stack, startup, vendor));
     // Use the same rule for the Play card and the launcher log, before
     // falling back to generic access violation or paging file advice.
@@ -179,7 +181,34 @@ pub(super) fn diagnose_exit(
         _ if diagnostics.low_memory_crash(kind, code, &tail) => LOW_MEMORY.to_owned(),
         _ => diagnose_run(kind, code, diagnostics.panic.as_deref(), &tail),
     };
-    (message, startup, crash)
+    // The caller keeps the original diagnosis in launcher.log and shows this
+    // hint instead. A crash with a known cause keeps its own advice.
+    let hardware_hint =
+        hardware_error_hint(code, crash.as_mut(), crate::platform::recent_hardware_errors);
+    (message, hardware_hint, startup, crash)
+}
+
+/// The Play cards that only say where the game crashed. An unstable CPU or RAM
+/// can crash it at any place, in the GPU driver too.
+const HARDWARE_CRASHES: [&str; 4] = ["access", "instruction", "amd-compiler", "frame-gen"];
+
+/// An access violation or illegal instruction within a day of WHEA-Logger CPU
+/// or RAM errors can come from unstable hardware (skuza-oss/vodka#3505 on GitHub).
+/// The launcher shows a crash card instead of the message, so the hint is also
+/// a step on the card.
+pub(super) fn hardware_error_hint(
+    code: Option<i32>,
+    card: Option<&mut crash::Crash>,
+    recent_errors: impl FnOnce() -> bool,
+) -> Option<&'static str> {
+    let hint = (matches!(code.map(|c| c as u32), Some(0xC000_0005 | 0xC000_001D))
+        && card.as_ref().is_none_or(|card| HARDWARE_CRASHES.contains(&card.id)))
+        .then(recent_errors)?
+        .then_some("VODKA crashed, and Windows logged CPU or RAM hardware errors (WHEA-Logger) in the last 24 hours. An unstable CPU or RAM (overclock, XMP/EXPO, PBO) can cause such crashes. Reset the BIOS to defaults or lower the CPU clock, then try again. Review the PC checks in System.")?;
+    if let Some(card) = card {
+        card.step_before_report(hint);
+    }
+    Some(hint)
 }
 
 /// VODKA stopped on an internal error of its own (a Rust panic). Those also

@@ -364,7 +364,7 @@ impl Runner {
                         if kind == Kind::Profile && report.exit.code() == Some(2) {
                             "NVIDIA shader profile requires administrator rights".into()
                         } else {
-                            let (message, startup_error, mut crash) =
+                            let (message, hardware_hint, startup_error, mut crash) =
                                 diagnose_exit(kind, &report, &root, &config.paths.data_dir, vendor);
                             if let Some(crash) = &mut crash
                                 && gpu_details::after_run(
@@ -378,8 +378,10 @@ impl Runner {
                             }
                             output.status.startup_error = startup_error;
                             output.status.crash = crash;
-                            if let Some(hint) =
-                                report.diagnostics.archive_hint(kind, report.exit.code())
+                            if let Some(hint) = report
+                                .diagnostics
+                                .archive_hint(kind, report.exit.code())
+                                .or(hardware_hint)
                             {
                                 output.note(message);
                                 hint.to_owned()
