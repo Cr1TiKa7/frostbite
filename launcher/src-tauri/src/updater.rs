@@ -39,9 +39,14 @@ pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
 
 const RELEASE_HOST: &str = "git.gtahub.st";
 // This fork's own releases. The original's would replace its fixes.
-const RELEASE_API: &str = "https://git.gtahub.st/api/v1/repos/ClemEsBot1/vodka/releases";
-const RELEASE_PAGE: &str = "https://git.gtahub.st/ClemEsBot1/vodka/releases";
-const MIRROR_FILES: &str = "https://lucia.st/git/ClemEsBot1/vodka/";
+const RELEASE_API: &str = "https://git.gtahub.st/api/v1/repos/ClemEsBot1/vodka-continued/releases";
+const RELEASE_PAGE: &str = "https://git.gtahub.st/ClemEsBot1/vodka-continued/releases";
+/// Where attachments are served. Those uploaded before the repository was
+/// renamed keep the path with its old name.
+const MIRROR_FILES: [&str; 2] = [
+    "https://lucia.st/git/ClemEsBot1/vodka-continued/",
+    "https://lucia.st/git/ClemEsBot1/vodka/",
+];
 pub const ASSET_NAME: &str = "vodka-win64.zip";
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -245,9 +250,9 @@ fn is_release_host(url: &Url) -> bool {
 // Forgejo redirects each asset to a numbered attachment on lucia.st (#2490).
 // This host may serve the requested file, but cannot supply release metadata.
 fn mirror_attachment(url: &Url) -> Option<(&str, &str)> {
-    let path = url
-        .as_str()
-        .strip_prefix(MIRROR_FILES)?;
+    let path = MIRROR_FILES
+        .iter()
+        .find_map(|files| url.as_str().strip_prefix(files))?;
     let (tag, rest) = path.split_once('/')?;
     let (id, name) = rest.split_once('/')?;
     history::stable(tag)?;
@@ -1583,15 +1588,15 @@ mod tests {
             ("v0.9.2-vram.1.2.0", "14986", CHECKSUMS_NAME),
         ] {
             let original = url(&format!(
-                "https://git.gtahub.st/ClemEsBot1/vodka/releases/download/{tag}/{name}"
-            ));
-            let attachment = url(&format!(
-                "https://lucia.st/git/ClemEsBot1/vodka/{tag}/{id}/{name}"
+                "https://git.gtahub.st/ClemEsBot1/vodka-continued/releases/download/{tag}/{name}"
             ));
             assert!(allowed_update_url(original.as_str()));
-            assert!(!allowed_update_url(attachment.as_str()));
-            assert!(allowed_redirect(&[original], &attachment));
-            assert!(allowed_response_url(&attachment));
+            for repo in ["vodka-continued", "vodka"] {
+                let attachment = url(&format!("https://lucia.st/git/ClemEsBot1/{repo}/{tag}/{id}/{name}"));
+                assert!(!allowed_update_url(attachment.as_str()));
+                assert!(allowed_redirect(&[original.clone()], &attachment));
+                assert!(allowed_response_url(&attachment));
+            }
         }
     }
 
@@ -1599,7 +1604,7 @@ mod tests {
     fn mirror_redirects_require_exact_release_tags() {
         for tag in ["v0.9.2-vram.1.2.10", "v1.10.0-vram.10.0.0"] {
             let original = url(&format!("{RELEASE_PAGE}/download/{tag}/{ASSET_NAME}"));
-            let next = url(&format!("{MIRROR_FILES}{tag}/1/{ASSET_NAME}"));
+            let next = url(&format!("{}{tag}/1/{ASSET_NAME}", MIRROR_FILES[0]));
             assert!(allowed_redirect(&[original], &next));
         }
         for tag in [
@@ -1607,7 +1612,7 @@ mod tests {
             "v0.9.2-vram.1.2.1.0", "v0.9.2-vram.1.2.01", "v0.9.2-vram.1.2.+1", "v0.9.2-vram.1.2.1-beta",
             "v0.9.2-vram.1.2.1+meta", "v0.9-vram.1.2.1", "v0.9.2-fix.1.2.1",
         ] {
-            let next = url(&format!("{MIRROR_FILES}{tag}/1/{ASSET_NAME}"));
+            let next = url(&format!("{}{tag}/1/{ASSET_NAME}", MIRROR_FILES[0]));
             assert!(!allowed_response_url(&next), "{tag}");
         }
     }
@@ -1624,7 +1629,7 @@ mod tests {
     #[test]
     fn mirror_redirect_cannot_switch_host_release_or_file() {
         let previous = [url(
-            "https://git.gtahub.st/ClemEsBot1/vodka/releases/download/v0.9.2-vram.1.2.1/SHA256SUMS.txt",
+            "https://git.gtahub.st/ClemEsBot1/vodka-continued/releases/download/v0.9.2-vram.1.2.1/SHA256SUMS.txt",
         )];
         for target in [
             "http://lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
@@ -1633,6 +1638,8 @@ mod tests {
             "https://user:pass@lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
             "https://lucia.st:8443/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
             "https://lucia.st/git/other/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
+            "https://lucia.st/git/ClemEsBot1/vodka-other/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
+            "https://lucia.st/git/other/vodka-continued/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt",
             "https://lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/bad/SHA256SUMS.txt",
             "https://lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1//SHA256SUMS.txt",
             "https://lucia.st/git/ClemEsBot1/vodka/v0.9.2-vram.1.2.1/16108/SHA256SUMS.txt/extra",

@@ -39,19 +39,21 @@ const script = launcherScript([registry, ...tabs, ...handlers].map(node => node.
 function fixture() {
   const calls = []
   const canvas = { dataset: {}, scrollTop: 120, classList: { toggle: (_, active) => { canvas.logs = active } } }
+  const frame = { dataset: {} }
   const pane = { setAttribute: (key, value) => { pane[key] = value } }
   const page = label => ({ render: () => label })
   const state = {
     closeDropdown() {}, syncDropdowns() {}, dropdownTarget: field => field,
     esc: String, tx: String, document: { querySelector: () => ({ focus: () => calls.push('focus row') }) },
     boot: { platform: { actions: ['benchmark'] } },
-    tab: 'Play', icons: {}, canvas, pane, calls,
+    tab: 'Play', icons: {}, canvas, pane, frame, calls,
     playPage: page('play'), settingsPage: page('settings'), benchmarkPage: page('benchmark'), savesPage: page('saves'),
     modsPage: page('mods'), systemPage: page('system'), logsPage: page('logs'),
     pathStates: { dataDir: { state: 'ok' } },
     el(id) {
       if (id === 'canvas') return canvas
       if (id === 'pane') return pane
+      if (id === 'app-frame') return frame
       return { dataset: {}, querySelector() {}, scrollTo() {}, focus: () => calls.push('focus ' + id), scrollIntoView: () => calls.push('scroll ' + id) }
     },
     updateChrome() {},
@@ -63,7 +65,7 @@ function fixture() {
     refreshSaveSources: () => calls.push('saves'),
   }
   const ids = runInNewContext(script, state)
-  assert.deepEqual([...runInNewContext('primary', state)], ['Settings', 'Saves', 'Mods', 'System'])
+  assert.deepEqual([...runInNewContext('primary', state)], ['Play', 'Settings', 'Saves', 'Mods', 'System'])
   const original = state.el
   state.badge = {}
   state.tabSystem = { ...original('tab-System'), setAttribute(k, v) { this[k] = v }, removeAttribute(k) { delete this[k] } }
@@ -111,11 +113,14 @@ test('legacy links focus the new tab and reveal the right System section', () =>
   assert.deepEqual(s.calls, ['focus tab-System'])
 })
 
-test('opening Settings or the first-run Play page reads the display and uw-options.ini sizes again', () => {
+test('opening Play reads the display and uw-options.ini sizes again, and setup hides the view', () => {
   for (const firstRunPending of [false, true]) {
     const s = Object.assign(fixture(), { tab: 'Mods', firstRunPending, settingsTab: 'graphics' })
     s.selectTab('Play')
-    assert.equal(s.tab, firstRunPending ? 'Play' : 'Settings')
+    assert.equal(s.tab, 'Play')
+    assert.equal(s.pane.innerHTML, 'play')
+    assert.equal(s.pane['aria-labelledby'], 'tab-Play')
+    assert.equal(s.frame.dataset.home, String(!firstRunPending))
     assert.deepEqual(s.calls, ['displays'])
   }
 })

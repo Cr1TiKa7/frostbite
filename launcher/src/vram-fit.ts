@@ -4,7 +4,7 @@ import {
   activeConsoleProfile, applyPreset, clearPresetHistory, consoleProfileEdit,
   graphicsPresets, matchesPreset, presetUndo, type GraphicsPreset,
 } from './graphics-presets'
-import { getLanguage } from './i18n'
+import { getLanguage, t } from './i18n'
 import { tx } from './render'
 import { state } from './state'
 import { views } from './views'
@@ -56,6 +56,12 @@ export function currentFit(): ConfigFit {
 
 function number(value: number) {
   return value.toLocaleString(getLanguage(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+}
+
+/** The estimate as a range, out of what the game can use. */
+export function fitRange(fit: ConfigFit): string {
+  const uncertainty = fit.observed ? 0.15 : 0.3
+  return t('{0} of {1} GB', number(fit.estimated_gb - uncertainty) + '–' + number(fit.estimated_gb + uncertainty), number(fit.budget_gb))
 }
 
 function reasonText({ key, params }: ConfigFit['reasons'][number]) {

@@ -17,6 +17,7 @@ import {
   tx,
 } from '../render'
 import { playWhenDone, shadersReady } from '../preparation'
+import { currentFit, fitRange } from '../vram-fit'
 import { ShaderStats } from '../shaderStats'
 import { state } from '../state'
 import { type LogLine, type ProcessKind } from '../types'
@@ -186,7 +187,7 @@ function updateFactsBar(): void {
   }
 }
 
-export function graphicsSummary(): string {
+function graphicsParts(): string[] {
   const profile = activeConsoleProfile()
   const up = settingValue('upscaler')
   const provider = up === 'default' ? (isNvidiaGpu() ? 'dlss' : 'fsr') : up
@@ -196,7 +197,33 @@ export function graphicsSummary(): string {
     provider === 'off' ? 'TAAU' :
       formatChoiceLabel(provider) + ' ' + formatChoiceLabel(mode === 'default' ? defaultUpscalerMode(state.config.launch.console) : mode),
     formatChoiceLabel(outputSize(state.config.launch.console, state.config.launch.resolution, state.hardware, state.config.launch.ultrawide)),
-  ].join(listSeparator())
+  ]
+}
+
+export function graphicsSummary(): string {
+  return graphicsParts().join(listSeparator())
+}
+
+/** What a Play click would start, under the view. */
+export function updateHomeFacts(): void {
+  const host = el('home-facts')
+  if (!host || state.tab !== 'Play') return
+  const [profile, upscaling, output] = graphicsParts()
+  const fit = currentFit()
+  const preparing = state.process?.active && state.process.kind === 'shaders'
+  const facts: [string, string, string?][] = [
+    [t('Graphics'), [profile, upscaling].join(listSeparator())],
+    [t('Display'), [output, ...(settingValue('hdr') === 'on' ? ['HDR'] : [])].join(listSeparator())],
+    [t('Shaders'), preparing ? t('Preparing shaders') : shadersReady() ? t('Ready') : t('Not checked')],
+    ...(fit.budget_gb ? [[t('VRAM'), fitRange(fit), fit.verdict] as [string, string, string]] : []),
+  ]
+  const html = facts.map(([label, value, verdict]) =>
+    `<div${verdict ? ` class="${verdict}"` : ''}><dt>${esc(label)}</dt><dd><bdi>${esc(value)}</bdi></dd></div>`).join('')
+  if (lastFacts.get(host) !== html) {
+    host.innerHTML = html
+    lastFacts.set(host, html)
+  }
+  el('home-hint')!.textContent = t('{0} opens the settings in the game', (state.values.menu_key ?? 'f10').toUpperCase())
 }
 
 function updateQuickGraphics(): void {
@@ -231,7 +258,8 @@ export function launchNotices(): string {
 }
 
 const playPage: Page = {
-  render: renderFirstRunSetup, restoreFocus: true, update: updateFirstRunActions,
+  render: () => state.firstRunPending ? renderFirstRunSetup() : `<h1 class="spoken-value">${tx('Play')}</h1>`,
+  restoreFocus: true, update: updateFirstRunActions,
 }
 
 export {

@@ -77,7 +77,7 @@
   padding-top: 12px;
   gap: 8px;
 }
-.mods-page .side-card .mod-buttons .btn { flex: 1 1 auto; height: auto; white-space: normal; }
+.mods-page .side-card .mod-buttons .btn { flex: 1 1 auto; height: auto; min-height: 38px; white-space: normal; }
 .mod-manual summary { cursor: pointer; font-size: 14px; color: var(--fg-muted); }
 .mod-dialog label { display: grid; gap: 6px; margin-top: 16px; font-size: 14px; }
 .mod-dialog input {

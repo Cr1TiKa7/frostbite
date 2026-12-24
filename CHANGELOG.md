@@ -1248,4 +1248,4 @@ D3D12 submissions fell from **152.5 to 78 command lists per frame**. Level 1–5
   - `3000–4500` draws: `27.60` → **`35.90 fps`** (+30.1%)
   - `4500–7000` draws: `31.50` → **`35.90 fps`** (+14.0%)
 
-The project is GPL-3.0-or-later and credits VIctory, XCL, Darner, larp (CNF build), and community contributors in the [guide](https://git.gtahub.st/ClemEsBot1/vodka/src/branch/main/docs/vodka-guide.md#license-and-credits). The source and release archives contain no game files, game code, game assets, or proprietary SDK binaries. See [LICENSE](LICENSE) for the distribution terms.
+The project is GPL-3.0-or-later and credits VIctory, XCL, Darner, larp (CNF build), and community contributors in the [guide](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/docs/vodka-guide.md#license-and-credits). The source and release archives contain no game files, game code, game assets, or proprietary SDK binaries. See [LICENSE](LICENSE) for the distribution terms.

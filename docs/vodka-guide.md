@@ -1,25 +1,19 @@
 # The original VODKA guide
 
-> This is the original VODKA guide to settings, HDR, mods, Linux and building. Its performance figures were measured by the original project, not with this fork.\
-> What this fork changes is in the [README](../README.md). Its launcher updates from, and goes back to, this fork's own releases only, from 1.2.1 onward. They are also on [its releases page](https://git.gtahub.st/ClemEsBot1/vodka/releases).
-
-**[🌐 vodka.build](https://vodka.build/)** · **[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**
+> This is the original VODKA guide to settings, HDR, mods, Linux and building. Its performance figures were measured by the original project, not with this version.\
+> The original project has shut down, and its website, downloads and chat are gone. What Vodka Continued changes is in the [README](../README.md).
 
 > [!CAUTION]
-> **These are the official downloads of the original VODKA. Its only official website is [vodka.build](https://vodka.build/).** Any other site claiming to be the original VODKA is fake. Impersonators have distributed malware alongside the launcher.
->
-> Download the original only from **[vodka.build](https://vodka.build/)** or its official mirror **[git.gtahub.st/skuza/vodka](https://git.gtahub.st/skuza/vodka)**. This fork is a separate, modified version. Download it only from **[this fork's releases](https://git.gtahub.st/ClemEsBot1/vodka/releases)**. Always verify your download against `SHA256SUMS.txt` from the same release before running it.
+> Download Vodka Continued only from **[its releases page](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases)**. Impersonators have distributed malware alongside the original launcher, and sites that claim to be the original VODKA now are fake. Always verify your download against `SHA256SUMS.txt` from the same release before running it.
 
 VODKA (by **skuza**) is a high-performance standalone Windows x64 fork of `larp`, an Xbox Series compatibility layer. It runs the title from a copy you supply and focuses on pushing rendered frame rates, VRAM stability, and effortless PC setup.
 
 **This repository and its release ZIP contain no game files, game assets, saves, caches, or proprietary SDK binaries.** Supply your own copy of the Xbox Series title. The project is independent of the game's developer and publisher. Some shaders in `shaders/replace` are adapted from translations of the title's own shaders. Others are written by hand. See [their notes](../shaders/replace/README.md).
 
-## Community & support
+## Support
 
-- Official website: [vodka.build](https://vodka.build/)
-- Chat, help and news: [VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)
-- Support development: [Ko-fi](https://ko-fi.com/skuza)
-- Mirror (code and releases, used by the launcher when GitHub is down): [git.gtahub.st/skuza/vodka](https://git.gtahub.st/skuza/vodka)
+- Problems and questions: [issues on GTA Hub](https://git.gtahub.st/ClemEsBot1/vodka-continued/issues)
+- Code and releases: [GTA Hub](https://git.gtahub.st/ClemEsBot1/vodka-continued)
 
 ## Requirements
 
@@ -50,7 +44,7 @@ Set `LARP_HIDE_PAD_CURSOR=1` to hide the pointer on controller input until the m
 
 ### GUI launcher
 
-Keep `vodka-launcher.exe` beside `vodka.exe`. The redesigned single-window launcher opens with H5 branding and the Dawn startup splash.
+Keep `vodka-launcher.exe` beside `vodka.exe`. It opens on the **Play** page, with the current setup under the **Play** button.
 
 1. Choose your game folder in **Settings → Launcher → Folders**. You can also change the paths for saves, settings and the shader cache there.
 2. The launcher automatically installs missing runtimes recommended for your GPU. Open **System → Runtimes** to install optional components or select **Repair** for files that fail verification. To manage downloads yourself, turn off **Install runtimes automatically** in **Settings → Launcher**.

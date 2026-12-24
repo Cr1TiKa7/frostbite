@@ -17,7 +17,7 @@ import { resetRemap } from './pages/remap'
 import { logsPage, renderLogActions, runLogAction } from './pages/logs'
 import { benchmarkPage } from './pages/benchmark'
 import { modsPage, refreshMods, runModAction } from './pages/mods'
-import { gameFileWarning, launchNotices, playHeading, playPage, updateFactsBar, updateQuickGraphics, updateShaderDrawer } from './pages/play'
+import { gameFileWarning, launchNotices, playHeading, playPage, updateFactsBar, updateHomeFacts, updateQuickGraphics, updateShaderDrawer } from './pages/play'
 import { refreshSaveSources, runSaveAction, savesPage } from './pages/saves'
 import {
   drawSettingsTabContent,
@@ -53,6 +53,7 @@ import {
   resolveEffectiveTokens,
 } from './palette'
 import { changePath, pickPath, refreshReady } from './paths'
+import { scene } from './scene'
 import { refreshSettings, saveConfig, scheduleColorSave } from './persistence'
 import {
   dlssFgStackState,
@@ -109,7 +110,7 @@ function scheduleSplashDismiss(): void {
     return
   }
   if (splashStartedAt === null) return
-  // Dissolve as soon as Dawn's 483ms animation completes (no extra hold).
+  // Dissolve as soon as the 480ms rise completes (no extra hold).
   const remaining = Math.max(0, 490 - (performance.now() - splashStartedAt))
   window.setTimeout(dismissSplashNow, remaining)
 }
@@ -230,6 +231,7 @@ function updateChrome(): void {
 
   updateActionbar()
   updateFactsBar()
+  updateHomeFacts()
   const titleEl = el('topbar-title')
   const metaEl = el('topbar-meta')
   if (titleEl) titleEl.innerHTML = getPageTitleHtml()
@@ -412,7 +414,7 @@ function applyTokenColorChange(tokenKey: string, hexValue: string, fromCoreAccen
   scheduleColorSave()
 }
 
-const primary: Tab[] = ['Settings', 'Saves', 'Mods', 'System']
+const primary: Tab[] = ['Play', 'Settings', 'Saves', 'Mods', 'System']
 const subTabs: Partial<Record<Tab, string[]>> = {
   get System() {
     return state.boot?.platform.actions.includes('benchmark')
@@ -422,7 +424,7 @@ const subTabs: Partial<Record<Tab, string[]>> = {
 }
 
 function primaryTab(): Tab {
-  return state.tab === 'Logs' || state.tab === 'Benchmark' ? 'System' : state.tab === 'Play' ? 'Settings' : state.tab
+  return state.tab === 'Logs' || state.tab === 'Benchmark' ? 'System' : state.tab
 }
 
 function sectionTabs(): string {
@@ -495,7 +497,7 @@ function updateHints(): void {
 
 export function navigate(event: KeyboardEvent): boolean {
   if (event.isComposing || event.altKey || state.editingProfile) return false
-  if (event.ctrlKey && /^[1-4]$/.test(event.key)) {
+  if (event.ctrlKey && /^[1-5]$/.test(event.key)) {
     selectTab(primary[Number(event.key) - 1], true)
   } else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && /^[qe]$/i.test(event.key) &&
       !(event.target as Element).closest('input:not([type=range],[type=checkbox]), textarea, select, :is([contenteditable], :popover-open)')) {
@@ -512,9 +514,11 @@ function renderPane(): void {
   const canvas = el('canvas')
   const pane = el('pane')
   if (!canvas || !pane) return
-  if (state.tab === 'Play' && !state.firstRunPending) state.tab = 'Settings'
   canvas.dataset.screen = state.tab
   canvas.dataset.sub = state.subTab
+  // First-run setup needs the room that Play gives to the view.
+  el('app-frame')!.dataset.home = String(state.tab === 'Play' && !state.firstRunPending)
+  el('page-title')!.textContent = t(primaryTab())
   const sub = el('section-tabs')!
   // Keep the track mounted so the underline can slide and focus survives refreshes.
   const section = primaryTab()
@@ -628,12 +632,12 @@ function normalizeTab(value: string): Tab {
     case 'Mods':
     case 'System':
     case 'Logs': return value
-    default: return 'Settings'
+    default: return 'Play'
   }
 }
 
 function selectTab(destination: string, focus = false): void {
-  const next = destination === 'Play' && !state.firstRunPending ? 'Settings' : normalizeTab(destination)
+  const next = normalizeTab(destination)
   const sub = destination === 'Runtimes' ? 'Runtimes' : destination === 'Setup' ? 'Health'
     : next === 'Logs' || next === 'Benchmark' ? next
     : destination === 'Benchmark' ? 'Health'
@@ -1001,17 +1005,24 @@ function fitTopBar(): void {
     const padding = parseFloat(getComputedStyle(nav).paddingInlineStart)
     return span + 2 * padding > nav.getBoundingClientRect().width + 0.5
   }
-  // Keep the official domain visible as long as the navigation fits.
-  top.classList.remove('compact-links', 'support-icons', 'icon-links')
+  top.classList.remove('compact-links', 'icon-links')
   if (!overflows()) return
   top.classList.add('compact-links')
-  if (!overflows()) return
-  top.classList.add('support-icons')
   if (overflows()) top.classList.add('icon-links')
+}
+
+/** The view on Play ends where the facts under it begin. */
+function fitScene(): void {
+  const facts = el('home-facts')
+  const frame = el('app-frame')
+  if (!facts?.offsetHeight || !frame) return
+  const below = frame.getBoundingClientRect().bottom - facts.getBoundingClientRect().top
+  frame.style.setProperty('--below-scene', Math.round(below) + 'px')
 }
 
 function fitShell(): void {
   fitTopBar()
+  fitScene()
   positionMarks()
   positionUpdateMenu()
 }
@@ -1021,11 +1032,11 @@ function mountShell(): void {
   listenForClose()
   window.addEventListener('resize', fitShell)
   void document.fonts.ready.then(fitShell)
-  const websiteTitle = tx('Open the official VODKA website (vodka.build)')
-  const brandMark = `<svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="588 545 360 363" width="30" height="30" aria-hidden="true" data-tauri-drag-region><g class="mark" fill="var(--accent, #ff7412)"><mask id="dawn-brand-cut" maskUnits="userSpaceOnUse" x="588" y="545" width="360" height="363"><rect x="588" y="545" width="360" height="363" fill="white"/><path fill="black" class="ink" d="M622 644Q615 621 636 621H690Q708 621 715 640L766 780L825 655Q852 585 916 612Q929 619 922 632Q858 618 835 671Q882 637 907 666Q868 655 814 716Q865 681 893 696Q853 696 798 766Q830 734 875 732L818 841Q807 861 790 861H749Q721 861 708 831Z"/></mask><path mask="url(#dawn-brand-cut)" d="M588 630Q588 545 673 545H863Q948 545 948 630V823Q948 908 863 908H673Q588 908 588 823Z"/></g></svg>`
+  const hubTitle = tx('Open the project page on GTA Hub')
   closeDropdown(app)
   app.innerHTML = `
-    <div class="app-frame" id="app-frame">
+    <div class="app-frame" id="app-frame" data-home="false">
+      ${scene()}
       <div class="titlebar" data-tauri-drag-region>
         <div class="win-controls" role="group" aria-label="${tx('Window controls')}">
           <button type="button" class="win-btn" data-action="win-min" title="${tx('Minimize')}" aria-label="${tx('Minimize window')}">${icons.winMin}</button>
@@ -1035,7 +1046,7 @@ function mountShell(): void {
       </div>
 
       <header class="top" data-tauri-drag-region>
-        <div class="brand" data-tauri-drag-region>${brandMark}<b data-tauri-drag-region>VODKA</b></div>
+        <div class="brand" data-tauri-drag-region><img class="brand-mark" src="/brand/icon.svg" alt="" width="36" height="36" draggable="false"><b data-tauri-drag-region>Vodka Continued</b></div>
         <nav class="nav" role="tablist" aria-label="${tx('Primary views')}">
           <span class="slab"></span>
           ${primary.map(id => `<button class="nv" id="tab-${id}" role="tab" data-tab="${id}" aria-controls="pane"
@@ -1044,21 +1055,11 @@ function mountShell(): void {
           </button>`).join('')}
         </nav>
         <div class="grow" data-tauri-drag-region></div>
-        <div class="rail-links">
-          <button type="button" class="rail-link website" data-action="open-link" data-link="website" aria-label="${websiteTitle}" title="${websiteTitle}">
-            <span class="rail-link-icon">${icons.website}</span>
-            <span class="rail-link-text"><strong dir="ltr">vodka.build</strong><small>${tx('Official website')}</small></span>
-          </button>
-          <button type="button" class="rail-link fluxer" data-action="open-link" data-link="fluxer" aria-label="${tx('Join Fluxer')}" title="${tx('Join the VODKA server on Fluxer')}">
-            <span class="rail-link-icon">${icons.fluxer}</span>
-            <span class="rail-link-text"><strong>${tx('Join Fluxer')}</strong><small>${tx('VODKA community')}</small></span>
-          </button>
-          <button type="button" class="rail-link kofi" data-action="open-link" data-link="kofi" aria-label="${tx('Support VODKA')}" title="${tx('Support VODKA on Ko-fi')}">
-            <span class="rail-link-icon">${icons.kofi}</span>
-            <span class="rail-link-text"><strong>${tx('Support VODKA')}</strong><small>${tx('Buy me a Ko-fi')}</small></span>
-          </button>
-        </div>
+        <button type="button" class="hub-link" data-action="open-link" data-link="project" aria-label="${hubTitle}" title="${hubTitle}">
+          <span dir="ltr">GTA Hub</span>${icons.external}
+        </button>
       </header>
+      <div class="page-title" id="page-title" aria-hidden="true" data-tauri-drag-region></div>
       <div id="section-tabs" class="tabs" hidden></div>
       <main class="canvas" id="canvas">
         <div class="canvas-inner">
@@ -1107,6 +1108,9 @@ function mountShell(): void {
   })
   shellObserver.observe(app.querySelector('.top')!)
   shellObserver.observe(menu)
+  // The System badge widens the menu, which moves every item in Arabic.
+  shellObserver.observe(app.querySelector('.nav')!)
+  shellObserver.observe(el('home-facts')!)
   fitShell()
   for (const menu of app.querySelectorAll<HTMLElement>('.action-menu')) {
     menu.onclick = event => {

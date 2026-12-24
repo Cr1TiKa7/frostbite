@@ -33,7 +33,7 @@ type NoticeAction = { label: string; action: string; primary?: boolean }
 class LauncherState {
   boot!: Bootstrap
   config!: Config
-  tab: Tab = 'Settings'
+  tab: Tab = 'Play'
   subTab = ''
   hardware: Hardware | undefined
   hardwarePending = true

@@ -1,5 +1,5 @@
 import { graphicsPresets, matchesPreset } from './graphics-presets'
-import { gameFileWarning, graphicsSummary } from './pages/play'
+import { gameFileWarning, graphicsSummary, playHeading } from './pages/play'
 import { icons, pathsReady } from './controls'
 import { firstRunPlayHint, firstRunReady } from './pages/first-run'
 import { listSeparator, t } from './i18n'
@@ -27,6 +27,8 @@ function actionbar(): string {
       <input type="checkbox" id="play-after">${tx('Play when done')}
     </label>
     <div class="key-hints" id="key-hints"></div>
+    <dl class="home-facts" id="home-facts"></dl>
+    <span class="home-hint" id="home-hint"></span>
     <div class="launch-group">
       <button type="button" class="btn primary btn-launch" id="topbar-launch" data-action="topbar-launch" disabled>
         ${icons.play}<span>${tx('Play')}</span>
@@ -77,10 +79,16 @@ function activityText(): string {
   return state.starting ? t('Starting…') : ''
 }
 
+/** Play names the graphics card. Its facts already list the setup a click would use. */
+function homeText(): [string, string] {
+  if (state.pathStates.gameDir.detail === 'Checking…') return [t('Checking…'), '']
+  return activityText() || !firstRunReady() ? statusText() : playHeading()
+}
+
 function updateTopbarLiveChip(): void {
   const status = el('foot-status')
   if (!status) return
-  const [title, detail] = statusText()
+  const [title, detail] = state.tab === 'Play' && !state.firstRunPending ? homeText() : statusText()
   status.hidden = false
   status.title = detail || title
   el('rail-status-text')!.textContent = title

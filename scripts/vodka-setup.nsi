@@ -23,8 +23,8 @@ Unicode True
 !endif
 
 !define APP_NAME "VODKA"
-!define PUBLISHER "skuza-oss"
-!define WEBSITE "https://vodka.build/"
+!define PUBLISHER "ClemEsBot1"
+!define WEBSITE "https://git.gtahub.st/ClemEsBot1/vodka-continued"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"
 !define APP_KEY "Software\${APP_NAME}"
 

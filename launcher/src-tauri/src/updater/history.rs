@@ -352,7 +352,7 @@ mod tests {
         assert!(info(fixture(tag), Some(tag)).is_ok());
         assert!(info(fixture(tag), Some("v0.9.2-vram.1.2.1")).is_err());
         let mut bad = fixture(tag);
-        bad.assets[1].browser_download_url = format!("https://git.vodka.build/ClemEsBot1/vodka/releases/download/{tag}/{CHECKSUMS_NAME}");
+        bad.assets[1].browser_download_url = format!("https://git.vodka.build/ClemEsBot1/vodka-continued/releases/download/{tag}/{CHECKSUMS_NAME}");
         assert!(info(bad, Some(tag)).is_err());
         let mut dup = fixture(tag);
         dup.assets.push(fixture(tag).assets.remove(0));
@@ -385,7 +385,7 @@ mod tests {
         for nullable in [false, true] {
             let mut json = serde_json::json!({
                 "tag_name":"v0.9.2-vram.1.2.0", "draft":false, "prerelease":false,
-                "html_url":"https://git.gtahub.st/ClemEsBot1/vodka/releases/tag/v0.9.2-vram.1.2.0"
+                "html_url":"https://git.gtahub.st/ClemEsBot1/vodka-continued/releases/tag/v0.9.2-vram.1.2.0"
             });
             if nullable {
                 json["name"] = serde_json::Value::Null;

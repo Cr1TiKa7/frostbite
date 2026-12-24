@@ -123,6 +123,7 @@ test('choosing a display keeps its name for when it is disconnected', async () =
   document.getElementById = document.querySelector = () => null
   document.querySelectorAll = () => []
   answer = command => command === 'game_displays' ? { displays: twins, width: 2560, height: 1440 } : undefined
+  state.tab = 'Settings'
   setLaunchOptionValue('gameDisplay', RIGHT)
   await state.configQueue
   const saved = calls.find(([command]) => command === 'save_config')[1].config.launch

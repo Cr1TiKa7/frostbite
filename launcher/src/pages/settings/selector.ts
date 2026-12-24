@@ -57,6 +57,10 @@ export function prepareRow(row: HTMLElement, key: string): void {
     mirrorSwitch(row, key, group)
     return
   }
+  if (group && fitsPills(items)) {
+    row.classList.add('has-pills')
+    return
+  }
   const wrap = row.querySelector<HTMLElement>('.select-wrap')
   const control = group ?? wrap ?? toggle?.closest<HTMLElement>('.switch')
   if (!control) return
@@ -88,6 +92,12 @@ export function prepareRow(row: HTMLElement, key: string): void {
     choice.prepend(list)
   }
   syncPicker(row)
+}
+
+// Show every choice when the row has room. Han, kana and Hangul are twice as wide.
+function fitsPills(items: HTMLButtonElement[]): boolean {
+  const width = items.map(item => item.textContent?.trim() ?? '').join('').replace(/[\u1100-\uffef]/g, '00').length
+  return items.length > 1 && items.length < 5 && width + items.length * 3 <= 40
 }
 
 // A switch reads On or Off. These two say what happens instead.
@@ -202,7 +212,7 @@ function defaultText(row: HTMLElement, key: string): string {
   if (typeof value === 'boolean') return switchLabels(key)[Number(value)]
   if (key === 'rememberWindowState') return t('On')
   if (key.startsWith('pad:')) return remapDefaultName(key)
-  if (key === 'theme') return t('VODKA')
+  if (key === 'theme') return t('Sunset')
   if (key === 'preset') return t('Balanced')
   if (row.querySelector('[data-slider]')) return formatSliderReadout(key, 'default').text
   if (row.querySelector('[data-title-switch]')) return t('Off')

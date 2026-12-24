@@ -1,15 +1,23 @@
-# VODKA fix
+# Vodka Continued
 
-A modified version of [VODKA](https://git.gtahub.st/skuza/vodka) 0.9.2. This version is **0.9.2-fix 1.2.3**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
+The original VODKA project has shut down. This is a modified version of VODKA 0.9.2 that goes on without it. It was called *VODKA fix* before. This version is **0.9.2-fix 1.3.0**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
 
 > [!IMPORTANT]
 > **Tested on one PC only**, with an RTX 4070 SUPER. Other graphics cards, Linux and most settings were checked by automated tests and by reading the code only. Back up your saves before you try it, and see [Good to know](#good-to-know).
 
-**[Download](https://git.gtahub.st/ClemEsBot1/vodka/releases)** · **[Report a problem](https://git.gtahub.st/ClemEsBot1/vodka/issues)** · **[Guide to settings, HDR, mods and Linux](https://git.gtahub.st/ClemEsBot1/vodka/src/branch/main/docs/vodka-guide.md)**
+**[Download](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases)** · **[Report a problem](https://git.gtahub.st/ClemEsBot1/vodka-continued/issues)** · **[Guide to settings, HDR, mods and Linux](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/docs/vodka-guide.md)**
 
 ## What is different from the original
 
-Each line says where the change comes from. **This fork** marks our own work. A number links to the pull request for the original VODKA, followed by its author. "Adapted" means that we took only a part of it or changed it to fit.
+Each line says where the change comes from. **This fork** marks our own work. A number names the pull request for the original VODKA, followed by its author. The original's pages are gone, so those links no longer open. "Adapted" means that we took only a part of it or changed it to fit.
+
+### The launcher
+
+- New look. The launcher opens on a **Play** page with an evening bay, the current graphics setup, display, shader state and expected video memory. The other pages share its colours and rounded controls, and short lists of choices show every option at once. (this fork)
+- All six themes have their own version of the sky. **Sunset** replaces the orange theme and is the default. (this fork)
+- New name and icon for the launcher and for `vodka.exe`. The original logo keeps its shape and gets a plus sign. (this fork)
+- Links to the original's website, chat and donation page are gone. **GTA Hub** at the top right opens this project. (this fork)
+- The VIrage benchmark no longer appears unless it is already installed, because its download is gone. (this fork)
 
 ### Video memory and PC memory
 
@@ -178,21 +186,23 @@ This fork's builds do not use the performance profile that the original's builds
 
 ## Install
 
-You need a working VODKA folder. If you have none, follow the [quick start in the guide](https://git.gtahub.st/ClemEsBot1/vodka/src/branch/main/docs/vodka-guide.md#quick-start) with the files from this fork.
+You need a working VODKA folder. If you have none, follow the [quick start in the guide](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/docs/vodka-guide.md#quick-start) with the files from this fork.
 
 1. Close the game and the launcher.
 2. Copy your VODKA folder, your saves and your launcher settings to a safe place. **Settings → Launcher → Folders** shows where your saves are. The launcher settings are in `launcher-config.json`, in `%APPDATA%\app.skuza.vodka` or beside the launcher.
-3. Download `vodka-win64.zip` and `SHA256SUMS.txt` from the [releases page](https://git.gtahub.st/ClemEsBot1/vodka/releases). Compare the checksum with `Get-FileHash -Algorithm SHA256 .\vodka-win64.zip`.
+3. Download `vodka-win64.zip` and `SHA256SUMS.txt` from the [releases page](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases). Compare the checksum with `Get-FileHash -Algorithm SHA256 .\vodka-win64.zip`.
 4. Extract the ZIP over your VODKA folder and replace the files. Your runtimes and mods stay in place.
-5. Start `vodka-launcher.exe` from that folder. It should show **0.9.2-fix 1.2.3**.
+5. Start `vodka-launcher.exe` from that folder. It should show **0.9.2-fix 1.3.0**.
 
-From 1.2.1 on, the launcher tells you about later versions of this fork and installs them when you choose **Update**. It checks the download against the published checksum and backs up your saves first. **Other versions**, in the menu of the version number, goes back to an older release, 1.2.1 at the earliest, because the launchers before it cannot update. Coming from 1.2.0 or earlier, install by hand once.
+**Coming from any version before 1.3.0, install this one by hand once.** The project's address has changed, and the older launchers only look at the old one. They do not show this update.
+
+From 1.3.0 on, the launcher tells you about later versions and installs them when you choose **Update**. It checks the download against the published checksum and backs up your saves first. **Other versions**, in the menu of the version number, goes back to an older release, 1.2.1 at the earliest. A launcher older than 1.3.0 does not find its way forward again, so you would have to install by hand once more.
 
 Installing a release of the original by hand replaces this fork's changes.
 
 ## Report a problem
 
-Use [this fork's issues page](https://git.gtahub.st/ClemEsBot1/vodka/issues), not the original's. Say what you did, which graphics card and driver you have, and add `launcher.log`. Check the log for personal details first.
+Use [this fork's issues page](https://git.gtahub.st/ClemEsBot1/vodka-continued/issues), not the original's. Say what you did, which graphics card and driver you have, and add `launcher.log`. Check the log for personal details first.
 
 ## Requirements
 
@@ -200,7 +210,7 @@ Use [this fork's issues page](https://git.gtahub.st/ClemEsBot1/vodka/issues), no
 - An NVIDIA RTX card with 8 GB of video memory or more. AMD Radeon RX 6000 and newer, and Linux, are experimental.
 - Your own copy of the Xbox Series title. No game files are included.
 
-Everything else, such as settings, HDR, mods, ultrawide, controls, Linux and troubleshooting, is in the [original VODKA guide](https://git.gtahub.st/ClemEsBot1/vodka/src/branch/main/docs/vodka-guide.md).
+Everything else, such as settings, HDR, mods, ultrawide, controls, Linux and troubleshooting, is in the [original VODKA guide](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/docs/vodka-guide.md).
 
 ## Build from source
 
@@ -211,18 +221,18 @@ You need Rust through rustup, Visual Studio Build Tools with the C++ workload an
 .\scripts\build-release.ps1    # Build the package into dist\
 ```
 
-Details are in the [guide](https://git.gtahub.st/ClemEsBot1/vodka/src/branch/main/docs/vodka-guide.md#build-from-source).
+Details are in the [guide](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/docs/vodka-guide.md#build-from-source).
 
 ## Modified version
 
-This is a modified version of VODKA by skuza, <https://git.gtahub.st/skuza/vodka>. ClemEsBot1 has modified it since 2026-12-22. This version is dated 2026-12-24. Its source and releases are at <https://git.gtahub.st/ClemEsBot1/vodka>. It is not an official VODKA release, and the original project does not support it.
+This is a modified version of VODKA by skuza, which was at <https://git.gtahub.st/skuza/vodka> until the project shut down. ClemEsBot1 has modified it since 2026-12-22. This version is dated 2026-12-24. Its source and releases are at <https://git.gtahub.st/ClemEsBot1/vodka-continued>. It is not an official VODKA release, and the original project does not support it.
 
-The licence is **GPL-3.0-or-later**, as for the original. See [LICENSE](https://git.gtahub.st/ClemEsBot1/vodka/src/branch/main/LICENSE). The licence texts of bundled libraries are in the `licenses` folder of the package.
+The licence is **GPL-3.0-or-later**, as for the original. See [LICENSE](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/LICENSE). The licence texts of bundled libraries are in the `licenses` folder of the package.
 
-No game files are included. Some shaders in [`shaders/replace`](https://git.gtahub.st/ClemEsBot1/vodka/src/branch/main/shaders/replace) are adapted from translations of the title's own shaders.
+No game files are included. Some shaders in [`shaders/replace`](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/shaders/replace) are adapted from translations of the title's own shaders.
 
 ## Credits
 
-Thanks to skuza and to everyone whose work VODKA is built on. They are named in the [credits of the original](https://git.gtahub.st/ClemEsBot1/vodka/src/branch/main/docs/vodka-guide.md#license-and-credits).
+Thanks to skuza and to everyone whose work VODKA is built on. They are named in the [credits of the original](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/docs/vodka-guide.md#license-and-credits).
 
 Thanks to the authors of the pull requests used here: `@Ibn_batutta`, `@hombagay`, `@rodziggy`, `@groster17800`, `@Nikita-P`, `@xicvz`, `@adwen-007`, `@corych`, `@HabibX34`, `@imbusy`, `@lixonik`, `@zDiazG`.

@@ -60,6 +60,10 @@ pub(crate) struct Capabilities {
 }
 pub(crate) fn capabilities(base: &Path, c: &Config) -> Capabilities {
     let root = c.paths.larp_exe.parent().map(Path::to_owned);
+    let mut actions = vec!["play", "shaders", "profile", "update"];
+    if crate::benchmark::is_installed(base) {
+        actions.push("benchmark");
+    }
     let facts = Capabilities {
         update_mode: if UPDATES { "automatic" } else { "manual" },
         archive: "vodka-win64.zip",
@@ -67,7 +71,7 @@ pub(crate) fn capabilities(base: &Path, c: &Config) -> Capabilities {
         agility: true,
         shortcut: true,
         required_checks: vec!["cpu", "gamefiles", "shaders", "shader-folder"],
-        actions: vec!["play", "shaders", "profile", "update", "benchmark"],
+        actions,
         runtime_dir: root.clone(),
         core: c.paths.larp_exe.clone(),
         shader_dir: root.and_then(|r| crate::pcsetup::resolve_shader_replace_dir(c, &r)),

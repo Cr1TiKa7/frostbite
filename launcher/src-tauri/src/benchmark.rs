@@ -283,7 +283,7 @@ pub fn overview(base: &Path, control: &Control, cache_dir: &Path) -> Overview {
         })
         .collect();
     runs.sort_by(|a, b| (&b.meta.started, &b.id).cmp(&(&a.meta.started, &a.id)));
-    let virage_installed = complete(&base.join("benchmark-tools").join(PACKAGE));
+    let virage_installed = is_installed(base);
     Overview {
         active,
         // Active runs poll history. Avoid scanning the cache during measurements.
@@ -326,6 +326,12 @@ pub fn delete_run(base: &Path, id: &str, control: &Control) -> Result<()> {
     );
     fs::remove_dir_all(run_directory(base, id)?)?;
     Ok(())
+}
+
+/// The original project's downloads are gone, and this package with them. The
+/// launcher offers the benchmark only where an earlier version installed it.
+pub(crate) fn is_installed(base: &Path) -> bool {
+    complete(&base.join("benchmark-tools").join(PACKAGE))
 }
 
 fn complete(dir: &Path) -> bool {
