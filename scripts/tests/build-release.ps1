@@ -252,10 +252,12 @@ public class ManifestFixture {
             }
             $oldPath = $env:PATH
             $oldDxc = $env:DXC
+            $oldCargoHome = $env:CARGO_HOME
             Push-Location -LiteralPath $bin
             try {
                 $env:PATH = $bin
                 $env:DXC = 'dxc.cmd'
+                $env:CARGO_HOME = Join-Path $bin 'cargo home'
                 Set-Runner pnpm 1
                 Set-Runner corepack 1
                 $profileData = "profile`0Cs00000000_8larp_hle`0$symbols"
@@ -333,10 +335,12 @@ public class ManifestFixture {
                     $hasWarning = ($warnings -join ' ') -match 'Cannot verify the training compiler or larp version'
                     if ($hasWarning -ne ($profileName -eq 'merged.profdata')) { throw "Unexpected PGO warnings: $warnings" }
                     $path = (Join-Path $bin $profileName).Replace('\', '/')
-                    $flags = @('-C', 'target-cpu=x86-64-v3', '-C', "profile-use=$path")
-                    $expected = if ($path -match '\s') { '|' + ($flags -join [char]31) } else { ($flags -join ' ') + '|' }
+                    # The most specific folder comes last, where rustc prefers it.
+                    $remap = @("$env:USERPROFILE=home", "$fixture=vodka", "$target=target", "$env:CARGO_HOME=cargo") |
+                        ForEach-Object { "--remap-path-prefix=$_" }
+                    $expected = '|' + ((@('-C', 'target-cpu=x86-64-v3') + $remap + @('-C', "profile-use=$path")) -join [char]31)
                     if ($calls.Count -ne 2 -or $calls[0] -cne "+stable build --release --locked -p larp --target x86_64-pc-windows-msvc|$expected" -or
-                        $calls[1] -cne 'build --release --locked||') { throw "Unexpected Cargo calls: $calls" }
+                        $calls[1] -cne "build --release --locked||$($remap -join [char]31)") { throw "Unexpected Cargo calls: $calls" }
                     if ($record.Count -ne 2 -or $record[0] -cne 'Verified PGO profile with stable (123 functions).') {
                         throw "Unexpected PGO verification or runtime input record: $record"
                     }
@@ -359,6 +363,8 @@ public class ManifestFixture {
                 Pop-Location
                 $env:PATH = $oldPath
                 $env:DXC = $oldDxc
+                if ($null -eq $oldCargoHome) { Remove-Item -LiteralPath Env:CARGO_HOME -ErrorAction SilentlyContinue }
+                else { $env:CARGO_HOME = $oldCargoHome }
             }
         }
         # A successful check with redirected stderr must reach the next gate.
@@ -439,6 +445,25 @@ public class ManifestFixture {
             if ($reader.ReadToEnd() -ne ('2' * 32)) { throw 'Wrong Blackwell shader in ZIP.' }
         } finally { $reader.Dispose() }
     } finally { $archive.Dispose() }
+
+    # No packaged file may name the user of this PC, in either text encoding.
+    $launcherFile = 'target/launcher/release/larp-launcher.exe'
+    $launcherPath = Join-Path $fixture $launcherFile
+    foreach ($leak in "$env:USERPROFILE\.cargo\registry", $env:USERPROFILE.Replace('\', '/'),
+        $env:USERPROFILE.Replace('\', '\\').ToUpperInvariant(), "D:\build\$env:USERNAME\vodka", 'D:\Users\Example\.rustup') {
+        foreach ($encoding in [Text.Encoding]::UTF8, [Text.Encoding]::Unicode) {
+            [IO.File]::WriteAllBytes($launcherPath, [byte[]]([Text.Encoding]::ASCII.GetBytes("$id`0") + $encoding.GetBytes($leak)))
+            Assert-PackageFailure 'zipped vodka-launcher\.exe names a folder'
+        }
+    }
+    Set-FixtureFile $launcherFile "$id`0vodka\crates`0cargo\registry`0${env:USERNAME}s`0C:\Users\"
+    & $packager -TargetDir $target -SkipBuild -SkipInstaller -SkipManifestCheck
+    Set-FixtureFile $launcherFile $id
+    $published = (Get-FileHash -LiteralPath $zip).Hash
+    Set-FixtureFile 'README.md' "See $env:USERPROFILE\notes."
+    Assert-PackageFailure 'zipped README\.md names a folder'
+    Set-FixtureFile 'README.md' 'fixture'
+    if ((Get-FileHash -LiteralPath $zip).Hash -ne $published) { throw 'Published a zip that names the user.' }
 
     # An old archive on disk must not join a Windows-only mirror upload.
     $linuxName = 'vodka-linux-x86_64.tar.gz'
