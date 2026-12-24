@@ -189,10 +189,16 @@ struct PadState {
 }
 
 impl PadState {
+    /// Whether the right stick is held off its rest.
+    fn right_stick_active(&self) -> bool {
+        self.right_x.abs() > 0.25 || self.right_y.abs() > 0.25
+    }
+
     /// Whether anything on the pad is pressed or held off its rest.
     fn pressed(&self) -> bool {
         self.buttons != 0
-            || [self.left_trigger, self.right_trigger, self.left_x, self.left_y, self.right_x, self.right_y]
+            || self.right_stick_active()
+            || [self.left_trigger, self.right_trigger, self.left_x, self.left_y]
                 .iter()
                 .any(|v| v.abs() > 0.25)
     }
@@ -3156,6 +3162,9 @@ impl Hub {
             0
         };
         AIRCRAFT_PAD_ACTIONS.store(actions, Ordering::Release);
+        // A full push at 25% sensitivity stays under the threshold, so ask the
+        // stick as it comes whether it takes over from the mouse.
+        let right_stick_active = pad.is_some_and(|raw| raw.right_stick_active());
         let pad = pad.map(|raw| {
             let pad = sticks::shaped(raw, physical_zero, pads[0], &gameplay);
             if larp_gpu::framewarp::active() {
@@ -3164,7 +3173,7 @@ impl Hub {
             larp_gpu::framewarp::record_stick(pad.right_x, pad.right_y);
             pad
         });
-        let events = state.poll(&self.devices, pad, pad_moved.is_some(), keys);
+        let events = state.poll(&self.devices, pad, pad_moved.is_some(), right_stick_active, keys);
         drop(state);
         if was_open != mnk::menu_open() {
             // The look has now released or reclaimed the mouse, even if it hasn't moved.
@@ -3211,12 +3220,14 @@ impl Hub {
 
 impl State {
     /// A poll's state for the two devices: `pad` the host's pads joined,
-    /// `keys` the keyboard's.
+    /// `right_stick_active` whether their right stick was pushed before its
+    /// response was applied, `keys` the keyboard's.
     fn poll(
         &mut self,
         devices: &[Device; DEVICES],
         pad: Option<PadState>,
         pad_moved: bool,
+        right_stick_active: bool,
         keys: Vec<KeyState>,
     ) -> Vec<Event> {
         let now = now();
@@ -3237,7 +3248,7 @@ impl State {
         // when it is on (`mnk`), with a host pad or without; else the fixed
         // table's keys until a host pad has pressed something (with a pad
         // in the user's hands the keyboard is a keyboard).
-        let sample = match mnk::sample(&keys, &mut self.taps) {
+        let sample = match mnk::sample(&keys, &mut self.taps, right_stick_active) {
             _ if holding => mnk::Sample::default(),
             Some(sample) => sample,
             None if HOST_PAD_USED.load(Ordering::Relaxed) => mnk::Sample::default(),

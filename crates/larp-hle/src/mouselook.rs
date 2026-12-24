@@ -1309,7 +1309,13 @@ pub fn radial_wheel_active() -> bool {
 /// pause, no player yet, the pause or shop menu, a modal; `None` in the
 /// world (the weapon wheel included).
 pub fn menu_or_paused() -> Option<&'static str> {
-    screen_shown(BASE.load(Ordering::Acquire), false)
+    menu_or_paused_at(BASE.load(Ordering::Acquire), SCREENS.load(Ordering::Acquire))
+}
+
+fn menu_or_paused_at(look: usize, screens: usize) -> Option<&'static str> {
+    // NativeAim = 0 skips the look hook, but the virtual stick still needs
+    // to leave positional mode when the player opens the save menu.
+    screen_shown(if look == 0 { screens } else { look }, false)
 }
 
 /// The player's wanted stars, read at most every quarter second; `None` where
@@ -2449,13 +2455,19 @@ mod tests {
             assert!(play());
         }
         // Enter the map through pause, navigate, then return to play.
+        // The virtual stick sees both phases even without a look hook.
+        assert_eq!(menu_or_paused_at(0, 0), None);
         data[MENU_PAUSE - SYS_PAUSE].set(1);
         assert!(!play());
+        assert_eq!(menu_or_paused_at(0, base), Some("menu_pause"));
+        assert_eq!(menu_or_paused_at(base, 0), Some("menu_pause"));
         components[0][7].set(2 << 16);
         data[MENU_PAUSE - SYS_PAUSE].set(0);
         assert!(!play());
+        assert_eq!(menu_or_paused_at(0, base), Some("pause_menu"));
         components[0][7].set(0);
         assert!(play());
+        assert_eq!(menu_or_paused_at(0, base), None);
         modal[5].set(1);
         assert!(!play());
         modal[5].set(0);

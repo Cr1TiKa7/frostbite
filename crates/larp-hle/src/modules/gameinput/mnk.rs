@@ -2763,6 +2763,19 @@ impl Mouse {
         sample
     }
 
+    // A positional mouse stick holds its last angle indefinitely. Even a
+    // one-count diagonal movement can then mask both physical axes in
+    // with_keys. Drop the held position and any filtered look tail together
+    // so neither comes back when the player releases the stick.
+    fn yield_to_stick(&mut self, active: bool, manual: bool) {
+        if active && !manual {
+            self.stick = [0.0; 2];
+            self.pos_stick = [0.0; 2];
+            self.velocity = [0.0; 2];
+            self.last_motion = None;
+        }
+    }
+
     fn update_look(&mut self, delta: [i32; 2], now: Instant, elapsed: Duration, sensitivity: f32) {
         if delta != [0, 0] {
             self.last_motion = Some(now);
@@ -3173,7 +3186,7 @@ impl Sample {
 
 /// The pad mouse and keyboard make now, `keys` the keyboard's held keys as
 /// the poll has them; `None` while off.
-pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
+pub(super) fn sample(keys: &[KeyState], taps: &mut Taps, right_stick_active: bool) -> Option<Sample> {
     let b = load_bindings()?;
     let b = b.as_ref();
     let mut m = mouse();
@@ -3366,6 +3379,7 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
         gameplay_controls.blocked_triggers = m.triggers.held_over;
     }
     let walk_held = b.walk != 0 && held(b.walk);
+    m.yield_to_stick(right_stick_active, rs_mouse_held);
     let mut pad = eval_pad_at(
         b,
         held,
@@ -4554,6 +4568,29 @@ pub(crate) mod tests {
              Focus = CapsLock, Mouse4\n",
         )
         .expect("stock bindings parse")
+    }
+
+    #[test]
+    fn physical_right_stick_reclaims_both_axes_from_a_held_mouse_angle() {
+        let mut m = Mouse::default();
+        m.update_positional_stick([1, -1], 0.135);
+        let held = m.stick;
+        assert!(held.iter().all(|v| *v != 0.0));
+        let drift = PadState { left_x: 1.0, right_x: 0.02, buttons: RIGHT_STICK, ..Default::default() };
+        m.yield_to_stick(drift.right_stick_active(), false);
+        assert_eq!(m.stick, held);
+        let raw = PadState { right_x: -1.0, right_y: 0.1, ..drift };
+        m.yield_to_stick(raw.right_stick_active(), true); // explicit RightStickMouse
+        assert_eq!(m.stick, held);
+
+        m.yield_to_stick(raw.right_stick_active(), false);
+        let shaped = PadState { right_x: -0.25, right_y: 0.025, ..raw };
+        let mouse = PadState { right_x: m.stick[0], right_y: m.stick[1], ..Default::default() };
+        assert_eq!(super::super::with_keys(shaped, &mouse), shaped);
+        m.update_positional_stick([0, 0], 0.135);
+        assert_eq!(m.stick, [0.0; 2]);
+        m.update_positional_stick([1, -1], 0.135);
+        assert_eq!(m.stick, held);
     }
 
     #[test]
