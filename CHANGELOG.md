@@ -4,7 +4,7 @@
 
 This is a preview. **Nobody has played the game with Hustler through this launcher yet.** Back up your saves first.
 
-- **New base: Vodka Continued 1.0.2** instead of VODKA 0.7.7. Its changes are listed in the sections below and in the [README](https://github.com/Cr1TiKa7/frostbite/blob/main/README.md).
+- **New base: Vodka Continued 1.0.2** instead of VODKA 0.7.7. Its changes are listed in the [changelog](https://github.com/Cr1TiKa7/frostbite/blob/main/CHANGELOG.md) and in the [README](https://github.com/Cr1TiKa7/frostbite/blob/main/README.md).
 - **Hustler can be used as a second engine**, on Windows. It comes from the project [CoinTosser](https://git.gtahub.st/skodar/CoinTosser). Choose it on the **Play** page. It is experimental, a separate download, and needs a setup of about 11 minutes and 1.1 GB. VODKA stays the default. The [README](https://github.com/Cr1TiKa7/frostbite/blob/main/README.md#hustler-the-second-engine) lists what it needs and which settings have no effect.
 - Your saves are backed up before Hustler starts. If the backup fails, Hustler does not start.
 - New icon, and night blue with DodgerBlue accents as the default theme, in the launcher and in the panels of the game. If you chose another theme, it stays.

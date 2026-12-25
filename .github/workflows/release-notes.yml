@@ -1,0 +1,33 @@
+name: Release notes
+
+# Takes corrections of the changelog over into the published release of the
+# current version. Does nothing while that version is not published.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'CHANGELOG.md'
+      - 'scripts/release-notes.sh'
+      - '.github/workflows/release-notes.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Update the notes
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"\r\{0,1\}$/\1/p' apps/larp/Cargo.toml | head -n 1)
+          gh release view "v$version" > /dev/null || exit 0
+          commit=$(gh api "repos/$GH_REPO/commits/v$version" --jq .sha)
+          bash scripts/release-notes.sh "$version" "$commit" > notes.md
+          gh release edit "v$version" --notes-file notes.md

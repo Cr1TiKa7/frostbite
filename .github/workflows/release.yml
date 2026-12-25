@@ -103,9 +103,7 @@ jobs:
           version=${TAG#v}
           # The file is written on Windows, with its line endings.
           tr -d '\r' < dist/SHA256SUMS.txt | (cd dist && sha256sum -c -)
-          tr -d '\r' < CHANGELOG.md | awk -v v="$version" '/^## /{on=($2==v)} on' > notes.md
-          [ -s notes.md ]
-          printf '\n---\nBuilt from commit %s. Licensed GPL-3.0-or-later.\n' "$GITHUB_SHA" >> notes.md
+          bash scripts/release-notes.sh "$version" "$GITHUB_SHA" > notes.md
           flags=(--latest)
           if head -n 1 notes.md | grep -q '(preview)'; then flags=(--prerelease --latest=false); fi
           gh release create "$TAG" dist/vodka-continued-win64.zip dist/vodka-continued-hustler-win64.zip dist/SHA256SUMS.txt \
