@@ -593,7 +593,7 @@ function renderSetup(): string {
       </div>
       <aside class="side-card">
         <h2>${tx('Need help?')}</h2>
-        <p>${tx('Copy diagnostics and paste them into a report on GTA Hub. Personal paths are removed.')}</p>
+        <p>${tx('Copy diagnostics and paste them into a report on GitHub. Personal paths are removed.')}</p>
         <button type="button" class="btn" data-action="copy-diagnostics">${icons.copy}<span>${tx('Copy diagnostics')}</span></button>
         <button type="button" class="btn ghost" data-action="open-logs">${icons.folder}<span>${tx('Open Logs Folder')}</span></button>
       </aside></div>

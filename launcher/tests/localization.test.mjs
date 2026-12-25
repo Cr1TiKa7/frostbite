@@ -1460,7 +1460,7 @@ test('catalogs cover launcher controls, messages and runtime descriptions', asyn
     assert.equal(catalog.VODKA, 'VODKA', code)
     // The original project's site and community are gone. Nothing may send players there.
     assert.doesNotMatch(JSON.stringify(catalog), /fluxer|ko-?fi|(?<!git\.)vodka\.build/i, code)
-    assert.match(catalog['Open the project page on GTA Hub'], /GTA Hub/, code)
+    assert.match(catalog['Open the project page on GitHub'], /GitHub/, code)
     for (const { tagline } of PALETTE_PRESETS) {
       assert.notEqual(catalog[tagline], tagline, code + ' untranslated ' + tagline)
     }

@@ -1,12 +1,19 @@
 # Changelog
 
-## Unreleased - Frostbite
+## 0.2.0 - Frostbite on Vodka Continued, with Hustler (preview)
 
-- **The launcher is called Frostbite** and has a new icon. Night blue with DodgerBlue accents replaces **Sunset** as the default theme, in the launcher and in the panels of the game. If you chose another theme, it stays.
-- **Hustler can be used as a second engine**, on Windows. Choose it on the **Play** page. It is experimental, a separate download, and needs a setup of about 11 minutes. VODKA stays the default. The [README](README.md#hustler-the-second-engine) lists what it needs and which settings have no effect. **Nobody has played the game with it through this launcher yet.**
-- Your saves are backed up before Hustler starts.
-- The launcher no longer looks for updates. The published releases are those of Vodka Continued and would replace Frostbite.
-- The names of the programs, the settings folder and the main package are the same as before.
+This is a preview. **Nobody has played the game with Hustler through this launcher yet.** Back up your saves first.
+
+- **New base: Vodka Continued 1.0.2** instead of VODKA 0.7.7. Its changes are listed in the sections below and in the [README](https://github.com/Cr1TiKa7/frostbite/blob/main/README.md).
+- **Hustler can be used as a second engine**, on Windows. It comes from the project [CoinTosser](https://git.gtahub.st/skodar/CoinTosser). Choose it on the **Play** page. It is experimental, a separate download, and needs a setup of about 11 minutes and 1.1 GB. VODKA stays the default. The [README](https://github.com/Cr1TiKa7/frostbite/blob/main/README.md#hustler-the-second-engine) lists what it needs and which settings have no effect.
+- Your saves are backed up before Hustler starts. If the backup fails, Hustler does not start.
+- New icon, and night blue with DodgerBlue accents as the default theme, in the launcher and in the panels of the game. If you chose another theme, it stays.
+
+### Coming from Frostbite 0.1.x
+- **Install this version by hand.** The launcher of 0.1.7 cannot update to it, and this launcher does not look for updates.
+- The programs have new names: `vodka-continued-launcher.exe` and `vodka-continued.exe`. Delete `vodka-launcher.exe` and `vodka.exe` afterwards.
+- These parts of Frostbite 0.1.x are not in this version: the recorded benchmark route and the camera path, the CPU tuning and memory saving profiles, the test routine, and the performance patches that were only in Frostbite. They stay in version 0.1.7 and in the branch `frostbite-0.1`, together with the changelog of 0.1.x.
+- The first start takes longer, because shaders are prepared again.
 
 ## 1.0.2 - Linux package, Quit Game and smoother shadows
 

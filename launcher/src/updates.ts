@@ -40,7 +40,7 @@ function updateMenu(): string {
       <p>${tx('Installed v{0}', state.boot.appVersion)}</p>
       ${state.boot.platform?.updateMode === 'manual' ? `
       ${state.boot.platform.archive.endsWith('.tar.gz') ? `<p>${tx('Download {0} and extract it into a new folder.', state.boot.platform.archive)}</p>` : ''}
-      ${hasEngines() ? `<p>${tx('Frostbite does not update itself. Its base, Vodka Continued, has its own releases.')}</p>` : ''}
+      ${hasEngines() ? `<p>${tx('Frostbite does not update itself. New versions are on its releases page.')}</p>` : ''}
       <button type="button" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>` : `
       <button type="button" data-action="review-update" id="menu-update" hidden></button>
       <button type="button" data-action="check-update" id="menu-check">${icons.refresh}${tx('Check for updates')}</button>

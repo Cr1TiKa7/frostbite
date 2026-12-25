@@ -3,7 +3,7 @@
 Frostbite is a launcher for two engines: **VODKA**, in the version of Vodka Continued, and **Hustler**, an experimental second engine from the project [CoinTosser](https://git.gtahub.st/skodar/CoinTosser). You choose the engine on the **Play** page. VODKA is the default. The rest of this page is about the VODKA side. There, this copy changes only the look of the panels in the game.
 
 > [!NOTE]
-> This version of Frostbite, built on Vodka Continued, has not been released. The releases linked below are those of Vodka Continued. They have neither the Frostbite launcher nor Hustler. To get both, [build them from source](#build-from-source).
+> Version 0.2.0 is a preview. Download both packages from the [releases page](https://github.com/Cr1TiKa7/frostbite/releases). If you come from Frostbite 0.1.x, read the [changelog](https://github.com/Cr1TiKa7/frostbite/blob/main/CHANGELOG.md) first: some of its features are not in this version, and it has to be installed by hand.
 
 ## Hustler, the second engine
 
@@ -20,12 +20,12 @@ Hustler uses the same game folder and the same saves as VODKA, and draws through
 
 ## Vodka Continued
 
-The original VODKA project has shut down. Vodka Continued goes on from its last version. This is **1.0.2**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
+The original VODKA project has shut down. Vodka Continued goes on from its last version. Frostbite 0.2.0 contains **1.0.2**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
 
 > [!IMPORTANT]
 > **Tested on one PC only**, with an RTX 4070 SUPER. Other graphics cards, Linux and most settings were checked by automated tests and by reading the code only. Back up your saves before you try it, and see [Good to know](#good-to-know).
 
-**[Download](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases)** · **[Report a problem](https://git.gtahub.st/ClemEsBot1/vodka-continued/issues)** · **[Guide to settings, HDR, mods and Linux](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/docs/vodka-guide.md)**
+**[Download](https://github.com/Cr1TiKa7/frostbite/releases)** · **[Report a problem](https://github.com/Cr1TiKa7/frostbite/issues)** · **[Guide to settings, HDR, mods and Linux](https://github.com/Cr1TiKa7/frostbite/blob/main/docs/vodka-guide.md)**
 
 ## Benchmark
 
@@ -55,7 +55,7 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 - All pages are one long page. You scroll from **Play** through **Settings**, **Saves** and **Mods** to **System** without a stop, and the menu shows where you are. **Settings → Launcher → One long page** switches back to separate pages. (this fork)
 - All six themes have their own version of the sky. **Frostbite**, night blue with DodgerBlue accents, is the default. (this fork)
 - New name and icon. `vodka.exe` is now `vodka-continued.exe` and `vodka-launcher.exe` is `vodka-continued-launcher.exe`. The launcher is called **Frostbite** and has its own icon. (this fork)
-- Links to the original's website, chat and donation page are gone. **GTA Hub** at the top right opens this project. (this fork)
+- Links to the original's website, chat and donation page are gone. A button at the top right opens the project page. (this fork)
 - The panels in the game match the launcher: the performance panel (**F9**), the settings (**F10**) and the messages at the top of the picture. (this fork)
 - **Settings → Game → Quit Game in the pause menu** adds that entry to the game's own menu. It is off by default. When you turn it on, the launcher asks and then downloads two add-ons by other authors from their own pages: [NativeQuit](https://github.com/0xAuro/NativeQuit) 0.4.4 by 0xAuro and the mod loader [VISE](https://github.com/letilav0/VISE) 0.9.10 by letilav0. They are not part of this package. VISE is set up so that frame generation keeps working. Windows only. (this fork)
 - **System → Benchmark** works again. It uses the official release of [VIrage](https://github.com/VIrage-bench/VIrage), because the copy that the original offered is gone. (this fork)
@@ -132,7 +132,7 @@ Each line says where the change comes from. **This fork** marks our own work. A 
 
 ### Launcher and overlay
 
-- The launcher does not update itself. The published releases are those of Vodka Continued and would replace Frostbite. Its report button leads to Vodka Continued. (this fork)
+- The launcher does not update itself. New versions are on the [releases page](https://github.com/Cr1TiKa7/frostbite/releases). **GitHub** at the top right and the report button lead to Frostbite. (Frostbite)
 - The estimate of video memory learns from your last run, if that run used more than expected. It never goes down because of it. (this fork)
 - If your last run with the same settings ran short of memory, the launcher shows a tight fit. (this fork)
 - With **Ultrawide** on and **Resolution** on **Auto**, the estimate uses the size set in `uw-options.ini` and not the whole display. (this fork)
@@ -231,12 +231,12 @@ You need a working VODKA folder. If you have none, follow the [quick start in th
 
 1. Close the game and the launcher.
 2. Copy your VODKA folder, your saves and your launcher settings to a safe place. **Settings → Launcher → Folders** shows where your saves are. The launcher settings are in `launcher-config.json`, in `%APPDATA%\app.skuza.vodka` or beside the launcher.
-3. Download `vodka-continued-win64.zip` and `SHA256SUMS.txt` from the [releases page](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases). Compare the checksum with `Get-FileHash -Algorithm SHA256 .\vodka-continued-win64.zip`.
+3. Download `vodka-continued-win64.zip` and `SHA256SUMS.txt` from the [releases page](https://github.com/Cr1TiKa7/frostbite/releases), and `vodka-continued-hustler-win64.zip` if you want Hustler. Compare the checksum with `Get-FileHash -Algorithm SHA256 .\vodka-continued-win64.zip`.
 4. Extract the ZIP over your VODKA folder and replace the files. Your runtimes and mods stay in place.
-5. Start `vodka-continued-launcher.exe` from that folder. It should show **v1.0.2**.
+5. Start `vodka-continued-launcher.exe` from that folder. It should show **v0.2.0**.
 6. Delete `vodka.exe` and `vodka-launcher.exe` if they are still in the folder. They are the old programs under their old names. Point your own shortcuts, and anything that watches for `vodka.exe`, to the new names. If you raised the driver's shader heap or chose the graphics card for `vodka.exe`, **System → Health** offers it again for the new name.
 
-**Coming from the original or from an earlier version of this fork, install this one by hand once.** The project's address has changed, and the older launchers only look at the old one. They do not show this update.
+**Coming from the original, from Vodka Continued or from Frostbite 0.1.x, install this version by hand.** Their launchers do not offer it.
 
 Frostbite does not look for updates. Install a later version by hand, in the same way.
 
@@ -250,7 +250,7 @@ Download `vodka-continued-linux-x86_64.tar.gz` and `SHA256SUMS.txt` from the [re
 
 ## Report a problem
 
-Use [this fork's issues page](https://git.gtahub.st/ClemEsBot1/vodka-continued/issues), not the original's. Say what you did, which graphics card and driver you have, and add `launcher.log`. Check the log for personal details first.
+Use [Frostbite's issues page](https://github.com/Cr1TiKa7/frostbite/issues), not the original's. Say what you did, which graphics card and driver you have, and add `launcher.log`. Check the log for personal details first.
 
 ## Requirements
 
@@ -276,7 +276,7 @@ Details are in the [guide](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/
 
 This is a modified version of VODKA by skuza, which was at <https://git.gtahub.st/skuza/vodka> until the project shut down. ClemEsBot1 has modified it since 2026-12-22. This version is dated 2026-12-24. Its source and releases are at <https://git.gtahub.st/ClemEsBot1/vodka-continued>. It is not an official VODKA release, and the original project does not support it.
 
-Frostbite is a modified version of Vodka Continued 1.0.2, dated 2026-12-25. It adds Hustler as a second engine and changes the name, icon, colours and update behaviour of the launcher. Neither Vodka Continued nor CoinTosser supports it.
+Frostbite is a modified version of Vodka Continued 1.0.2, dated 2026-12-25. It adds Hustler as a second engine and changes the name, icon, colours and update behaviour of the launcher. Its source and releases are at <https://github.com/Cr1TiKa7/frostbite>. Neither Vodka Continued nor CoinTosser supports it.
 
 The licence is **GPL-3.0-or-later**, as for the original. See [LICENSE](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/LICENSE). The licence texts of bundled libraries are in the `licenses` folder of the package.
 

@@ -22,8 +22,8 @@ use tauri::{State, async_runtime};
 
 /// The Linux shell owns the guest lifecycle, paths and preparation output.
 pub(crate) const WRAPPED: bool = cfg!(target_os = "linux");
-/// Off: the only releases are those of Vodka Continued, and installing one
-/// would replace Frostbite.
+/// Off: the updater reads the releases of Vodka Continued, and installing one
+/// would replace Frostbite. It does not know the releases on GitHub yet.
 pub(crate) const UPDATES: bool = false;
 pub(crate) fn authorize_update() -> Reply<()> {
     if UPDATES {

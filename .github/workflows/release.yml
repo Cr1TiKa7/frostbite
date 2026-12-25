@@ -1,19 +1,15 @@
 name: Release
 
-# The launcher updates from GTA Hub, not from GitHub: see docs/development/fork-release.md.
-# Builds the package on GitHub. Run it from the Actions tab, after raising
-# the version on main. Without "publish" it only keeps the package as an artifact.
+# Builds both packages and publishes them as a release of this repository.
+# Push a tag vX.Y.Z to publish. Started by hand, or for a branch release/...,
+# it only checks and keeps the packages as an artifact. See docs/development/fork-release.md.
 on:
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish the release (off builds and checks only)
-        type: boolean
-        default: false
-      notes:
-        description: Release notes (empty lists the commits)
-        type: string
-        default: ''
+  push:
+    branches:
+      - 'release/**'
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
 
 permissions:
   contents: read
@@ -27,78 +23,89 @@ jobs:
 
   package:
     runs-on: windows-2025
-    timeout-minutes: 120
+    timeout-minutes: 150
     defaults:
       run:
         shell: powershell
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Compare the tag with the version
+        if: github.ref_type == 'tag'
+        run: |
+          $version = [regex]::Match((Get-Content -Raw apps/larp/Cargo.toml), '(?m)^version = "([^"]+)"').Groups[1].Value
+          if ('${{ github.ref_name }}' -cne "v$version") { throw "The tag is ${{ github.ref_name }}, the version is $version" }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
       - name: Install pnpm
         run: npm install --global pnpm@11.21.0
-      # Another DXC version compiles different bytes, and the package check
-      # refuses them. Reuse the files of the last release, whose sources match.
-      - name: Take the shader replacements of the last release
+      # Hustler's C++ library does not build below long paths.
+      - name: Copy the source to a short folder
         run: |
-          $tag = gh release view --json tagName -q .tagName
-          if ($LASTEXITCODE -or -not $tag) { throw 'No earlier release' }
-          git diff --quiet $tag HEAD -- shaders
-          if ($LASTEXITCODE) { throw "shaders/ changed since $tag. Build this release locally." }
-          gh release download $tag -p vodka-continued-win64.zip -p SHA256SUMS.txt -D $env:RUNNER_TEMP
+          git clone --quiet . D:\f
+          if ($LASTEXITCODE) { throw 'Clone failed' }
+      # Another DXC version compiles different bytes, and the package check
+      # refuses them. These files come from the same shader sources.
+      - name: Take the compiled shader replacements
+        working-directory: D:\f
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'base.zip'
+          $url = 'https://git.gtahub.st/ClemEsBot1/vodka-continued/releases/download/vodka-continued-1.0.2/vodka-continued-win64.zip'
+          curl.exe --fail --silent --show-error --location --retry 5 --retry-all-errors --output $zip $url
           if ($LASTEXITCODE) { throw 'Download failed' }
-          $zip = Join-Path $env:RUNNER_TEMP 'vodka-continued-win64.zip'
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-          if (-not (Select-String -Quiet -SimpleMatch $hash (Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt'))) { throw 'Wrong checksum' }
-          Expand-Archive $zip (Join-Path $env:RUNNER_TEMP 'last')
-          $from = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'last') -Recurse -Directory -Filter shader-replace | Select-Object -First 1
+          if ($hash -cne '26655c85443877f55bf45eaab52181fd27d0946d74fa9746b0fdbfda266f1efe') { throw "Wrong checksum $hash" }
+          $last = Join-Path $env:RUNNER_TEMP 'base'
+          Expand-Archive $zip $last
+          $from = Get-ChildItem $last -Recurse -Directory -Filter shader-replace | Select-Object -First 1
           New-Item -ItemType Directory -Force target | Out-Null
           Copy-Item $from.FullName target\shader-replace -Recurse
           # The build compiles a file again only when its source is newer.
           Get-ChildItem target\shader-replace -Recurse -File | ForEach-Object { $_.LastWriteTime = Get-Date }
-      - name: Build the package
-        run: .\scripts\build-release.ps1 -SkipInstaller
+      - name: Build the packages
+        working-directory: D:\f
+        run: .\scripts\build-release.ps1 -SkipInstaller -WithHustler -TargetDir D:\t
       - uses: actions/upload-artifact@v4
         with:
-          name: vodka-continued-win64
+          name: frostbite
           path: |
-            dist/vodka-continued-win64.zip
-            dist/SHA256SUMS.txt
+            D:\f\dist\vodka-continued-win64.zip
+            D:\f\dist\vodka-continued-hustler-win64.zip
+            D:\f\dist\SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
 
   publish:
-    if: inputs.publish
+    if: github.ref_type == 'tag'
     needs: [check, package]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      NOTES: ${{ inputs.notes }}
+      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: vodka-continued-win64
+          name: frostbite
           path: dist
       - name: Publish
         run: |
-          version=$(sed -n 's/^version = "\(.*\)".*/\1/p' apps/larp/Cargo.toml | head -n 1)
-          [ -n "$version" ]
+          version=${TAG#v}
           # The file is written on Windows, with its line endings.
           tr -d '\r' < dist/SHA256SUMS.txt | (cd dist && sha256sum -c -)
-          notes=(--generate-notes)
-          if [ -n "$NOTES" ]; then notes=(--notes "$NOTES"); fi
-          gh release create "vodka-continued-$version" dist/vodka-continued-win64.zip dist/SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --title "Vodka Continued $version" --latest "${notes[@]}"
+          tr -d '\r' < CHANGELOG.md | awk -v v="$version" '/^## /{on=($2==v)} on' > notes.md
+          [ -s notes.md ]
+          printf '\n---\nBuilt from commit %s. Licensed GPL-3.0-or-later.\n' "$GITHUB_SHA" >> notes.md
+          flags=(--latest)
+          if head -n 1 notes.md | grep -q '(preview)'; then flags=(--prerelease --latest=false); fi
+          gh release create "$TAG" dist/vodka-continued-win64.zip dist/vodka-continued-hustler-win64.zip dist/SHA256SUMS.txt \
+            --verify-tag --title "Frostbite $version" --notes-file notes.md "${flags[@]}"

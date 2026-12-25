@@ -1085,7 +1085,7 @@ function mountShell(): void {
   listenForClose()
   window.addEventListener('resize', fitShell)
   void document.fonts.ready.then(fitShell)
-  const hubTitle = tx('Open the project page on GTA Hub')
+  const hubTitle = tx('Open the project page on GitHub')
   closeDropdown(app)
   app.innerHTML = `
     <div class="app-frame" id="app-frame" data-home="false">
@@ -1108,7 +1108,7 @@ function mountShell(): void {
         </nav>
         <div class="grow" data-tauri-drag-region></div>
         <button type="button" class="hub-link" data-action="open-link" data-link="project" aria-label="${hubTitle}" title="${hubTitle}">
-          <span dir="ltr">GTA Hub</span>${icons.external}
+          <span dir="ltr">GitHub</span>${icons.external}
         </button>
       </header>
       <div class="notices" id="notices">

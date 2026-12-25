@@ -133,7 +133,7 @@ The updater of 1.0.2 would replace Frostbite with an upstream release. This buil
 ## Checks
 
 - Automated: config default and unknown value, state detection, resuming setup, start command and environment, clearing of inherited variables, process tree ends on Stop, removal leaves saves alone, package content rules. All existing tests stay green.
-- In the game, on Pascal's PC, with a save backup:
+- In the game, on the maintainer's PC, with a save backup:
   1. Setup from nothing, and again after Stop.
   2. First start with its restart, then a normal start.
   3. Save in VODKA, load in Hustler, save there, load in VODKA.
