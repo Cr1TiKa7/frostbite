@@ -48,7 +48,6 @@ Push-Location -LiteralPath $repo
 try {
     if ($Scope -in 'Runtime', 'Full') {
         $skip = @(if ($Hosted) {
-            '--'
             foreach ($test in @(
                 'resource::idle::tests::default_off_skips_stamps'
                 'resource::idle::tests::only_noted_idle_copies_lower_and_next_use_raises_once'
@@ -57,11 +56,14 @@ try {
             )) { '--skip'; $test }
         })
         Invoke-Check $cargo (@(
-            'test', '--locked', '--lib',
+            'test', '--locked', '--no-fail-fast', '--lib',
             '-p', 'larp-core', '-p', 'larp-loader', '-p', 'larp-pipeline', '-p', 'larp-formats',
             '-p', 'larp-deflate', '-p', 'larp-opus',
-            '-p', 'larp-gpu', '-p', 'larp-shader', '-p', 'larp-hle', '-p', 'larp-game', '-p', 'larp-ultrawide'
-        ) + $skip)
+            '-p', 'larp-shader', '-p', 'larp-hle', '-p', 'larp-game', '-p', 'larp-ultrawide'
+        ))
+        # One at a time: some tests compare counters of the whole process, which
+        # another test can change for a moment.
+        Invoke-Check $cargo (@('test', '--locked', '--lib', '-p', 'larp-gpu', '--', '--test-threads=1') + $skip)
         Invoke-Check $cargo @('test', '--locked', '-p', 'larp')
 
         # The CLI build normally populates target/shader-replace. Skip only
