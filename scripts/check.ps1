@@ -53,6 +53,15 @@ try {
                 'resource::idle::tests::only_noted_idle_copies_lower_and_next_use_raises_once'
                 'resource::placed_unmap_tests::last_anchor_detaches_views_and_tick_reaps_after_copy_release'
                 'rr::tests::gather_clears_stale_gap_even_when_rr_is_off'
+                # Without a graphics card these run on WARP and crash inside
+                # d3d10warp.dll. They pass on a real card, so run them locally.
+                'rrraw::distance::tests::rrraw_distance_accepts_interleaved_notes_for_both_consuming_frames'
+                'rrraw::distance::tests::rrraw_distance_can_record_before_the_boot_producer'
+                'rrraw::distance::tests::rrraw_distance_fill_rejects_bad_normals_and_maps_sky'
+                'rrraw::distance::tests::rrraw_distance_future_draw_cannot_impersonate_the_current_clock'
+                'rrraw::distance::tests::rrraw_distance_gpu_readback_is_fenced_and_tags_the_token'
+                'rrraw::distance::tests::rrraw_distance_gpu_stamp_rejects_stale_frame_and_wrong_jitter'
+                'rrraw::guides::specular_motion::tests::rrraw_camera_motion_reprojects_reflector_and_keeps_rough_primary_motion'
             )) { '--skip'; $test }
         })
         Invoke-Check $cargo (@(
