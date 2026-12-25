@@ -6,6 +6,7 @@ import {
 import { backendText } from '../backend-text'
 import { confirmAction } from '../confirm'
 import { icons } from '../controls'
+import { usesHustler } from '../engine'
 import { flushPendingWrites } from '../flush'
 import { getLanguage, t } from '../i18n'
 import { el, formatChoiceLabel, isBusyProcess, resolutionOptions, tx } from '../render'
@@ -349,7 +350,7 @@ function renderDetail(run: BenchmarkRun): string {
       </table>`
     : ''
   return `<tr class="bench-detail" id="bench-run-${esc(run.id)}"><td colspan="7"><div class="bench-detail-body">
-    <p>${esc(run.adapter ?? t('Unknown graphics card'))} · Vodka Continued ${esc(run.vodka)} · VIrage ${esc(run.virage)}</p>
+    <p>${esc(run.adapter ?? t('Unknown graphics card'))} · Frostbite ${esc(run.vodka)} · VIrage ${esc(run.virage)}</p>
     ${run.duration !== null ? `<p>${tx('Duration: {0} s', run.duration)}</p>` : ''}
     ${run.message ? `<p class="bench-error">${esc(backendText(run.message))}</p>` : ''}
     <dl class="bench-facts">${SAVED.map(([key, label]) => `<dt>${tx(label)}</dt><dd>${run.settings[key] ? esc(displayValue(key, run.settings[key])) : '—'}</dd>`).join('')}</dl>
@@ -438,6 +439,7 @@ function renderBenchmark(): string {
       <div><h1 id="bench-title">${tx('Benchmark')}</h1><button type="button" class="bench-link" data-bench-link>${brand} · The VIrage Team · GPLv3+</button></div>
       <div class="bench-actions">${head}</div>
     </div>
+    ${usesHustler() ? `<p class="setting-desc" role="status">${tx('The benchmark runs VODKA. It does not measure Hustler.')}</p>` : ''}
     ${version && !busy && !page.history.virageInstalled ? `<p class="setting-desc">${tx('First run downloads VIrage (~6.4 MB) from GitHub.')}</p>` : ''}
     ${status ? `<div class="page-cols"><div class="page-main bench-main">${options}</div><div class="bench-aside">${status}</div></div>` : `<div class="bench-main">${options}</div>`}
     ${renderLatest()}

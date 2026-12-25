@@ -19,30 +19,17 @@ fn centered(canvas: &mut Canvas, rect: Rect, label: &str, style: TextStyle, colo
     canvas.text(Point::new(x, y), &label, style, colour);
 }
 
-/// The project's icon, `size` wide: the logo and its plus on an evening sky.
+/// The project's icon, `size` wide: an F of ice and a crystal on blue.
 /// It keeps its own colours in every theme.
 pub fn logo(canvas: &mut Canvas, at: Point, size: f32) {
-    // `launcher/public/brand/icon.svg`. The logo keeps its own coordinates there.
-    enum Edge {
-        Line(i16, i16),
-        Quad(i16, i16, i16, i16),
-    }
-    use Edge::{Line, Quad};
-    const LETTER: &[Edge] = &[
-        Line(622, 644), Quad(615, 621, 636, 621), Line(690, 621), Quad(708, 621, 715, 640),
-        Line(766, 780), Line(825, 655), Quad(852, 585, 916, 612), Quad(929, 619, 922, 632),
-        Quad(858, 618, 835, 671), Quad(882, 637, 907, 666), Quad(868, 655, 814, 716),
-        Quad(865, 681, 893, 696), Quad(853, 696, 798, 766), Quad(830, 734, 875, 732),
-        Line(818, 841), Quad(807, 861, 790, 861), Line(749, 861), Quad(721, 861, 708, 831),
+    // `launcher/public/brand/icon.svg`, in its coordinates.
+    const LETTER: [(f32, f32); 10] = [
+        (64.0, 52.0), (198.0, 52.0), (176.0, 92.0), (112.0, 92.0), (112.0, 116.0),
+        (164.0, 116.0), (144.0, 154.0), (112.0, 154.0), (112.0, 174.0), (64.0, 222.0),
     ];
-    // The plus is a little larger than in the picture, so it survives at 20 pixels.
-    const PLUS: [(f32, f32); 12] = [
-        (200.0, 158.0), (222.0, 158.0), (222.0, 178.0), (242.0, 178.0), (242.0, 200.0), (222.0, 200.0),
-        (222.0, 220.0), (200.0, 220.0), (200.0, 200.0), (180.0, 200.0), (180.0, 178.0), (200.0, 178.0),
-    ];
-    const SKY: [Rgb; 3] = [Rgb::hex(0xffb64d), Rgb::hex(0xff5b7f), Rgb::hex(0x7a2a93)];
-    const INK: Rgb = Rgb::hex(0xfff4e8);
-    const STEPS: usize = 8;
+    const CRYSTAL: [(f32, f32); 4] = [(188.0, 144.0), (212.0, 178.0), (188.0, 212.0), (164.0, 178.0)];
+    const SKY: [Rgb; 3] = [Rgb::hex(0x4fb0ff), Rgb::hex(0x1e90ff), Rgb::hex(0x0a3f8f)];
+    const INK: Rgb = Rgb::hex(0xf0f7ff);
     if !size.is_finite() || size <= 0.0 {
         return;
     }
@@ -58,30 +45,8 @@ pub fn logo(canvas: &mut Canvas, at: Point, size: f32) {
         let strip = Rect::new(at.x, y, size, 1.0 / scale);
         canvas.clipped(strip, |canvas| canvas.rounded(square, 56.0 * unit, colour));
     }
-    let point = |x: i16, y: i16| place(f32::from(x) * 0.6667 - 388.0, f32::from(y) * 0.6667 - 359.5);
-    let mut points = Vec::with_capacity(LETTER.len() * STEPS);
-    let mut start = at;
-    for edge in LETTER {
-        match *edge {
-            Line(x, y) => {
-                start = point(x, y);
-                points.push(start);
-            }
-            Quad(cx, cy, x, y) => {
-                let control = point(cx, cy);
-                let end = point(x, y);
-                for i in 1..=STEPS {
-                    let t = i as f32 / STEPS as f32;
-                    let u = 1.0 - t;
-                    let quad = |a, b, c| u * u * a + 2.0 * u * t * b + t * t * c;
-                    points.push(Point::new(quad(start.x, control.x, end.x), quad(start.y, control.y, end.y)));
-                }
-                start = end;
-            }
-        }
-    }
-    canvas.polygon(&points, INK);
-    canvas.polygon(&PLUS.map(|(x, y)| place(x, y)), INK);
+    canvas.polygon(&LETTER.map(|(x, y)| place(x, y)), INK);
+    canvas.polygon(&CRYSTAL.map(|(x, y)| place(x, y)), INK);
 }
 
 /// `theme` for what lies on the pills of the evening sky.

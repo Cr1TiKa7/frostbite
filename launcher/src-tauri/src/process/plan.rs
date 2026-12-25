@@ -29,6 +29,8 @@ pub(super) fn append_action_args(
         Kind::Profile => {
             child.arg("nvprofile");
         }
+        // Runs Hustler's own programs, never VODKA's.
+        Kind::Engine => unreachable!("Hustler's setup has no VODKA command"),
     }
 }
 

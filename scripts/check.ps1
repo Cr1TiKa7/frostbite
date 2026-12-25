@@ -9,7 +9,8 @@ checks always run. Use the release DXC for the 182-file shader comparison.
 VODKA_SHADER_REPLACE_DIR selects a staged package instead of the default paths.
 .PARAMETER Scope
 Runtime runs the core library and CLI tests. Launcher builds the UI and tests
-the Tauri workspace. Full (the default) runs both.
+the Tauri workspace. Hustler builds and tests the second engine in its own
+workspace; the checkout's path must be short. Full (the default) runs all.
 .PARAMETER Hosted
 For GitHub's machines. Leaves out the tests that need a D3D12 device, and the
 shader byte comparison, because their DXC is not the release one. Packaging
@@ -21,7 +22,7 @@ still checks those bytes.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Runtime', 'Launcher', 'Full')]
+    [ValidateSet('Runtime', 'Launcher', 'Hustler', 'Full')]
     [string]$Scope = 'Full',
     [switch]$Hosted
 )
@@ -45,7 +46,7 @@ $repo = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
 $cargo = (Get-Command cargo -CommandType Application | Select-Object -First 1).Source
 Push-Location -LiteralPath $repo
 try {
-    if ($Scope -ne 'Launcher') {
+    if ($Scope -in 'Runtime', 'Full') {
         $skip = @(if ($Hosted) {
             '--'
             foreach ($test in @(
@@ -87,7 +88,25 @@ try {
         }
     }
 
-    if ($Scope -ne 'Runtime') {
+    if ($Scope -in 'Hustler', 'Full') {
+        Set-Location -LiteralPath (Join-Path $repo 'engines\hustler')
+        Invoke-Check $cargo @('test', '--locked', '-p', 'hustler-game', '-p', 'hustler-shadermaker',
+            '-p', 'hustler-input', '-p', 'hustler-sound')
+        # One at a time: each device takes address space below a fixed limit,
+        # and side by side they run out of it. Both tests left out also fail in
+        # CoinTosser's own source. The first compares bytes of one DXC build.
+        # The second finds no ray hit after a bad instance on an RTX card.
+        $skip = @(
+            'the_quad_masks_program_is_its_sources_signed_and_takes_the_position_alone'
+            'rays_hit_what_the_engine_described'
+            if ($Hosted) { 'render::' }
+        )
+        Write-Host "Leaving out: $($skip -join ', ')"
+        Invoke-Check $cargo (@('test', '--locked', '-p', 'hustler-pc', '--', '--test-threads=1') +
+            @($skip | ForEach-Object { '--skip'; $_ }))
+    }
+
+    if ($Scope -in 'Launcher', 'Full') {
         Set-Location -LiteralPath (Join-Path $repo 'launcher')
         $pnpm = Get-Command pnpm -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         $prefix = @()

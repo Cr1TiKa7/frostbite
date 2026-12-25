@@ -75,7 +75,7 @@ impl<'a> LogEvent<'a> {
         let target = fields.next().unwrap_or("");
         let category = if line.source == "launcher" || kind == Kind::Profile {
             Category::Launcher
-        } else if kind == Kind::Shaders
+        } else if matches!(kind, Kind::Shaders | Kind::Engine)
             || matches!(
                 first,
                 "PROGRESS" | "programs" | "containers" | "DXIL" | "replaced"

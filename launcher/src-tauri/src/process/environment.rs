@@ -503,15 +503,9 @@ fn build_for_adapter(
     if launch.dlss_preset != DEFAULT {
         child.env("LARP_DLSS_PRESET", &launch.dlss_preset);
     }
-    let owned = [
-        (launch.ultimate_edition, "9PN4LLBR8RCH"),
-        (launch.vice_city_pack, "9PLVSSH8849X"),
-    ]
-    .into_iter()
-    .filter_map(|(owned, id)| owned.then_some(id))
-    .collect::<Vec<_>>();
+    let owned = launch.owned();
     if !owned.is_empty() {
-        child.env("LARP_OWNED", owned.join(","));
+        child.env("LARP_OWNED", owned);
     }
 
     if launch.subrender_workers == 0 {

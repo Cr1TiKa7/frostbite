@@ -1,5 +1,6 @@
 import { gameTabPathKeys, pathFields, pathsReady } from './controls'
 import { refreshDisplays } from './displays'
+import { refreshHustler } from './engine'
 import { setNotice } from './feedback'
 import { t } from './i18n'
 import { refreshBindings } from './pages/keybinds'
@@ -52,6 +53,7 @@ async function refreshReady(): Promise<void> {
   })
 
   state.ready = pathsReady('play', state.pathStates)
+  void refreshHustler()
   if (!state.ready) {
     state.firstRunPending = true
   }

@@ -9,6 +9,8 @@ mod diagnostics;
 mod displays;
 mod first_run;
 mod hardware;
+#[cfg(windows)]
+mod hustler;
 mod instance;
 mod memory;
 mod mods;
@@ -1011,7 +1013,7 @@ fn setup_launcher(app: &AppHandle) -> Result<()> {
     let base = platform::base_dir(&shortcut::launcher_path(app)?, || Ok(app.path().app_config_dir()?))?;
     app.manage(Launcher::new(base));
     instance::enter(app)?;
-    if platform::UPDATES { updater::cleanup_old_launcher(); }
+    if cfg!(windows) { updater::cleanup_old_launcher(); }
     let play = std::env::args_os().nth(1).is_some_and(|arg| arg == quick_play::ARG);
     quick_play::start(app, play)
 }
@@ -1053,6 +1055,7 @@ fn main() {
         "VODKA-SOURCE:", env!("VODKA_SOURCE_COMMIT"), ":", env!("CARGO_PKG_VERSION"), ";"
     ));
     std::hint::black_box(BUILD_ID);
+    updater::keep_release_mark();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -1099,6 +1102,10 @@ fn main() {
             reset_bindings,
             start_process,
             stop_process,
+            #[cfg(windows)]
+            hustler::hustler_status,
+            #[cfg(windows)]
+            hustler::remove_hustler,
             benchmark_history,
             open_benchmark_run,
             delete_benchmark_run,
@@ -1146,7 +1153,7 @@ fn main() {
             save_import::commands::open_saves_folder,
         ])
         .run(tauri::generate_context!())
-        .expect("VODKA Launcher failed to start");
+        .expect("Frostbite failed to start");
 }
 
 // Preserve existing installations without selecting a developer-specific drive

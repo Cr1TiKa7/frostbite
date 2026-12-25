@@ -216,7 +216,7 @@ function defaultText(row: HTMLElement, key: string): string {
   if (['rememberWindowState', 'longPage', 'playPage', 'clearNews'].includes(key)) return t('On')
   if (key === 'quitGame') return t('Off')
   if (key.startsWith('pad:')) return remapDefaultName(key)
-  if (key === 'theme') return t('Sunset')
+  if (key === 'theme') return t('Frostbite')
   if (key === 'preset') return t('Balanced')
   if (row.querySelector('[data-slider]')) return formatSliderReadout(key, 'default').text
   if (row.querySelector('[data-title-switch]')) return t('Off')

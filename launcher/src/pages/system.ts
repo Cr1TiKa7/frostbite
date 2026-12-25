@@ -1,6 +1,7 @@
 import { renderRunnerSetup, setupReport } from '../runner-settings'
 import { backendText } from '../backend-text'
 import { icons } from '../controls'
+import { hustlerRow } from '../engine'
 import { setNotice } from '../feedback'
 import { applyPresetSettings, consoleProfileEdit } from '../graphics-presets'
 import { t } from '../i18n'
@@ -100,6 +101,7 @@ function renderRuntimes(): string {
       <div class="card-head"><h2 class="card-title" id="optional-heading">${tx('Optional')}</h2></div>
       ${optional.map(renderRuntimeRow).join('')}
     </section>` : ''}
+    ${hustlerRow()}
     ${!state.packages.length ? `<div class="empty-state">${state.runtimeLoading ? tx('Verifying local runtime SHA-256 digests…')
       : root ? tx('No components found. Recheck all to try again.') : tx('Check the VODKA core in Settings → Launcher → Folders first.')}</div>` : ''}
     ${root ? `<div class="runtimes-dir">

@@ -45,6 +45,7 @@ class LauncherState {
   values: Values = {}
   definitions = new Map<string, Definition>()
   process: DiagnosticStatus | undefined
+  hustler: import('./api/hustler').HustlerStatus | undefined
   starting = false
   stopping = false
   editingProfile = false

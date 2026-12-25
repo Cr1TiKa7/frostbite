@@ -494,6 +494,12 @@ fn status(root: &Path, package: &Package) -> Status {
     }
 }
 
+/// Whether every file of a package is there as it was published.
+#[cfg(windows)]
+pub(crate) fn verified(root: &Path, id: &str) -> bool {
+    lookup(id).is_ok_and(|package| status(root, package).status == State::Verified)
+}
+
 pub fn list(root: Option<&Path>) -> Vec<Status> {
     PACKAGES
         .iter()

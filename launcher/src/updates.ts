@@ -1,5 +1,6 @@
 import { backendText } from './backend-text'
 import { icons } from './controls'
+import { hasEngines } from './engine'
 import { closeDropdown, dropdownTarget, syncDropdowns } from './dropdown'
 import { setNotice } from './feedback'
 import { t } from './i18n'
@@ -34,11 +35,12 @@ function releaseSummary(info: UpdateInfo): string {
 
 function updateMenu(): string {
   return `<button type="button" class="rail-update-btn" id="rail-update-btn" popovertarget="update-menu"
-      aria-label="${tx('VODKA version')}"></button>
-    <div class="action-menu" popover id="update-menu" role="group" aria-label="${tx('VODKA update')}">
+      aria-label="${tx('Frostbite version')}"></button>
+    <div class="action-menu" popover id="update-menu" role="group" aria-label="${tx('Frostbite update')}">
       <p>${tx('Installed v{0}', state.boot.appVersion)}</p>
       ${state.boot.platform?.updateMode === 'manual' ? `
       ${state.boot.platform.archive.endsWith('.tar.gz') ? `<p>${tx('Download {0} and extract it into a new folder.', state.boot.platform.archive)}</p>` : ''}
+      ${hasEngines() ? `<p>${tx('Frostbite does not update itself. Its base, Vodka Continued, has its own releases.')}</p>` : ''}
       <button type="button" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>` : `
       <button type="button" data-action="review-update" id="menu-update" hidden></button>
       <button type="button" data-action="check-update" id="menu-check">${icons.refresh}${tx('Check for updates')}</button>
@@ -91,7 +93,7 @@ function drawUpdateUi(): void {
     const label = state.updateInstalling ? t('Updating…') : state.updateChecking ? t('Checking…')
       : available ? t('Update v{0}', available.latestVersion) : state.boot.platform?.updateMode === 'manual' ? t('Updates') : t('Check for updates')
     rail.innerHTML = `<bdi dir="ltr" class="rail-update-ver">v${esc(version)}</bdi><span class="rail-update-label">${esc(label)}</span>`
-    rail.title = `Vodka Continued v${version} · ${label}`
+    rail.title = `Frostbite v${version} · ${label}`
     rail.setAttribute('aria-label', rail.title)
   }
   const review = el<HTMLButtonElement>('menu-update')
@@ -120,7 +122,7 @@ function drawUpdateUi(): void {
       <div class="update-banner-head">
         ${icons.download}
         <div class="update-banner-copy">
-          <strong>${tx('Vodka Continued {0} is available', available.latestVersion)}</strong>
+          <strong>${tx('Frostbite {0} is available', available.latestVersion)}</strong>
           <small>${esc(releaseSummary(available))}</small>
         </div>
         <div class="update-banner-actions">
@@ -177,7 +179,7 @@ async function checkForUpdates(manual: boolean): Promise<void> {
       try { state.dismissedVersion = localStorage.getItem(laterKey) ?? '' } catch { /* session only */ }
     }
     if (manual) showCheckResult(info.updateAvailable
-      ? t('Vodka Continued {0} is available', info.latestVersion)
+      ? t('Frostbite {0} is available', info.latestVersion)
       : t("You're up to date"))
   } catch (error) {
     if (manual) showCheckResult(backendText(String(error)), true)
@@ -200,9 +202,9 @@ function showUpdate(): void {
   dialog.setAttribute('aria-labelledby', 'version-title')
   const size = info.assetSize ? ` · ${formatBytes(info.assetSize)}` : ''
   dialog.innerHTML = `
-    <h2 id="version-title">${tx('Vodka Continued {0} is available', info.latestVersion)}${esc(size)}</h2>
+    <h2 id="version-title">${tx('Frostbite {0} is available', info.latestVersion)}${esc(size)}</h2>
     <p>${tx('Installed v{0}', info.currentVersion)}</p>
-    <p>${tx('VODKA will verify the download against the SHA-256 checksum from {0}.', info.source ?? 'git.gtahub.st')}</p>
+    <p>${tx('Frostbite will verify the download against the SHA-256 checksum from {0}.', info.source ?? 'git.gtahub.st')}</p>
     <div class="release-notes" tabindex="0" dir="auto">${esc(info.notes.trim() || info.releaseName)}</div>
     <p>${tx('Your settings, saves and shader cache are kept.')}</p>
     <div class="version-actions">
@@ -296,7 +298,7 @@ async function showPreviousVersions(): Promise<void> {
     next.onclick = () => {
       const version = picker.value
       if (!versions.some(v => v.latestVersion === version)) return
-      title.textContent = t('Install Vodka Continued v{0}?', version)
+      title.textContent = t('Install Frostbite v{0}?', version)
       status.textContent = t('This replaces VODKA and its launcher. Your game and saves stay in place. Older versions may ignore newer settings.')
       closeDropdown(dialog)
       picker.parentElement!.hidden = true

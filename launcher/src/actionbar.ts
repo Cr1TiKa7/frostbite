@@ -1,6 +1,7 @@
 import { graphicsPresets, matchesPreset } from './graphics-presets'
 import { gameFileWarning, graphicsSummary, playHeading } from './pages/play'
 import { icons, pathsReady } from './controls'
+import { engineHint, engineReady, usesHustler } from './engine'
 import { firstRunPlayHint, firstRunReady } from './pages/first-run'
 import { listSeparator, t } from './i18n'
 import { updateShaderDrawer } from './pages/play'
@@ -36,7 +37,7 @@ function actionbar(): string {
       <div class="action-menu" popover id="launch-menu" role="group" aria-label="${tx('More launch options')}">
         <button type="button" data-process="play">${icons.play}<span id="launch-now">${tx('Play now (may stutter)')}</span></button>
         <button type="button" data-action="prepare-play" id="prepare-play">${icons.shaders}${tx('Prepare & play')}</button>
-        <button type="button" data-process="shaders">${icons.shaders}${tx('Prepare shaders only')}</button>
+        <button type="button" data-process="shaders" id="prepare-only">${icons.shaders}${tx('Prepare shaders only')}</button>
         <button type="button" data-jump-settings="game">${icons.settings}${tx('Launch options')}</button>
         <button type="button" data-tab="Mods">${icons.mods}${tx('Mods')}</button>
       </div>
@@ -62,6 +63,7 @@ function home(): string {
       </div>
       <div class="shader-progress" id="home-progress" hidden></div>
     </div>
+    <div class="engine-bar" id="engine-bar" hidden></div>
     <dl class="home-facts" id="home-facts"></dl>
     <div class="home-foot">
       <button type="button" class="rail-update-btn" id="home-version" popovertarget="update-menu"></button>
@@ -104,6 +106,7 @@ function statusText(): [string, string] {
   if (!firstRunReady()) return [firstRunPlayHint(), '']
   const warning = gameFileWarning()
   if (warning) return [warning, [t('System'), t('Health')].join(' → ')]
+  if (!engineReady()) return [engineHint(), '']
   const preset = graphicsPresets().find(matchesPreset)
   return [t('Ready to play'), [preset ? t(preset.label) : t('Custom'), graphicsSummary()].join(listSeparator())]
 }
@@ -113,6 +116,7 @@ function activityText(): string {
   if (state.process?.active) {
     if (state.process.kind === 'profile') return t('NV Profile…')
     if (state.process.kind === 'shaders') return t('Preparing shaders')
+    if (state.process.kind === 'engine') return t('Setting up Hustler')
     const start = state.telemetry.startedAt
     return t('Running · {0}', start ? formatDuration(Date.now() - start) : '00:00')
   }
@@ -163,6 +167,8 @@ function updateActionbar(): void {
   const active = !!state.process?.active
   const playing = active && state.process?.kind === 'play'
   const preparing = active && state.process?.kind === 'shaders'
+  const settingUp = active && state.process?.kind === 'engine'
+  const ready = firstRunReady() && engineReady()
   // The Play handler joins an automatic download. Manual installs own the files exclusively.
   const joining = state.starting && !!state.runtimeAuto?.active && !state.runtimeAuto.canceling
   const blocked = state.editingProfile || state.stopping || (!joining && (state.starting || state.runtimeBusy)) ||
@@ -172,8 +178,8 @@ function updateActionbar(): void {
     : joining ? t('Play now') : state.starting ? t('Starting…') : t('Play')
   main.innerHTML = `${active ? icons.stop : icons.play}<span>${esc(label)}</span>`
   main.classList.toggle('is-running', active)
-  main.disabled = !!state.stopping || (active ? !!state.starting : !!blocked || !firstRunReady())
-  main.title = !active && !firstRunReady() ? firstRunPlayHint() : ''
+  main.disabled = !!state.stopping || (active ? !!state.starting : !!blocked || !ready)
+  main.title = active || ready ? '' : firstRunReady() ? engineHint() : firstRunPlayHint()
 
   const more = el<HTMLButtonElement>('launch-more')!
   more.hidden = active
@@ -181,9 +187,14 @@ function updateActionbar(): void {
   more.classList.toggle('primary', !main.disabled)
   if (active) el('launch-menu')?.hidePopover()
   const now = el('launch-now')
-  if (now) now.textContent = joining ? t('Play now') : shadersReady() ? t('Play') : t('Play now (may stutter)')
+  if (now) now.textContent = joining ? t('Play now') : usesHustler() || shadersReady() ? t('Play') : t('Play now (may stutter)')
+  // Hustler makes its shaders in its own setup.
+  for (const id of ['prepare-play', 'prepare-only']) {
+    const item = el(id)
+    if (item) item.hidden = usesHustler()
+  }
   el<HTMLButtonElement>('prepare-play')!.disabled = !!state.runtimeBusy || !!state.runtimeAuto?.active || blocked || active || !firstRunReady() || !pathsReady('shaders', state.pathStates)
-  el('shader-progress')!.hidden = !preparing
+  el('shader-progress')!.hidden = !preparing && !settingUp
   el('play-after-label')!.hidden = !preparing
   const after = el<HTMLInputElement>('play-after')!
   after.checked = playWhenDone()
@@ -201,7 +212,7 @@ function updateActionbar(): void {
     focusAfterStart = false
   }
   updateTopbarLiveChip()
-  if (preparing) updateShaderDrawer()
+  if (preparing || settingUp) updateShaderDrawer()
   mirrorHome()
 }
 

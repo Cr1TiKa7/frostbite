@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [Runtime, Launcher]
+        scope: [Runtime, Launcher, Hustler]
     runs-on: windows-2025
     timeout-minutes: 45
     defaults:

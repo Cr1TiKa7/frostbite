@@ -68,10 +68,10 @@ def runtime_inputs(argv, log, pkg):
     seen = set()
     args = iter(argv[1:])
     for flag in args:
-        require(flag in ("-WithLinux", "-Toolchain", "-PgoProfdata") and flag not in seen,
+        require(flag in ("-WithLinux", "-WithHustler", "-Toolchain", "-PgoProfdata") and flag not in seen,
                 "unexpected or duplicate build flag")
         seen.add(flag)
-        if flag == "-WithLinux":
+        if flag in ("-WithLinux", "-WithHustler"):
             continue
         value = next(args, "")
         require(value.strip() and not value.lstrip().startswith("-") and not re.search(r"[\x00-\x1f]", value),

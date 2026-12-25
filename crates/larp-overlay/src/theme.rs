@@ -99,27 +99,27 @@ impl Theme {
     }
 
     pub const EMBER: Self = Self {
-        bg: Rgb::hex(0x2a0f45),
-        panel: Rgb::hex(0x34154f),
-        surface: Rgb::hex(0x431c5e),
-        hover: Rgb::hex(0x522570),
-        line: Rgb::hex(0x57306f),
-        line_strong: Rgb::hex(0x8a5aa6),
-        fg: Rgb::hex(0xfff4e8),
-        muted: Rgb::hex(0xd9b6dd),
-        subtle: Rgb::hex(0xb08cbd),
-        accent: Rgb::hex(0xffb64d),
-        on_accent: Rgb::hex(0x2a0f45),
-        ok: Rgb::hex(0x6ee7b0),
-        warn: Rgb::hex(0xffdf7a),
+        bg: Rgb::hex(0x0b1726),
+        panel: Rgb::hex(0x102036),
+        surface: Rgb::hex(0x172c48),
+        hover: Rgb::hex(0x1f3a5e),
+        line: Rgb::hex(0x24456d),
+        line_strong: Rgb::hex(0x3f73ad),
+        fg: Rgb::hex(0xf0f7ff),
+        muted: Rgb::hex(0xa9c4e0),
+        subtle: Rgb::hex(0x7f9fc0),
+        accent: Rgb::hex(0x1e90ff),
+        on_accent: Rgb::hex(0x0b1726),
+        ok: Rgb::hex(0x5fe0b0),
+        warn: Rgb::hex(0xffd479),
         on_warn: Rgb::hex(0x1a1200),
-        danger: Rgb::hex(0xff9aa8),
-        glow: Rgb::hex(0xff6f86),
-        sky_top: Rgb::hex(0x5b2180),
-        sky_mid: Rgb::hex(0xe8437f),
-        sky_low: Rgb::hex(0xff9150),
-        night: Rgb::hex(0x2a0f45),
-        day: Rgb::hex(0xfff4e8),
+        danger: Rgb::hex(0xff8f9c),
+        glow: Rgb::hex(0x6cc4ff),
+        sky_top: Rgb::hex(0x0b2a55),
+        sky_mid: Rgb::hex(0x1a5fae),
+        sky_low: Rgb::hex(0x4fa6ee),
+        night: Rgb::hex(0x0b1726),
+        day: Rgb::hex(0xf0f7ff),
     };
 
     const OBSIDIAN: Self = Self {
@@ -455,13 +455,13 @@ mod tests {
     #[test]
     fn mouse_accents_follow_the_last_preset_and_valid_overrides() {
         for (spec, expected) in [
-            ("ember", 0xffb64d),
+            ("ember", 0x1e90ff),
             ("vice", 0xff4d8d),
             ("ocean", 0x18e0d0),
             ("leonida", 0xff9442),
             ("preset = INK ; Accent = #12aBcD ; fg=#abc123", 0x12abcd),
             ("accent=123456", 0x123456),
-            ("vice;accent=#00aacc;ember", 0xffb64d),
+            ("vice;accent=#00aacc;ember", 0x1e90ff),
             ("ocean;accent=#bad;unknown", 0x18e0d0),
             ("vice;accent=#00aacc;accent=#aa4488;accent=oops", 0xaa4488),
         ] {

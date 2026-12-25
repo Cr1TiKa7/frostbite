@@ -34,6 +34,10 @@ Omitting this switch removes any previous Linux archive from dist.
 Path to the native x86-64 Tauri launcher from a trusted Linux build of this commit.
 .PARAMETER LinuxLauncherSha256
 SHA-256 supplied by that build, verified before and after packing.
+.PARAMETER WithHustler
+Also build the second engine from engines/hustler and package vodka-continued-hustler-win64.zip,
+to unpack over the launcher's folder. Its checkout path must be short: cl.exe refuses the
+longest source names below a deep folder. Omitting this switch removes any previous archive.
 .PARAMETER BuildId
 Shared <commit12>-<yyyyMMddHHmmss> identity. Required for a fresh -WithLinux build.
 With -SkipBuild the staged Windows executables provide the identity.
@@ -50,6 +54,7 @@ param(
     [switch]$SkipBuild,
     [switch]$SkipInstaller,
     [switch]$WithLinux,
+    [switch]$WithHustler,
     [string]$LinuxLauncher,
     [string]$LinuxLauncherSha256,
     [string]$BuildId,
@@ -422,9 +427,22 @@ if ($WithLinux) {
 
 $exe = Join-Path $TargetDir "$targetTriple\release\vodka.exe"
 $launcherExe = Join-Path $launcherTargetDir 'release\larp-launcher.exe'
+$hustlerDir = Join-Path $repo 'engines\hustler'
+$hustlerTargetDir = Join-Path $TargetDir 'hustler'
+# Everything in the second archive. The player's own larp.exe, render.pack and
+# Microsoft's or NVIDIA's files must never get in.
+$hustlerFiles = [ordered]@{}
+if ($WithHustler) {
+    foreach ($name in 'hustler.exe', 'hustler_game.dll', 'shadermaker.exe') {
+        $hustlerFiles["hustler/$name"] = Join-Path $hustlerTargetDir "release\$name"
+    }
+    foreach ($name in 'LICENSE', 'CREDITS.md', 'THIRD-PARTY-LICENSES.txt', 'UPSTREAM.md') {
+        $hustlerFiles["hustler/$name"] = Join-Path $hustlerDir $name
+    }
+}
 
 if ($SkipBuild) {
-    foreach ($path in @($exe, $launcherExe)) {
+    foreach ($path in @($exe, $launcherExe) + @($hustlerFiles.Values)) {
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
             throw "Release executable missing at '$path'. Run the script without -SkipBuild first."
         }
@@ -511,6 +529,14 @@ if ($SkipBuild) {
         CARGO_TARGET_DIR = $launcherTargetDir
         VODKA_BUILD_ID = $buildId
     } { cargo build --release --locked }
+
+    if ($WithHustler) {
+        Invoke-Build $hustlerDir @{
+            RUSTFLAGS = $null
+            CARGO_ENCODED_RUSTFLAGS = $remap -join [char]31
+            CARGO_TARGET_DIR = $hustlerTargetDir
+        } { cargo build --release --locked -p hustler-game -p hustler-shadermaker }
+    }
 }
 
 Assert-BuildId 'vodka-continued.exe' ([IO.File]::ReadAllBytes($exe)) $buildId
@@ -634,6 +660,7 @@ $package = 'vodka-continued-win64'
 $zipName = "$package.zip"
 $setupName = 'Vodka-Continued-Setup.exe'
 $linuxName = 'vodka-continued-linux-x86_64.tar.gz'
+$hustlerName = 'vodka-continued-hustler-win64.zip'
 $dist = Join-Path $repo 'dist'
 $release = Join-Path $dist $package
 $stage = Join-Path $dist ('.release-' + [guid]::NewGuid().ToString('N') + '.part')
@@ -808,6 +835,21 @@ try {
         $linuxHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $linuxArchive).Hash.ToLowerInvariant()
         $sumLines.Add("$linuxHash  $linuxName")
     }
+    if ($WithHustler) {
+        $hustlerZip = Join-Path $stage $hustlerName
+        $archive = [IO.Compression.ZipFile]::Open($hustlerZip, [IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($name in $hustlerFiles.Keys) {
+                Assert-NoUserPath $name ([IO.File]::ReadAllBytes($hustlerFiles[$name])) -Program:($name -match '\.(exe|dll)$')
+                [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                    $archive, $hustlerFiles[$name], $name, [IO.Compression.CompressionLevel]::Optimal)
+            }
+        } finally {
+            $archive.Dispose()
+        }
+        $hustlerHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $hustlerZip).Hash.ToLowerInvariant()
+        $sumLines.Add("$hustlerHash  $hustlerName")
+    }
     $sums = Join-Path $stage 'SHA256SUMS.txt'
     Set-Content -LiteralPath $sums -Value $sumLines -Encoding ascii
 
@@ -817,6 +859,7 @@ try {
         # folder or zip appears. File.Delete is a no-op when no installer exists.
         if ($SkipInstaller) { [IO.File]::Delete((Join-Path $dist $setupName)) }
         if (-not $WithLinux) { [IO.File]::Delete((Join-Path $dist $linuxName)) }
+        if (-not $WithHustler) { [IO.File]::Delete((Join-Path $dist $hustlerName)) }
         [IO.Directory]::Move($payload, $release)
     } catch {
         if (Test-Path -LiteralPath $backup) { [IO.Directory]::Move($backup, $release) }
@@ -828,6 +871,9 @@ try {
     }
     if ($WithLinux) {
         Move-Item -LiteralPath $linuxArchive -Destination (Join-Path $dist $linuxName) -Force
+    }
+    if ($WithHustler) {
+        Move-Item -LiteralPath $hustlerZip -Destination (Join-Path $dist $hustlerName) -Force
     }
     Move-Item -LiteralPath $sums -Destination (Join-Path $dist 'SHA256SUMS.txt') -Force
 } finally {
@@ -844,4 +890,5 @@ try {
 
 $installerNote = if ($makensis) { ", $(Join-Path $dist $setupName)" } else { '' }
 $linuxNote = if ($WithLinux) { ", $(Join-Path $dist $linuxName)" } else { '' }
-Write-Host "Wrote $(Join-Path $dist $zipName)$installerNote$linuxNote and SHA256SUMS.txt: v$version, build $buildId ($($shaderFiles.Count) shader files)."
+$hustlerNote = if ($WithHustler) { ", $(Join-Path $dist $hustlerName)" } else { '' }
+Write-Host "Wrote $(Join-Path $dist $zipName)$installerNote$linuxNote$hustlerNote and SHA256SUMS.txt: v$version, build $buildId ($($shaderFiles.Count) shader files)."

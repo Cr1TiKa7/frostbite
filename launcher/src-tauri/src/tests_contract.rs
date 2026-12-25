@@ -74,6 +74,7 @@ fn empty_config_has_the_windows_wire_defaults() {
         "rainFixDefaultV090": true,
         "language": "auto",
         "rememberWindowState": true,
+        "engine": "vodka",
         "theme": {"preset": "ember", "colors": {}},
         "paths": {
             "gameDir": "", "larpExe": "", "dataDir": "", "cacheDir": "",

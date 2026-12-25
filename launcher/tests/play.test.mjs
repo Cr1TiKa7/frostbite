@@ -180,7 +180,7 @@ test('footer shows the current setup, can cancel with missing data, and estimate
   s.preset = true
   assert.equal(s.playHeading()[0], 'Ready to play')
   s.firstRunPending = true
-  assert.deepEqual([...s.playHeading()], ['Set up VODKA', 'VODKA finds most things on its own.'])
+  assert.deepEqual([...s.playHeading()], ['Set up Frostbite', 'Frostbite finds most things on its own.'])
   assert.deepEqual([...s.statusText()], ready)
   s.firstRunPending = false
   s.ready = false

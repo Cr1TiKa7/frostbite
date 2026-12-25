@@ -79,6 +79,15 @@ pub(super) struct RunReport {
     pub(super) diagnostics: Diagnostics,
 }
 
+/// What an operation runs, decided before its worker starts.
+enum Work {
+    Vodka(LaunchContext, Command),
+    #[cfg(windows)]
+    HustlerSetup(Vec<crate::hustler::Step>),
+    #[cfg(windows)]
+    Hustler(Command),
+}
+
 // Reserve the operation without holding the state mutex across setup, I/O
 // or process waits. Early errors and worker completion both release it.
 struct Operation(Runner);
@@ -223,6 +232,8 @@ impl Runner {
     ) -> Result<()> {
         config.validate()?;
         crate::platform::ready(base)?;
+        let hustler = kind == Kind::Engine || (kind == Kind::Play && config.hustler());
+        ensure!(!hustler || cfg!(windows), "Hustler requires Windows");
         let mut config = config;
         let ctx = LaunchContext::new(&mut config, kind)?;
         let root = runtime_dir(&config.paths.larp_exe)?;
@@ -232,10 +243,23 @@ impl Runner {
         let vendor = hardware.vendor_id;
         let nvidia = configure_for_vendor(&mut config, kind, vendor)?;
         self.check_cancelled()?;
-        let mut first = planned(&ctx, &config, &root, kind, false)?;
+        let mut work = match kind {
+            #[cfg(windows)]
+            Kind::Engine => Work::HustlerSetup(crate::hustler::setup(&config, &root)?),
+            #[cfg(windows)]
+            Kind::Play if hustler => Work::Hustler(crate::hustler::play(&config, &root, nvidia)?),
+            _ => {
+                let first = planned(&ctx, &config, &root, kind, false)?;
+                Work::Vodka(ctx, first)
+            }
+        };
         self.check_cancelled()?;
         let overrides = if kind == Kind::Play {
-            let changes = ctx.settings_changes(&config, changes);
+            let changes = match &work {
+                Work::Vodka(ctx, _) => ctx.settings_changes(&config, changes),
+                #[cfg(windows)]
+                _ => changes,
+            };
             Some(settings::save(&config.paths.data_dir, &changes)?)
         } else {
             None
@@ -255,7 +279,9 @@ impl Runner {
         };
         let base = base.to_owned();
         let user_details = std::env::var_os(gpu_details::SWITCH);
-        if gpu_details::apply(&mut first, kind, &config.launch, &base, user_details.as_deref()) {
+        if let Work::Vodka(_, first) = &mut work
+            && gpu_details::apply(first, kind, &config.launch, &base, user_details.as_deref())
+        {
             output.note("Light GPU crash details are on for this run (LARP_D3D12_DRED=hw) because an earlier one ended in a graphics failure. You can turn this off in Settings → Advanced.");
             output
                 .history
@@ -276,12 +302,13 @@ impl Runner {
             output.note(format!(
                 "{} • {}",
                 kind.label(),
-                config.paths.larp_exe.display()
+                if hustler { root.join("hustler") } else { config.paths.larp_exe.clone() }.display()
             ));
             if let Some(note) = crate::window_state::recovery_profile_note() {
                 output.note(note);
             }
             if quick_play
+                && !hustler
                 && let Some(warning) = crate::quick_play::pairing_warning(&config.paths.larp_exe)
             {
                 output.note(warning);
@@ -292,7 +319,13 @@ impl Runner {
             for line in crate::diagnostics::startup_memory_lines(&hardware) {
                 output.note(line);
             }
-            let result = runner.run(&ctx, first, &config, &root, nvidia, &mut output);
+            let result = match work {
+                Work::Vodka(ctx, first) => runner.run(&ctx, first, &config, &root, nvidia, &mut output),
+                #[cfg(windows)]
+                Work::HustlerSetup(steps) => runner.set_up_hustler(steps, &config, &root, &mut output),
+                #[cfg(windows)]
+                Work::Hustler(play) => runner.execute(play, &mut output, config.launch.auto_minimize, true),
+            };
             if kind == Kind::Play
                 && config.launch.auto_minimize
                 && let Some(window) = output.app.get_webview_window("main")
@@ -305,6 +338,7 @@ impl Runner {
             output.status.cancelled =
                 cancelled && result.as_ref().err().is_none_or(|e| e.is::<Cancelled>());
             if kind == Kind::Play
+                && !hustler
                 && !output.status.cancelled
                 && result.as_ref().is_ok_and(|report| report.exit.success())
             {
@@ -318,6 +352,11 @@ impl Runner {
                 }
             } else {
                 match result {
+                    // VODKA's explanations of an exit do not hold for Hustler.
+                    Ok(report) if hustler && !report.exit.success() => {
+                        output.status.failed = true;
+                        hustler_failure(kind, &report.exit)
+                    }
                     Ok(report)
                         if crate::platform::WRAPPED
                             && kind == Kind::Shaders
@@ -461,6 +500,7 @@ impl Runner {
             first,
             output,
             kind == Kind::Play && config.launch.auto_minimize,
+            false,
         )?;
         if kind == Kind::Profile
             && report.exit.code() == Some(2)
@@ -469,7 +509,7 @@ impl Runner {
             output.message("Applying NVIDIA shader profile (UAC prompt)…");
             if run_nvprofile_elevated(&config.paths.larp_exe, root) {
                 let recheck = planned(ctx, config, root, kind, false)?;
-                return self.execute(recheck, output, false);
+                return self.execute(recheck, output, false, false);
             }
         }
         if self.should_translate(kind, &report, &config.launch.prepare_mode)? {
@@ -479,11 +519,36 @@ impl Runner {
             output.note("This runtime uses translate. Compatibility mode may leave the gameplay cache unchanged.");
             self.check_cancelled()?;
             let fallback = planned(ctx, config, root, kind, true)?;
-            let mut report = self.execute(fallback, output, false)?;
+            let mut report = self.execute(fallback, output, false, false)?;
             report.compatibility_mode = true;
             return Ok(report);
         }
         Ok(report)
+    }
+
+    /// One step after the other. The last one's report counts, or the first that failed.
+    #[cfg(windows)]
+    fn set_up_hustler(
+        &self,
+        steps: Vec<crate::hustler::Step>,
+        config: &Config,
+        root: &Path,
+        output: &mut Output,
+    ) -> Result<RunReport> {
+        let mut last = None;
+        for step in steps {
+            output.status.done = None;
+            output.status.total = None;
+            output.message(step.message);
+            let report = self.execute(step.command, output, false, true)?;
+            self.check_cancelled()?;
+            if !report.exit.success() {
+                return Ok(report);
+            }
+            last = Some(report);
+        }
+        crate::hustler::finish(config, root)?;
+        last.context("Hustler's setup has no steps")
     }
 
     pub(super) fn should_translate(
@@ -514,6 +579,7 @@ impl Runner {
         command: Command,
         output: &mut Output,
         minimize_window: bool,
+        family: bool,
     ) -> Result<RunReport> {
         self.check_cancelled()?;
         let started = SystemTime::now()
@@ -522,7 +588,7 @@ impl Runner {
             .as_secs();
         #[cfg(target_os = "linux")]
         let core = proton_core(&command);
-        let mut running = crate::platform::RunningChild::spawn(command, &mut output.installation)?;
+        let mut running = crate::platform::RunningChild::spawn(command, &mut output.installation, family)?;
         let mut playtime = crate::playtime::Session::start(
             &output.app.state::<crate::Launcher>().base,
             output.status.kind,
@@ -552,7 +618,9 @@ impl Runner {
             }
         } else if output.status.kind == Kind::Profile {
             output.message("Applying NVIDIA shader profile");
-        } else if !output.status.message.starts_with("Translating") {
+        } else if output.status.kind != Kind::Engine
+            && !output.status.message.starts_with("Translating")
+        {
             output.message("Preparing shaders");
         }
         let (send, receive) = mpsc::sync_channel(256);
@@ -617,7 +685,7 @@ impl Runner {
                     diagnostics.preparation.combined(line);
                 }
                 unknown_prepare |= unsupported_preparation(&lower);
-                if output.status.kind == Kind::Shaders {
+                if matches!(output.status.kind, Kind::Shaders | Kind::Engine) {
                     if let Some((done, total)) = progress(&line.text) {
                         output.status.done = Some(done);
                         output.status.total = Some(total);
@@ -681,6 +749,15 @@ impl Runner {
             compatibility_mode: false,
             diagnostics,
         })
+    }
+}
+
+fn hustler_failure(kind: Kind, exit: &ExitStatus) -> String {
+    let code = exit.code().map_or_else(|| "unknown".into(), |code| format!("0x{code:08X}"));
+    if kind == Kind::Engine {
+        format!("Hustler setup failed ({code}). Check Logs.")
+    } else {
+        format!("Hustler closed unexpectedly ({code}). Check Logs, or choose VODKA on the Play page.")
     }
 }
 

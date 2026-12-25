@@ -25,20 +25,20 @@
 :root,
 :root[data-theme="ember"] {
   color-scheme: dark;
-  --bg: #2a0f45;
-  --bg-elevated: #34154f;
-  --surface: #431c5e;
-  --surface-hover: #522570;
-  --border: #57306f;
-  --border-strong: #8a5aa6;
-  --fg: #fff4e8;
-  --fg-muted: #d9b6dd;
-  --fg-subtle: #b08cbd;
-  --accent: #ffb64d;
-  --accent-fg: #2a0f45;
-  --ok: #6ee7b0;
-  --warn: #ffdf7a;
-  --danger: #ff9aa8;
+  --bg: #0b1726;
+  --bg-elevated: #102036;
+  --surface: #172c48;
+  --surface-hover: #1f3a5e;
+  --border: #24456d;
+  --border-strong: #3f73ad;
+  --fg: #f0f7ff;
+  --fg-muted: #a9c4e0;
+  --fg-subtle: #7f9fc0;
+  --accent: #1e90ff;
+  --accent-fg: #0b1726;
+  --ok: #5fe0b0;
+  --warn: #ffd479;
+  --danger: #ff8f9c;
 }
 
 :root[data-theme="obsidian"] {
@@ -190,19 +190,19 @@
  * --night is the ink of the palms and the header pills, --day the text on them. */
 :root,
 :root[data-theme="ember"] {
-  --glow: #ff6f86;
-  --sky-top: #5b2180;
-  --sky-mid: #e8437f;
-  --sky-low: #ff9150;
-  --sky-end: #ffc765;
-  --sun: #ffe08a;
-  --cloud: #ff8f86;
-  --town: #7b2467;
-  --lit: #ffd37a;
-  --sea: #c33a78;
-  --night: #2a0f45;
-  --nearer: #3b1353;
-  --day: #fff4e8;
+  --glow: #6cc4ff;
+  --sky-top: #0b2a55;
+  --sky-mid: #1a5fae;
+  --sky-low: #4fa6ee;
+  --sky-end: #c4e4ff;
+  --sun: #f4fbff;
+  --cloud: #9fd0f7;
+  --town: #143a68;
+  --lit: #ffe3a3;
+  --sea: #1b5a9c;
+  --night: #0b1726;
+  --nearer: #11294a;
+  --day: #f0f7ff;
 }
 :root[data-theme="obsidian"],
 :root[data-theme="zinc"],

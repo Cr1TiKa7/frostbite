@@ -137,7 +137,7 @@ pub(super) fn turn_on(config: &Config, fetch: impl Fn(&Package) -> Result<Vec<u8
             .map(|name| Ok((*name, read(name)?)))
             .collect::<Result<Vec<_>>>()?;
         let loader = read(PROXY)?;
-        write(&dir.join(MARK), b"VISE was installed by Vodka Continued for Quit Game.\r\n")?;
+        write(&dir.join(MARK), b"VISE was installed by Frostbite for Quit Game.\r\n")?;
         if metadata(&dir.join("vise.ini"))?.is_none() {
             write(&dir.join("vise.ini"), VISE_INI.as_bytes())?;
         }

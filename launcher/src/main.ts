@@ -4,6 +4,7 @@ import { listenForProcessStatus } from './api/launcherShell'
 import { fovSetting, hdrSliderFields, percentageKeys, titleSwitchOff } from './controls'
 import { refreshDisplays } from './displays'
 import { dropdownTarget, installDropdowns } from './dropdown'
+import { chooseEngine, refreshHustler } from './engine'
 import { setNotice } from './feedback'
 import { setLanguage, t } from './i18n'
 import { type ModChange } from './mods'
@@ -93,6 +94,7 @@ import { state } from './state'
 import { createRuntimeAuto } from './runtime-auto'
 import {
   type Bootstrap,
+  type Engine,
   type Hardware,
   type LaunchOptions,
   type LogFilter,
@@ -142,6 +144,7 @@ function wireEvents(): void {
 
     try {
       if (button.dataset.rowReset !== undefined) document.querySelector<HTMLButtonElement>('.focused .revert-btn, .focused [data-clear-path]')?.click()
+      else if (button.dataset.engine) await chooseEngine(button.dataset.engine as Engine)
       else if (button.dataset.sub) selectSub(button.dataset.sub)
       else if (button.dataset.use) revealSetting(button.dataset.use)
       else if (button.dataset.runnerAction) {
@@ -534,6 +537,8 @@ function wireEvents(): void {
     void refreshMods()
     void refreshSettings()
     void refreshDisplays()
+    // Its archive may have been unpacked meanwhile.
+    void refreshHustler()
   })
 
   window.setInterval(() => {
@@ -584,6 +589,7 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
     state.stopping = false
     // Run an automatic runtime install that waited for the game to exit.
     if (wasActive) state.runtimeAuto?.settled()
+    if (wasActive && state.process.kind !== 'profile') void refreshHustler()
     if (state.process.kind === 'shaders') {
       state.shaderStats.compileLimit = null
       state.shaderResult = { interrupted: state.process.cancelled || state.process.failed }

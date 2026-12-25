@@ -95,7 +95,7 @@ const BACK_UP_SAVES: &str = "Back up your saves first.";
 const LOGS: &str = "Use System → Logs → Open Logs Folder to check the last error before the game closed.";
 const VERIFY: &str =
     "Check the selected game folder and verify the files against your original copy.";
-const UPDATE: &str = "Check for a VODKA update and try again.";
+const UPDATE: &str = "Check for a Frostbite update and try again.";
 const REPORT: &str = "If it happens again, copy diagnostics and include them in a bug report.";
 const DETAILS: &str = "The next runs record light crash details for a report. You can turn this off in Settings → Advanced.";
 const CARD_WAIT: &str = "At one point the game waited 20 seconds or longer for the graphics card.";

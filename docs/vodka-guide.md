@@ -1,7 +1,7 @@
 # The original VODKA guide
 
 > This is the original VODKA guide to settings, HDR, mods, Linux and building. Its performance figures were measured by the original project, not with this version.\
-> The original project has shut down, and its website, downloads and chat are gone. What Vodka Continued changes is in the [README](../README.md).
+> The original project has shut down, and its website, downloads and chat are gone. What Vodka Continued changes, and what the Frostbite launcher and the second engine Hustler add, is in the [README](../README.md).
 
 > [!CAUTION]
 > Download Vodka Continued only from **[its releases page](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases)**. Impersonators have distributed malware alongside the original launcher, and sites that claim to be the original VODKA now are fake. Always verify your download against `SHA256SUMS.txt` from the same release before running it.

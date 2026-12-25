@@ -7,6 +7,7 @@ import { pinKeys } from '../runner-settings'
 import { int8Advice, presetAdvice, suggestInt8 } from '../budget'
 import { fitBadges, icons, launchFields, resolutionChoices, resolutionForAspect, settingsTabs } from '../controls'
 import { currentFit, renderFitBar } from '../vram-fit'
+import { usesHustler } from '../engine'
 import { chosenDisplay, gameDisplayOptions, refreshDisplays } from '../displays'
 import { setNotice, updateSyncPill } from '../feedback'
 import { t } from '../i18n'
@@ -211,7 +212,7 @@ function drawVramCard(): void {
   if (!host) return
   const filtering = !!state.search.trim() || state.changedOnly
   const tab = parents[state.settingsTab] ?? state.settingsTab
-  const html = filtering || ['graphics', 'display', 'advanced'].includes(tab) ? renderFitBar(currentFit(), vramOpen) : ''
+  const html = usesHustler() ? '' : filtering || ['graphics', 'display', 'advanced'].includes(tab) ? renderFitBar(currentFit(), vramOpen) : ''
   host.hidden = !html
   replaceContent(host, html)
   host.closest('.inspector')?.classList.toggle('vram-open', !!html && vramOpen)

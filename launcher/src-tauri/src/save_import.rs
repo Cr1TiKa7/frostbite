@@ -28,8 +28,11 @@ use serde::{Deserialize, Serialize};
 
 mod backup;
 pub(crate) mod commands;
+#[cfg(windows)]
+pub(crate) use backup::before_engine;
 pub(crate) use backup::before_update;
 
+const ENGINE_REASON: &str = "Before the first start with Hustler";
 const IMPORT_BUSY: &str = "Stop the current operation before importing saves.";
 const SAVE_BUSY: &str = "Stop the current operation before changing saves.";
 const NOT_EMPTY: &str = "The data folder in use already has saves. Nothing was imported.";
@@ -39,6 +42,7 @@ enum Reason {
     Import(String),
     Restore,
     Update(String),
+    Engine,
 }
 
 impl Reason {
@@ -48,6 +52,7 @@ impl Reason {
             Self::Import(source) => format!("Before import from {source}"),
             Self::Restore => "Before restore".into(),
             Self::Update(version) => format!("Before update to v{version}"),
+            Self::Engine => ENGINE_REASON.into(),
         }
     }
 
@@ -463,7 +468,7 @@ pub(crate) fn check_usable(source: &Path, data_dir: &Path) -> Result<()> {
     for dir in containers.chain(parents).chain(plain_dir(&real).then_some(real.as_path())) {
         tempfile::tempfile_in(dir)
             .ok()
-            .with_context(|| format!("VODKA cannot write to the folder {}.", dir.display()))?;
+            .with_context(|| format!("Frostbite cannot write to the folder {}.", dir.display()))?;
     }
     // A listed file can still refuse to open.
     for slot in found.slots.values() {

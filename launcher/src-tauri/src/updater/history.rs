@@ -11,6 +11,13 @@ const TAG: &str = "vodka-continued-";
 /// `scripts/build-release.ps1` checks that it is there.
 static RELEASE_MARK: &str = concat!("VODKA-CONTINUED-RELEASE:", env!("CARGO_PKG_VERSION"), ";");
 
+/// Uses the mark at every start, so that it stays in the program in one piece.
+/// The code that looks for updates is no place for it: with `platform::UPDATES`
+/// off, the compiler drops that code and the mark with it.
+pub(crate) fn keep_release_mark() {
+    std::hint::black_box(RELEASE_MARK);
+}
+
 /// A release tag: `vodka-continued-<version>`, with three plain numbers.
 pub(super) fn stable(tag: &str) -> Option<SemVer> {
     let number = tag.strip_prefix(TAG)?;
@@ -33,7 +40,7 @@ fn rollback_version(tag: &str) -> Result<SemVer> {
 }
 
 fn older_release(tag: &str, current: &str) -> Result<SemVer> {
-    let version = stable(tag).context("Choose a release of Vodka Continued")?;
+    let version = stable(tag).context("Choose a release of Frostbite")?;
     ensure!(
         version >= parse_semver(FIRST_RELEASE).unwrap()
             && version < parse_semver(current).context("Invalid launcher version")?,
@@ -142,8 +149,6 @@ fn info(release: ReleaseMetadata, requested: Option<&str>) -> Result<UpdateInfo>
 }
 
 pub(super) fn release(tag: Option<&str>) -> Result<UpdateInfo> {
-    // Used, so that the linker keeps it in one piece.
-    std::hint::black_box(RELEASE_MARK);
     let suffix = match tag {
         Some(tag) => {
             ensure!(stable(tag).is_some(), "Invalid release tag");
@@ -242,7 +247,7 @@ pub(super) fn verify_release(version: &str, launcher: &[u8]) -> Result<()> {
     let mark = format!("VODKA-CONTINUED-RELEASE:{version};");
     ensure!(
         launcher.windows(mark.len()).any(|bytes| bytes == mark.as_bytes()),
-        "The download is not Vodka Continued v{version}"
+        "The download is not Frostbite v{version}"
     );
     Ok(())
 }

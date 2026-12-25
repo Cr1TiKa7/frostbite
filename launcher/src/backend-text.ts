@@ -26,10 +26,19 @@ const formattedMessages: readonly [RegExp, string][] = [
   [/^Memory channels: (\d+) modules in (\d+) channels\.$/, 'Memory channels: {0} modules in {1} channels.'],
   [/^Firmware reports (\d+) modules on channel ([A-D0-9])\. Check the motherboard manual for dual-channel slot placement\.$/, 'Firmware reports {0} modules on channel {1}. Check the motherboard manual for dual-channel slot placement.'],
   [/^Fetching checksums for v(\S+(?: \S+)?)…$/, 'Fetching checksums for v{0}…'],
-  [/^Downloading Vodka Continued v(\S+(?: \S+)?)…$/, 'Downloading Vodka Continued v{0}…'],
-  [/^Installing Vodka Continued v(\S+(?: \S+)?)…$/, 'Installing Vodka Continued v{0}…'],
+  [/^Downloading Frostbite v(\S+(?: \S+)?)…$/, 'Downloading Frostbite v{0}…'],
+  [/^Installing Frostbite v(\S+(?: \S+)?)…$/, 'Installing Frostbite v{0}…'],
+  [/^Starting Hustler setup$/, 'Setting up Hustler'],
+  [/^Hustler is not installed\. Unpack its archive into .+\.$/, 'Hustler is not installed. Unpack vodka-continued-hustler-win64.zip into the folder of the launcher.'],
+  [/^Hustler or the game has changed\. Set up Hustler again on the Play page\.$/, 'Hustler or the game has changed. Set up Hustler again. Finished parts are kept.'],
+  [/^Set up Hustler first on the Play page\.$/, 'Hustler is not set up yet. This takes about 11 minutes and 1.1 GB.'],
+  [/^Hustler did not start because your saves could not be backed up/, 'Hustler did not start because your saves could not be backed up'],
+  [/^(.+) is a link or no folder\. Remove it yourself\.$/, '{0} is a link or no folder. Remove it yourself.'],
+  [/^(.+) contains (.+)\. Nothing was removed\.$/, '{0} contains {1}. Nothing was removed.'],
+  [/^Hustler setup failed \((\w+)\)\. Check Logs\.$/, 'Hustler setup failed ({0}). Check Logs.'],
+  [/^Hustler closed unexpectedly \((\w+)\)\. Check Logs, or choose VODKA on the Play page\.$/, 'Hustler closed unexpectedly ({0}). Check Logs, or choose VODKA on the Play page.'],
   // As `updater.rs` sends it: an ASCII hyphen and three dots.
-  [/^Installed v(\S+(?: \S+)?) - restarting VODKA\.\.\.$/, 'Updated to v{0} — restarting VODKA…'],
+  [/^Installed v(\S+(?: \S+)?) - restarting Frostbite\.\.\.$/, 'Updated to v{0} — restarting Frostbite…'],
   [/^Verifying (.+)$/, 'Verifying {0}'],
   [/^System managed, but only ([\d.]+) GB free on (.+?) — Windows needs ~20 GB free to grow the pagefile or the game can crash with os error 1455\.$/, "System managed, but only {0} GB free on {1} — Windows needs ~20 GB free to grow the pagefile or the game can crash with os error 1455."],
   [/^Custom and small \(up to (\d+) GB; commit limit ~(\d+) GB\)\. The game and shader compiler can crash with os error 1455 \/ 0xC0000409 when commit runs out\.$/, "Custom and small (up to {0} GB; commit limit ~{1} GB). The game and shader compiler can crash with os error 1455 / 0xC0000409 when commit runs out."],
@@ -61,7 +70,7 @@ const formattedMessages: readonly [RegExp, string][] = [
   [/^Choose a data folder with a regular saves directory: (.+)$/, 'Choose a data folder with a regular saves directory: {0}'],
   [/^Unusable save containers: (.+)\. Choose another backup\.$/, 'Unusable save containers: {0}. Choose another backup.'],
   [/^No story saves in (.+)$/, 'No story saves in {0}'],
-  [/^VODKA cannot write to the folder (.+)\.$/, 'VODKA cannot write to the folder {0}.'],
+  [/^Frostbite cannot write to the folder (.+)\.$/, 'Frostbite cannot write to the folder {0}.'],
   [/^(?:Backing up saves before installing the update: )?The drive that holds (.+) is full\. Free up space there and try the update again\.$/, 'The drive that holds {0} is full. Free up space there and try the update again.'],
   [/^Cannot replace (.+)\. The active saves must be a regular directory\.$/, 'Cannot replace {0}. The active saves must be a regular directory.'],
   [/^Imported (\d+) save files\./, 'Imported {0} save files.'],
@@ -92,8 +101,8 @@ export function backendText(source: string): string {
   if (incomplete) return t('Incomplete bundled shader pack ({0} missing) in {1}. Restore the matching pack or select the new vodka-continued.exe in Settings → Launcher → Folders → VODKA core. Missing files: {2}', incomplete[1], incomplete[2], incomplete[3])
   const oldShaders = /^(?:Warning: )?The selected shader folder (.+) holds files from an older VODKA release\. This version cannot start with them, and reinstalling does not change the setting\. (.+)$/s.exec(source)
   if (oldShaders) return t('The selected shader folder {0} holds files from an older VODKA release. This version cannot start with them, and reinstalling does not change the setting.', oldShaders[1]) + ' ' + t(oldShaders[2])
-  const override = /^The environment variable LARP_SHADER_REPLACE selects the shader folder (.+)\. Remove the variable and restart VODKA to use the bundled shaders\.$/s.exec(source)
-  if (override) return t('The environment variable LARP_SHADER_REPLACE selects the shader folder {0}. Remove the variable and restart VODKA to use the bundled shaders.', override[1])
+  const override = /^The environment variable LARP_SHADER_REPLACE selects the shader folder (.+)\. Remove the variable and restart Frostbite to use the bundled shaders\.$/s.exec(source)
+  if (override) return t('The environment variable LARP_SHADER_REPLACE selects the shader folder {0}. Remove the variable and restart Frostbite to use the bundled shaders.', override[1])
   const foreign = /^Warning: found (\d+) foreign file\(s\) in shader-replace(.*?)\. Foreign shader packs .*Open System → Health → Remove foreign shaders to clean it\.$/.exec(source)
   if (foreign) return t('Warning: found {0} foreign file(s) in shader-replace{1}. Foreign shader packs can cause missing pipelines or a black 3D world. Open System → Health → Remove foreign shaders to clean it.', foreign[1], foreign[2])
   const memory = /^RAM (.+?), swap (.+?), free cache space (.+)$/.exec(source)

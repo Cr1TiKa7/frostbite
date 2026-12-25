@@ -1,8 +1,8 @@
-; VODKA per-user Windows installer (NSIS 3.x / MUI2)
+; Frostbite per-user Windows installer (NSIS 3.x / MUI2)
 ; Built by scripts\build-release.ps1 with:
 ;   /DVERSION=x.y.z /DPAYLOAD=<staged-vodka-continued-win64-dir> /DICON=<icon.ico> /DOUTFILE=<Vodka-Continued-Setup.exe>
 ;
-; Installs into %LOCALAPPDATA%\Vodka Continued (no admin / UAC required) so VODKA's
+; Installs into %LOCALAPPDATA%\Frostbite (no admin / UAC required) so VODKA's
 ; built-in self-updater can update vodka-continued-launcher.exe and vodka-continued.exe in place.
 
 Unicode True
@@ -22,7 +22,7 @@ Unicode True
   !error "OUTFILE must be defined (/DOUTFILE=path)"
 !endif
 
-!define APP_NAME "Vodka Continued"
+!define APP_NAME "Frostbite"
 !define PUBLISHER "ClemEsBot1"
 !define WEBSITE "https://git.gtahub.st/ClemEsBot1/vodka-continued"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"

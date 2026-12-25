@@ -102,7 +102,7 @@ pub(crate) fn preview(id: &str, restore: bool, config: &Config) -> Result<serde_
             let backup = pagefile::load_backup()
                 .map_err(|_| anyhow::anyhow!(UNREADABLE))?
                 .filter(|b| b.restorable(&pagefile::read_paging_files()))
-                .context("There is no VODKA pagefile change to restore. Recheck to refresh.")?;
+                .context("There is no Frostbite pagefile change to restore. Recheck to refresh.")?;
             let token = planner::restore_fingerprint(&backup);
             issue("pagefile", true, &token);
             serde_json::to_value(planner::restore_preview(&backup, token))?
@@ -117,7 +117,7 @@ pub(crate) fn preview(id: &str, restore: bool, config: &Config) -> Result<serde_
             match dxr::load_backup() {
                 Err(_) => bail!(UNREADABLE),
                 Ok(Some(old)) if old.outstanding(|other| outstanding_read(other, text, &drs)) => {
-                    bail!("An earlier VODKA change is still in place. Restore it first.")
+                    bail!("An earlier Frostbite change is still in place. Restore it first.")
                 }
                 Ok(_) => {}
             }
@@ -138,7 +138,7 @@ pub(crate) fn preview(id: &str, restore: bool, config: &Config) -> Result<serde_
             let backup = dxr::load_backup()
                 .map_err(|_| anyhow::anyhow!(UNREADABLE))?
                 .filter(|b| b.restorable(text, &dxr::read(exe)))
-                .context("There is no VODKA DXR change to restore. Recheck to refresh.")?;
+                .context("There is no Frostbite DXR change to restore. Recheck to refresh.")?;
             let token = dxr_plan::restore_fingerprint(&backup);
             issue("dxr", true, &token);
             serde_json::to_value(dxr_plan::Preview {

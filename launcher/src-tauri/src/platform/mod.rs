@@ -22,7 +22,9 @@ use tauri::{State, async_runtime};
 
 /// The Linux shell owns the guest lifecycle, paths and preparation output.
 pub(crate) const WRAPPED: bool = cfg!(target_os = "linux");
-pub(crate) const UPDATES: bool = cfg!(windows);
+/// Off: the only releases are those of Vodka Continued, and installing one
+/// would replace Frostbite.
+pub(crate) const UPDATES: bool = false;
 pub(crate) fn authorize_update() -> Reply<()> {
     if UPDATES {
         Ok(())
@@ -44,6 +46,7 @@ pub(crate) struct Capabilities {
     shortcut: bool,
     required_checks: Vec<&'static str>,
     actions: Vec<&'static str>,
+    engines: Vec<&'static str>,
     runtime_dir: Option<PathBuf>,
     core: PathBuf,
     shader_dir: Option<PathBuf>,
@@ -68,6 +71,7 @@ pub(crate) fn capabilities(base: &Path, c: &Config) -> Capabilities {
         shortcut: true,
         required_checks: vec!["cpu", "gamefiles", "shaders", "shader-folder"],
         actions: vec!["play", "shaders", "profile", "update", "benchmark"],
+        engines: if cfg!(windows) { vec!["vodka", "hustler"] } else { vec!["vodka"] },
         runtime_dir: root.clone(),
         core: c.paths.larp_exe.clone(),
         shader_dir: root.and_then(|r| crate::pcsetup::resolve_shader_replace_dir(c, &r)),

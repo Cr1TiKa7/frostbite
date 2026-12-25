@@ -1,0 +1,29 @@
+.engine-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 16px var(--gutter) 0;
+}
+.engine-bar[hidden] {
+  display: none;
+}
+.engine-label {
+  color: var(--fg-muted);
+  font: 500 14px/1.4 var(--font-sans);
+}
+.engine-bar .seg-btn small {
+  margin-inline-start: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.engine-note {
+  flex: 1 1 320px;
+  margin: 0;
+  color: var(--fg-muted);
+  font: 500 14px/1.45 var(--font-sans);
+}
+/* Play waits for Hustler's setup. The white button would look ready. */
+#canvas .home:has([data-engine="hustler"][aria-checked="true"]) .launch-group:has(#home-launch:disabled) {
+  opacity: 0.55;
+}

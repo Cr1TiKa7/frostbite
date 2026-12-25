@@ -141,6 +141,15 @@ fn text_or_empty<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<St
 }
 
 impl LaunchOptions {
+    /// The add-ons the player owns, as the game is told of them.
+    pub(crate) fn owned(&self) -> String {
+        [(self.ultimate_edition, "9PN4LLBR8RCH"), (self.vice_city_pack, "9PLVSSH8849X")]
+            .into_iter()
+            .filter_map(|(owned, id)| owned.then_some(id))
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+
     /// Strips machine- and user-local fields (DLL path, DLC entitlements,
     /// language, mod/debug/window preferences, the display) so shared profiles carry only
     /// portable graphics and input tuning.
@@ -335,6 +344,9 @@ pub struct Config {
     pub language: String,
     #[serde(rename = "rememberWindowState")]
     pub remember_window_state: bool,
+    /// What Play starts: `vodka` or `hustler`. A choice for this PC, so not in the profiles.
+    #[serde(deserialize_with = "text_or_empty")]
+    pub engine: String,
 }
 
 impl Default for Config {
@@ -350,11 +362,31 @@ impl Default for Config {
             theme: Theme::default(),
             language: default_language(),
             remember_window_state: true,
+            engine: VODKA.into(),
         }
     }
 }
 
+/// The launcher's own engine.
+const VODKA: &str = "vodka";
+/// The second one ([`crate::hustler`]), on Windows only.
+const HUSTLER: &str = "hustler";
+
 impl Config {
+    /// Whether Play starts Hustler instead of VODKA.
+    pub(crate) fn hustler(&self) -> bool {
+        cfg!(windows) && self.engine == HUSTLER
+    }
+
+    fn repair_engine(&mut self) -> bool {
+        if self.engine == VODKA || self.engine == HUSTLER {
+            return false;
+        }
+        eprintln!("Repaired invalid launcher config: engine {:?} -> {VODKA:?}", self.engine);
+        self.engine = VODKA.into();
+        true
+    }
+
     pub fn initial(base: &Path) -> Self {
         let mut config = crate::platform::initial(base);
         config.migrate_profiles();
@@ -617,6 +649,7 @@ impl Config {
                 {
                     dirty |= config.linux.unlock();
                 }
+                dirty |= config.repair_engine();
                 dirty |= config.normalize_memory_budgets();
                 dirty |= config.migrate_rain_fix();
                 dirty |= config.migrate_overlay();
@@ -1305,6 +1338,25 @@ mod tests {
             fs::write(&bundled, format!("MZ\0VODKA-BUILD-ID:{current};")).unwrap();
             assert!(migrate_core_for_build(&mut paths, Some(dir.path()), current));
             assert_eq!(paths.larp_exe, bundled);
+        }
+    }
+
+    #[test]
+    fn the_engine_is_vodka_unless_the_file_names_a_known_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launcher-config.json");
+        assert_eq!(Config::default().engine, "vodka");
+        for (saved, engine) in [
+            ("{}", "vodka"),
+            (r#"{"engine":"hustler"}"#, "hustler"),
+            (r#"{"engine":"other"}"#, "vodka"),
+            (r#"{"engine":7}"#, "vodka"),
+        ] {
+            fs::write(&path, saved).unwrap();
+            let loaded = Config::load(dir.path()).unwrap();
+            assert_eq!(loaded.engine, engine, "{saved}");
+            assert_eq!(loaded.hustler(), cfg!(windows) && engine == "hustler");
+            assert_eq!(Config::load(dir.path()).unwrap(), loaded);
         }
     }
 

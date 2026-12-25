@@ -153,6 +153,20 @@ pub(crate) fn before_update(base: &Path, version: &str) -> Result<()> {
     Ok(())
 }
 
+/// Another engine writes into the same saves. Keeps them once as they are now;
+/// the backup itself is the note that it was done, for each data folder.
+#[cfg(windows)]
+pub(crate) fn before_engine(data_dir: &Path) -> Result<bool> {
+    let title = crate::config::absolute(data_dir)?.join(TITLE);
+    if !regular_directory(&title.join("saves"))?
+        || list(&title)?.iter().any(|backup| backup.reason == ENGINE_REASON)
+    {
+        return Ok(false);
+    }
+    snapshot(&title, Reason::Engine).map_err(|error| full_drive(error, data_dir))?;
+    Ok(true)
+}
+
 pub(super) fn full_drive(error: anyhow::Error, dir: &Path) -> anyhow::Error {
     let full = error
         .chain()

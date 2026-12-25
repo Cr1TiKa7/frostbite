@@ -118,9 +118,9 @@ fn old_selected_folder(setting: &Path, variable: Option<PathBuf>, root: &Path, k
     if let Some(selected) = variable {
         let dir: &Path = if setting.as_os_str().is_empty() { &selected } else { setting };
         let next = if dir == selected {
-            "The environment variable LARP_SHADER_REPLACE selects it. Remove the variable and restart VODKA to use the bundled shaders."
+            "The environment variable LARP_SHADER_REPLACE selects it. Remove the variable and restart Frostbite to use the bundled shaders."
         } else {
-            "The setting selects it, and the environment variable LARP_SHADER_REPLACE selects another folder. Clear the setting, remove the variable and restart VODKA to use the bundled shaders."
+            "The setting selects it, and the environment variable LARP_SHADER_REPLACE selects another folder. Clear the setting, remove the variable and restart Frostbite to use the bundled shaders."
         };
         return has_old_tile_shaders(dir, known).then(|| old_folder(dir, next));
     }
@@ -134,7 +134,7 @@ fn old_selected_folder(setting: &Path, variable: Option<PathBuf>, root: &Path, k
 pub(crate) fn ensure_bundled_shaders(root: &Path) -> Result<()> {
     if let Some(dir) = environment_override() {
         anyhow::bail!(
-            "The environment variable LARP_SHADER_REPLACE selects the shader folder {}. Remove the variable and restart VODKA to use the bundled shaders.",
+            "The environment variable LARP_SHADER_REPLACE selects the shader folder {}. Remove the variable and restart Frostbite to use the bundled shaders.",
             dir.display()
         );
     }

@@ -37,7 +37,7 @@ export function firstRunReady(): boolean {
 }
 
 export function firstRunSubtitle(): string {
-  return t('VODKA finds most things on its own.')
+  return t('Frostbite finds most things on its own.')
 }
 
 export function firstRunPlayHint(): string {
@@ -220,7 +220,7 @@ function pcNote(): string {
 
 export function renderFirstRunSetup(): string {
   return `<section class="onboarding-card guided-setup" aria-labelledby="setup-title">
-    <div class="page-head"><div><h1 id="setup-title">${tx('Set up VODKA')}</h1><p>${esc(firstRunSubtitle())}</p></div></div>
+    <div class="page-head"><div><h1 id="setup-title">${tx('Set up Frostbite')}</h1><p>${esc(firstRunSubtitle())}</p></div></div>
     <ol class="setup-steps">
       ${pathStep('gameDir', true)}
       ${pathStep('larpExe', state.pathStates.gameDir.state === 'ok')}

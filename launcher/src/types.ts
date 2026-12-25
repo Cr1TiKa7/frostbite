@@ -17,7 +17,8 @@ export type Language =
   | 'ko'
   | 'vi'
 export type Tab = 'Play' | 'Settings' | 'Benchmark' | 'Saves' | 'Mods' | 'System' | 'Logs'
-export type ProcessKind = 'play' | 'shaders' | 'profile'
+export type ProcessKind = 'play' | 'shaders' | 'profile' | 'engine'
+export type Engine = 'vodka' | 'hustler'
 export type SettingsTab = 'graphics' | 'display' | 'controls' | 'game' | 'launcher' | 'advanced' | 'experimental' | 'keybinds' | 'buttons' | 'version'
 export type SprintMode = 'click' | 'hold' | 'tap' | 'holda'
 export type PromptStyle = 'auto' | 'keys' | 'xbox' | 'playstation'
@@ -106,6 +107,7 @@ export interface PlatformFacts {
   shortcut: boolean
   requiredChecks: string[]
   actions: string[]
+  engines: Engine[]
   runtimeDir: string | null
   core: string
   shaderDir: string | null
@@ -125,6 +127,7 @@ export interface Config {
   linux?: LinuxOptions
   rainFixDefaultV090: boolean
   rememberWindowState: boolean
+  engine: Engine
   paths: Paths
   launch: LaunchOptions
   activeProfile: string

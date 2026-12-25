@@ -13,13 +13,13 @@
     "windows": [{
       "label": "main",
       "create": false,
-      "title": "Vodka Continued",
+      "title": "Frostbite",
       "decorations": false,
       "width": 1040,
       "height": 700,
       "minWidth": 820,
       "minHeight": 560,
-      "backgroundColor": "#2a0f45"
+      "backgroundColor": "#0b1726"
     }],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; connect-src ipc: http://ipc.localhost"

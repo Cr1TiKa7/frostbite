@@ -8,7 +8,7 @@ pub fn runtime_dir(exe: &Path) -> Result<PathBuf> {
         .to_owned())
 }
 
-pub(super) fn resolve_runtime_dir(
+pub(crate) fn resolve_runtime_dir(
     root: &Path,
     game_dir: &Path,
     subdir: &str,

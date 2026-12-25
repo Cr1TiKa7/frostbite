@@ -20,6 +20,7 @@ use crate::config::Config;
 mod history;
 mod install;
 pub use history::previous_releases;
+pub(crate) use history::keep_release_mark;
 
 /// Read the release stamp without executing the configured runtime.
 pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
@@ -405,7 +406,7 @@ fn download_verified_zip(
     emit_progress(
         app,
         "downloading",
-        format!("Downloading Vodka Continued v{}…", info.latest_version),
+        format!("Downloading Frostbite v{}…", info.latest_version),
         0,
         info.asset_size,
     );
@@ -451,7 +452,7 @@ fn download_verified_zip(
             emit_progress(
                 app,
                 "downloading",
-                format!("Downloading Vodka Continued v{}…", info.latest_version),
+                format!("Downloading Frostbite v{}…", info.latest_version),
                 downloaded,
                 total,
             );
@@ -713,7 +714,7 @@ impl CloseGate {
 
     fn begin_install(&self) -> Result<std::sync::MutexGuard<'_, bool>> {
         let closing = self.0.try_lock().map_err(|_| anyhow!("Another update is in progress"))?;
-        ensure!(!*closing, "VODKA is closing");
+        ensure!(!*closing, "Frostbite is closing");
         Ok(closing)
     }
 }
@@ -797,7 +798,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
         None => check()?,
     };
     if version.is_none() && !info.update_available {
-        bail!("Vodka Continued v{} is already up to date", info.current_version);
+        bail!("Frostbite v{} is already up to date", info.current_version);
     }
 
     let current_exe = std::env::current_exe().context("Locating current launcher executable")?;
@@ -821,7 +822,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
     emit_progress(
         app,
         "installing",
-        format!("Installing Vodka Continued v{}…", info.latest_version),
+        format!("Installing Frostbite v{}…", info.latest_version),
         0,
         None,
     );
@@ -831,7 +832,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
         emit_progress(
             app,
             "restarting",
-            format!("Installed v{} - restarting VODKA...", info.latest_version),
+            format!("Installed v{} - restarting Frostbite...", info.latest_version),
             0,
             None,
         );

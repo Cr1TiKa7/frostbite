@@ -8,6 +8,7 @@ import { setPlayWhenDone } from './preparation'
 import { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, menuOpener, noteMenuOpener, placeMenu, positionUpdateMenu, showPreviousVersions, showUpdate, updateLocksClose } from './updates'
 import { icons, pathsReady } from './controls'
 import { refreshDisplays } from './displays'
+import { askToRemoveHustler, confirmHustlerSetup, engineReady } from './engine'
 import { flashCopied, renderNotice, setNotice, updateSyncPill } from './feedback'
 import { setLanguage, t } from './i18n'
 import { updateCrashCard } from './pages/crash-card'
@@ -163,7 +164,7 @@ function getTopbarSubtitle(tab: Tab = 'Settings'): string {
     case 'Benchmark':
       return t('Measure frame rates with VIrage and compare runs.')
     case 'Saves':
-      return t('VODKA backs up your saves before every import or update.')
+      return t('Frostbite backs up your saves before every import or update.')
     case 'Logs':
       return ''
   }
@@ -252,7 +253,8 @@ function updateChrome(): void {
 
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-process]')) {
     const kind = btn.dataset.process as ProcessKind
-    const valid = pathsReady(kind, state.pathStates) && (kind === 'profile' || !requiredSetupFailure())
+    const valid = pathsReady(kind, state.pathStates) && (kind === 'profile' || !requiredSetupFailure()) &&
+      (kind !== 'play' || engineReady())
     const installing = !!state.runtimeAuto?.active
     btn.disabled = state.editingProfile || !!state.process?.active || state.benchmarkActive || state.runtimeBusy ||
       (kind === 'play' ? state.starting && (!installing || !!state.runtimeAuto?.canceling) : state.starting || installing) ||
@@ -578,6 +580,7 @@ async function launchProcess(kind: ProcessKind, playAfter = false): Promise<void
   if (state.boot?.platform?.importPath || (kind !== 'profile' && requiredSetupFailure())) return
   if (kind === 'profile' && state.boot?.platform?.profile === false) return
   if (!pathsReady(kind, state.pathStates)) return
+  if (kind === 'play' && !engineReady()) return
   if (kind === 'play') state.runtimeAuto?.beginPlay()
   state.starting = true
   updateChrome()
@@ -822,6 +825,12 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'prepare-play':
       if (!state.ready || isBusyProcess()) return
       await launchProcess('shaders', true)
+      break
+    case 'engine-setup':
+      if (state.ready && !isBusyProcess() && await confirmHustlerSetup()) await launchProcess('engine')
+      break
+    case 'engine-remove':
+      await askToRemoveHustler()
       break
     case 'hero-play':
     case 'topbar-launch':
@@ -1089,7 +1098,7 @@ function mountShell(): void {
       </div>
 
       <header class="top" data-tauri-drag-region>
-        <div class="brand" data-tauri-drag-region><img class="brand-mark" src="/brand/icon.svg" alt="" width="36" height="36" draggable="false"><b data-tauri-drag-region>Vodka Continued</b></div>
+        <div class="brand" data-tauri-drag-region><img class="brand-mark" src="/brand/icon.svg" alt="" width="36" height="36" draggable="false"><b data-tauri-drag-region>Frostbite</b></div>
         <nav class="nav" role="tablist" aria-label="${tx('Primary views')}">
           <span class="slab"></span>
           ${primary.map(id => `<button class="nv" id="tab-${id}" role="tab" data-tab="${id}" aria-controls="page-${id}"

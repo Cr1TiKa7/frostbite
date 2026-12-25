@@ -183,8 +183,8 @@ test('an old shader folder keeps its path, its reason and its next step in every
     await setLanguage(lang, null)
     for (const next of ['Switch to the bundled shaders to play. The old folder is kept.',
       'Extract the complete VODKA release again to restore the bundled shaders, then switch to them.',
-      'The environment variable LARP_SHADER_REPLACE selects it. Remove the variable and restart VODKA to use the bundled shaders.',
-      'The setting selects it, and the environment variable LARP_SHADER_REPLACE selects another folder. Clear the setting, remove the variable and restart VODKA to use the bundled shaders.']) {
+      'The environment variable LARP_SHADER_REPLACE selects it. Remove the variable and restart Frostbite to use the bundled shaders.',
+      'The setting selects it, and the environment variable LARP_SHADER_REPLACE selects another folder. Clear the setting, remove the variable and restart Frostbite to use the bundled shaders.']) {
       const message = backendText(start + next)
       assert.ok(message.includes('F:/old (backup)/shader-replace') && message.endsWith(t(next)), lang)
       assert.doesNotMatch(message, /reinstalling does not/, lang)
@@ -913,10 +913,17 @@ function requiredMessages() {
   // Native diagnostics and status messages that reach the UI without a frontend literal.
   const rules = read('../src-tauri/src/process/crash.rs').split('#[cfg(test)]')[0]
   for (const [, message] of rules.matchAll(/"([A-Z][^"\n]+\.)"/g)) required.add(message)
+  required.add('Hustler setup finished')
   const nativeSources = ['main', 'process', 'process/diagnose', 'runtimes', 'pcsetup', 'pcsetup/shaders',
-    'platform/windows/checks', 'save_import', 'config', 'updater', 'process/runner']
+    'platform/windows/checks', 'save_import', 'config', 'updater', 'process/runner', 'hustler']
     .map(name => read('../src-tauri/src/' + name + '.rs')).join('\n')
   for (const message of [
+    "Preparing the game for Hustler",
+    "Preparing Hustler's shaders",
+    "Hustler's setup left files out. Check Logs.",
+    "The game folder has no shaders.rpf. Hustler needs it.",
+    "Install the Microsoft Visual C++ Redistributable (x64), then set up Hustler again.",
+    "Install Direct3D 12 Agility SDK in System → Runtimes, then set up Hustler again.",
     "The graphics card shown here does not support hardware scheduling.",
     "Enabled in Windows settings but still inactive on this card. You may need to restart Windows.",
     "Enabled in Windows settings. The current state could not be checked.",
@@ -1430,7 +1437,6 @@ test('launcher errors and status messages are shown in Simplified Chinese', asyn
     'Missing file name',
     'Release is missing SHA256SUMS.txt — cannot verify update integrity',
     'Release is missing vodka-continued-win64.zip',
-    'Starting vodka-continued.exe',
     'Stop VODKA before installing an update',
     'The Windows folder could not be located',
     'Unknown runtime package',
@@ -1707,7 +1713,7 @@ test('every updater progress line is shown in the selected language', async () =
       const sent = message.replace('{}', '0.7.1')
       assert.notEqual(backendText(sent), sent, code + ' shows the English line: ' + sent)
     }
-    assert.equal(backendText(restart), t('Updated to v{0} — restarting VODKA…', '0.7.1'), code)
+    assert.equal(backendText(restart), t('Updated to v{0} — restarting Frostbite…', '0.7.1'), code)
   }
   await setLanguage('en', null)
 })
@@ -1811,9 +1817,9 @@ test('update progress names a fork version, which has a space, in every language
       await setLanguage(code)
       for (const [sent, key] of [
         ['Fetching checksums for v1.2.1…', 'Fetching checksums for v{0}…'],
-        ['Downloading Vodka Continued v1.2.1…', 'Downloading Vodka Continued v{0}…'],
-        ['Installing Vodka Continued v1.2.1…', 'Installing Vodka Continued v{0}…'],
-        ['Installed v1.2.1 - restarting VODKA...', 'Updated to v{0} — restarting VODKA…'],
+        ['Downloading Frostbite v1.2.1…', 'Downloading Frostbite v{0}…'],
+        ['Installing Frostbite v1.2.1…', 'Installing Frostbite v{0}…'],
+        ['Installed v1.2.1 - restarting Frostbite...', 'Updated to v{0} — restarting Frostbite…'],
       ]) assert.equal(backendText(sent), t(key, '1.2.1'), code)
     }
   } finally { await setLanguage('en') }

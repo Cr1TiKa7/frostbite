@@ -1,5 +1,6 @@
 import { backendText } from '../backend-text'
 import { defaultUpscalerMode, icons, outputSize } from '../controls'
+import { engineHint, engineReady, updateEngineBar, usesHustler } from '../engine'
 import { updateFrameMetrics } from '../frameMetrics'
 import { activeConsoleProfile } from '../graphics-presets'
 import { getLanguage, listSeparator, t } from '../i18n'
@@ -29,7 +30,7 @@ import { firstRunPlayHint, firstRunReady, firstRunSubtitle, renderFirstRunSetup,
 function resetLiveMetrics(kind: ProcessKind): void {
   state.telemetry = { startedAt: Date.now(), fps: null, frameMs: null }
   if (kind === 'play') state.shaderResult = undefined
-  if (kind === 'shaders') {
+  if (kind === 'shaders' || kind === 'engine') {
     state.shaderStats = new ShaderStats()
     state.shaderResult = undefined
   }
@@ -53,6 +54,7 @@ function updateShaderDrawer(): void {
   const drawer = el('shader-drawer')
   const show = !!state.process?.active && state.process.kind === 'shaders'
   if (drawer) drawer.hidden = !show
+  const settingUp = !!state.process?.active && state.process.kind === 'engine'
   const limitEl = el('shader-compile-limit')
   if (limitEl) {
     const limit = show ? state.shaderStats.compileLimit : null
@@ -64,7 +66,7 @@ function updateShaderDrawer(): void {
     limitEl.hidden = !notice
     if (limitEl.textContent !== notice) limitEl.textContent = notice
   }
-  if (!show || !state.process) return
+  if ((!show && !settingUp) || !state.process) return
 
   const msgEl = el('shader-msg')
   const pctEl = el('shader-pct')
@@ -131,17 +133,21 @@ export function gameFileWarning(): string {
 
 function playHeading(): [string, string] {
   if (isPlaying()) return [t('Playing'), t('Changes here apply the next time you start the game. Press F10 in game to change settings now.').replace('F10', (state.values?.menu_key ?? 'f10').toUpperCase())]
-  if (showFirstRun()) return [t('Set up VODKA'), firstRunSubtitle()]
+  if (showFirstRun()) return [t('Set up Frostbite'), firstRunSubtitle()]
   if (state.process?.active && state.process.kind === 'shaders') {
     return [t('Preparing shaders'), playWhenDone()
       ? t('The game starts when preparation finishes.')
       : t('You can change settings while shaders are prepared.')]
+  }
+  if (state.process?.active && state.process.kind === 'engine') {
+    return [t('Setting up Hustler'), t('You can stop at any time and continue later.')]
   }
   if (state.process?.crash) {
     return [t('The game closed unexpectedly'), '']
   }
   const warning = firstRunReady() && gameFileWarning()
   if (warning) return [warning, [t('System'), t('Health')].join(' → ')]
+  if (firstRunReady() && !engineReady()) return [engineHint(), '']
   const gpu = compactGpuName(state.hardware?.gpu)
   const vram = state.hardware?.vramBytes
   return [firstRunReady() ? t('Ready to play') : firstRunPlayHint(), vram ? t('{0} · {1} VRAM', gpu, formatBytes(vram)) : gpu]
@@ -161,7 +167,10 @@ function renderFactsBarInner(): string {
         aria-label="${esc(label)} · ${esc(button)}">${esc(button)}</button>
     </div>`
   return [
-    fact('shaders', ready ? 'ok' : 'idle', t('Shaders'),
+    usesHustler()
+      ? fact('engine', engineReady() ? 'ok' : 'warn', 'Hustler', engineReady() ? t('Ready') : engineHint(),
+        engineReady() ? 'data-tab="Logs"' : 'data-tab="Play"', engineReady() ? t('Logs') : t('Show'))
+      : fact('shaders', ready ? 'ok' : 'idle', t('Shaders'),
       preparing ? t('Preparing shaders') : ready ? t('Shaders ready') : t('Not checked'),
       preparing || ready ? 'data-tab="Logs"' : 'data-process="shaders"', preparing || ready ? t('Logs') : t('Prepare shaders')),
     fact('game', gameProblem ? 'warn' : 'ok', t('Game folder'), state.config.paths.gameDir,
@@ -179,7 +188,7 @@ function updateFactsBar(): void {
   bar.hidden = state.subTab !== 'Health'
   if (bar.hidden) return
   el('health-title')!.textContent = playHeading()[0]
-  el('health-note')!.textContent = shadersReady() ? '' : t('Preparing shaders first reduces stutter in new areas.')
+  el('health-note')!.textContent = usesHustler() || shadersReady() ? '' : t('Preparing shaders first reduces stutter in new areas.')
   const html = renderFactsBarInner()
   if (lastFacts.get(bar) !== html) {
     replaceContent(bar, html)
@@ -206,16 +215,19 @@ export function graphicsSummary(): string {
 
 /** What a Play click would start, under the view. */
 export function updateHomeFacts(): void {
+  updateEngineBar()
   const host = el('home-facts')
   if (!host) return
   const [profile, upscaling, output] = graphicsParts()
   const fit = currentFit()
-  const preparing = state.process?.active && state.process.kind === 'shaders'
+  const hustler = usesHustler()
+  const preparing = state.process?.active && state.process.kind === (hustler ? 'engine' : 'shaders')
   const facts: [string, string, string?][] = [
     [t('Graphics'), [profile, upscaling].join(listSeparator())],
     [t('Display'), [output, ...(settingValue('hdr') === 'on' ? ['HDR'] : [])].join(listSeparator())],
-    [t('Shaders'), preparing ? t('Preparing shaders') : shadersReady() ? t('Ready') : t('Not checked')],
-    ...(fit.budget_gb ? [[t('VRAM'), fitRange(fit), fit.verdict] as [string, string, string]] : []),
+    [hustler ? t('Engine') : t('Shaders'), preparing ? t('Preparing shaders') : hustler ? (engineReady() ? t('Ready') : engineHint()) : shadersReady() ? t('Ready') : t('Not checked')],
+    // The estimate is of VODKA's use.
+    ...(fit.budget_gb && !hustler ? [[t('VRAM'), fitRange(fit), fit.verdict] as [string, string, string]] : []),
   ]
   const html = facts.map(([label, value, verdict]) =>
     `<div${verdict ? ` class="${verdict}"` : ''}><dt>${esc(label)}</dt><dd><bdi>${esc(value)}</bdi></dd></div>`).join('')
@@ -234,7 +246,7 @@ function updateQuickGraphics(): void {
 export function launchNotices(): string {
   return `
       <section id="crash-card" tabindex="-1" aria-labelledby="crash-title" hidden></section>
-      <div class="update-banner" id="update-banner" role="region" aria-label="${tx('VODKA update')}" hidden></div>
+      <div class="update-banner" id="update-banner" role="region" aria-label="${tx('Frostbite update')}" hidden></div>
       <div class="callout" id="shader-result" hidden>
         <p class="callout-text" id="shader-result-text" role="status"></p>
         <button type="button" class="btn sm ghost" data-action="dismiss-shader-result">${tx('Dismiss')}</button>

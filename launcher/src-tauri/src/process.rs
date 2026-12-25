@@ -46,6 +46,8 @@ use preparation::*;
 mod runner;
 use runner::*;
 mod runtimes;
+#[cfg(windows)]
+pub(crate) use runtimes::resolve_runtime_dir;
 pub use runtimes::runtime_dir;
 use runtimes::*;
 
@@ -55,6 +57,8 @@ pub enum Kind {
     Play,
     Shaders,
     Profile,
+    /// Setting up the second engine, Hustler.
+    Engine,
 }
 
 impl Kind {
@@ -63,6 +67,7 @@ impl Kind {
             Self::Play => "Play",
             Self::Shaders => "Prepare Shaders",
             Self::Profile => "NVIDIA Shader Profile",
+            Self::Engine => "Hustler setup",
         }
     }
 }

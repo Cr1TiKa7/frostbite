@@ -542,6 +542,31 @@ public class ManifestFixture {
     & $packager -TargetDir $target -SkipBuild -SkipInstaller -SkipManifestCheck
     if (Test-Path -LiteralPath $linuxArchive) { throw 'Stale Linux package survived.' }
 
+    # The second engine: its own archive, only the listed files, never what a setup made.
+    $hustler = @{ SkipManifestCheck = $true; WithHustler = $true }
+    $hustlerName = 'vodka-continued-hustler-win64.zip'
+    $hustlerZip = Join-Path $fixture "dist\$hustlerName"
+    $programs = 'hustler.exe', 'hustler_game.dll', 'shadermaker.exe'
+    $notices = 'LICENSE', 'CREDITS.md', 'THIRD-PARTY-LICENSES.txt', 'UPSTREAM.md'
+    foreach ($file in $notices) { Set-FixtureFile "engines/hustler/$file" 'fixture' }
+    [IO.File]::AppendAllText((Join-Path $fixture '.git/info/exclude'), "`n/engines/hustler/`n/target/hustler/`n")
+    Assert-PackageFailure 'Release executable missing at .*hustler\.exe' $hustler
+    foreach ($file in $programs + 'larp.exe', 'render.pack', 'D3D12Core.dll') { Set-FixtureFile "target/hustler/release/$file" 'fixture' }
+    Set-FixtureFile 'target/hustler/release/shadermaker.exe' "$env:USERPROFILE\.cargo\registry"
+    Assert-PackageFailure 'hustler/shadermaker\.exe names a folder' $hustler
+    if (Test-Path -LiteralPath $hustlerZip) { throw 'Published a Hustler archive that names the user.' }
+    Set-FixtureFile 'target/hustler/release/shadermaker.exe' 'fixture'
+    & $packager -TargetDir $target -SkipBuild -SkipInstaller @hustler
+    $archive = [IO.Compression.ZipFile]::OpenRead($hustlerZip)
+    try { $entries = @($archive.Entries | ForEach-Object FullName) } finally { $archive.Dispose() }
+    if (Compare-Object @($programs + $notices | ForEach-Object { "hustler/$_" }) $entries) { throw "Incorrect Hustler archive: $entries" }
+    $sums = @(Get-Content -LiteralPath (Join-Path $fixture 'dist\SHA256SUMS.txt'))
+    if ("$((Get-FileHash -LiteralPath $hustlerZip).Hash)  $hustlerName" -notin $sums) { throw "Hustler is not in the sums: $sums" }
+    $assets = @(& $mirror @mirrorArgs)
+    if (Compare-Object @('vodka-continued-win64.zip', $hustlerName, 'SHA256SUMS.txt') $assets) { throw "Unexpected Hustler assets: $assets" }
+    & $packager -TargetDir $target -SkipBuild -SkipInstaller -SkipManifestCheck
+    if (Test-Path -LiteralPath $hustlerZip) { throw 'Stale Hustler package survived.' }
+
     Set-FixtureFile $lock ("[[package]]`n$package" -replace '1\.2\.3', '1.2.4')
     Assert-PackageFailure 'Versions disagree: .*Cargo\.lock=1\.2\.4'
     Set-FixtureFile $lock ("[[package]]`n$package" -replace 'larp-launcher', 'other')
