@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Windows shows the launcher as "Frostbite" in the file properties and in the Task Manager, no longer as "VODKA".
+
 ## 0.2.0 - Frostbite on Vodka Continued, with Hustler (preview)
 
 This is a preview. **Nobody has played the game with Hustler through this launcher yet.** Back up your saves first.
