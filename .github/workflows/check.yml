@@ -52,14 +52,19 @@ jobs:
           cmd /c "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check.ps1 -Scope ${{ matrix.scope }} -Hosted > `"$log`" 2>&1"
           $code = $LASTEXITCODE
           Get-Content -LiteralPath $log
-          if ($code) {
-            # Annotations can be read without signing in, logs cannot.
-            $lines = Select-String -LiteralPath $log -Context 0, 3 -Pattern '^error', 'panicked at', '^test .* FAILED$', '^test result: FAILED' |
-              Select-Object -First 25 | ForEach-Object { $_.Line; $_.Context.PostContext }
-            Write-Host "::error::$(($lines -join "`n") -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A')"
-            exit 1
-          }
+          exit $code
         env:
           # The default is a short 8.3 path, which some tests refuse.
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
+      # Annotations can be read without signing in, logs cannot.
+      - name: Show what failed
+        if: failure()
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/check.log"
+          [ -f "$log" ] || exit 0
+          show() { tr -d '\r' | cut -c1-300 | sed 's/%/%25/g' | awk -v t="$1" '{o=o $0 "%0A"} END{if(o) print "\n::error title=" t "::" substr(o,1,3500)}'; }
+          grep -aE '^test .*FAILED|^test result: FAILED' "$log" | show 'Failed tests' || true
+          grep -aE -A3 'panicked at|^error' "$log" | head -n 40 | show Messages || true
+          tail -n 25 "$log" | show 'End of the log'
