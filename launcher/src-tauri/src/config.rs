@@ -36,7 +36,7 @@ pub struct Paths {
     pub cache_dir: PathBuf,
     pub bindings: PathBuf,
     pub shader_replace: PathBuf,
-    /// Extra mods folder (`LARP_MODS_DIR`), searched before `mods` beside vodka.exe.
+    /// Extra mods folder (`LARP_MODS_DIR`), searched before `mods` beside vodka-continued.exe.
     pub mods_dir: PathBuf,
 }
 
@@ -88,6 +88,7 @@ pub struct LaunchOptions {
     pub ultimate_edition: bool,
     pub vice_city_pack: bool,
     pub dlss_preset: String,
+    pub rr_preset: String,
     pub dlss_int8: String,
     pub rt: String,
     pub mip_bias: Option<f32>,
@@ -95,23 +96,27 @@ pub struct LaunchOptions {
     pub subrender_workers: u8,
     pub lazy_pipelines: bool,
     pub prepare_mode: String,
-    /// `default`, or `eight-core` for CPUs with about 8 cores (Ryzen 7 3700X).
-    pub cpu_profile: String,
-    /// `default`, `lean` or `leanest`: less memory held in reserve.
-    pub memory_profile: String,
-    pub perf_overlay: bool,
+    // Older profiles encode Full here. Only settings.ini controls the active mode.
+    #[serde(rename = "perfOverlay", skip_serializing_if = "Option::is_none")]
+    pub legacy_perf_overlay: Option<bool>,
     pub hide_pipeline_banner: bool,
     pub auto_minimize: bool,
+    pub auto_runtimes: bool,
     pub game_language: String,
     pub ultrawide: bool,
     pub disable_native_mods: bool,
+    /// `LARP_NO_LETTERBOX`: the cinematic bars of cutscenes and the idle camera removed.
+    pub no_letterbox: bool,
     pub allow_tearing: bool,
     pub vsync: bool,
     pub async_compute: bool,
+    pub steadier_sound: bool,
     pub weather_fix: bool,
     /// Restore missing rainfall during free roam.
     pub rain_fix: bool,
     pub gpu_crash_diagnostics: bool,
+    /// Light details for the runs after a graphics failure.
+    pub gpu_crash_auto: bool,
     #[serde(flatten, with = "ds_input")]
     pub ds_input: PlayStationInput,
     pub ds_triggers: bool,
@@ -121,11 +126,32 @@ pub struct LaunchOptions {
     pub dstorage_cache_gb: Option<u64>,
     pub use_mfg_unlocker: bool,
     pub mfg_unlocker: PathBuf,
+    /// `last`, `primary` or the id of a display ([`crate::displays`]).
+    #[serde(deserialize_with = "text_or_empty")]
+    pub game_display: String,
+    /// That display's own name, to show while it is disconnected.
+    #[serde(deserialize_with = "text_or_empty")]
+    pub game_display_name: String,
+}
+
+/// Anything but a string reads as empty instead of failing the whole file.
+fn text_or_empty<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value.as_str().unwrap_or_default().to_owned())
 }
 
 impl LaunchOptions {
+    /// The add-ons the player owns, as the game is told of them.
+    pub(crate) fn owned(&self) -> String {
+        [(self.ultimate_edition, "9PN4LLBR8RCH"), (self.vice_city_pack, "9PLVSSH8849X")]
+            .into_iter()
+            .filter_map(|(owned, id)| owned.then_some(id))
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+
     /// Strips machine- and user-local fields (DLL path, DLC entitlements,
-    /// language, mod/debug/window preferences) so shared profiles carry only
+    /// language, mod/debug/window preferences, the display) so shared profiles carry only
     /// portable graphics and input tuning.
     pub(crate) fn portable(&self) -> Self {
         let defaults = Self::default();
@@ -136,7 +162,12 @@ impl LaunchOptions {
             game_language: defaults.game_language,
             disable_native_mods: defaults.disable_native_mods,
             auto_minimize: defaults.auto_minimize,
+            steadier_sound: defaults.steadier_sound,
+            auto_runtimes: defaults.auto_runtimes,
             gpu_crash_diagnostics: defaults.gpu_crash_diagnostics,
+            gpu_crash_auto: defaults.gpu_crash_auto,
+            game_display: defaults.game_display,
+            game_display_name: defaults.game_display_name,
             ..self.clone()
         }
     }
@@ -152,7 +183,12 @@ impl LaunchOptions {
             game_language: local.game_language.clone(),
             disable_native_mods: local.disable_native_mods,
             auto_minimize: local.auto_minimize,
+            steadier_sound: local.steadier_sound,
+            auto_runtimes: local.auto_runtimes,
             gpu_crash_diagnostics: local.gpu_crash_diagnostics,
+            gpu_crash_auto: local.gpu_crash_auto,
+            game_display: local.game_display.clone(),
+            game_display_name: local.game_display_name.clone(),
             ..self.clone()
         }
     }
@@ -170,26 +206,29 @@ impl Default for LaunchOptions {
             ultimate_edition: false,
             vice_city_pack: false,
             dlss_preset: DEFAULT.into(),
+            rr_preset: "auto".into(),
             dlss_int8: "off".into(),
             rt: "hardware".into(),
             mip_bias: None,
             subrender_workers: 0,
             lazy_pipelines: false,
             prepare_mode: "full".into(),
-            cpu_profile: "default".into(),
-            memory_profile: "default".into(),
-            perf_overlay: false,
+            legacy_perf_overlay: None,
             hide_pipeline_banner: false,
             auto_minimize: true,
+            auto_runtimes: true,
             game_language: "auto".into(),
             ultrawide: false,
             disable_native_mods: false,
+            no_letterbox: false,
             allow_tearing: true,
             vsync: false,
             async_compute: true,
+            steadier_sound: false,
             weather_fix: false,
-            rain_fix: false,
+            rain_fix: true,
             gpu_crash_diagnostics: false,
+            gpu_crash_auto: true,
             ds_input: PlayStationInput::Auto,
             ds_triggers: true,
             ds_trigger_strength: "strong".into(),
@@ -198,6 +237,8 @@ impl Default for LaunchOptions {
             dstorage_cache_gb: None,
             use_mfg_unlocker: true,
             mfg_unlocker: PathBuf::new(),
+            game_display: crate::displays::LAST.into(),
+            game_display_name: String::new(),
         }
     }
 }
@@ -223,8 +264,20 @@ fn default_language() -> String {
     "auto".into()
 }
 
+// Shared with the importer's validation hints.
+pub(crate) const CONSOLES: &[&str] = &["series-x", "series-s"];
+pub(crate) const DLSS_PRESETS: &[&str] = &["default", "M", "L", "K", "J"];
+pub(crate) const RR_PRESETS: &[&str] = &["auto", "F", "E", "D", "default"];
+pub(crate) const DLSS_INT8_MODES: &[&str] = &[
+    "off", "auto-precision", "auto-performance", "m-int8", "m-perf", "l-int8", "l-perf",
+];
+pub(crate) const PREPARE_MODES: &[&str] = &["full", "balanced", "fast"];
+pub(crate) const MIN_MEMORY_BUDGET_MB: u64 = 512;
+pub(crate) const MAX_BUDGET_MB: u64 = u64::MAX >> 20;
+pub(crate) const MAX_CACHE_GB: u64 = u64::MAX >> 30;
+
 pub const SUPPORTED_LANGUAGES: &[&str] = &[
-    "auto", "ar", "en", "zh-CN", "zh-TW", "es", "pt-BR", "fr", "de", "ru", "it", "pl", "tr", "ja", "ko",
+    "auto", "ar", "en", "zh-CN", "zh-TW", "es", "pt-BR", "fr", "de", "ru", "it", "pl", "tr", "ja", "ko", "vi",
 ];
 
 pub const SUPPORTED_GAME_LANGUAGES: &[&str] = &[
@@ -232,10 +285,44 @@ pub const SUPPORTED_GAME_LANGUAGES: &[&str] = &[
     "pl-PL", "ko-KR", "zh-CN", "zh-TW",
 ];
 
+pub(crate) const TRIGGER_STRENGTHS: &[&str] = &["strong", "medium", "weak", "off"];
+pub(crate) const LIGHTBAR_MODES: &[&str] = &["dynamic", "off", "blue", "red", "amber", "magenta", "white"];
+
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct SettingsProfile {
     pub launch: LaunchOptions,
     pub settings: settings::Values,
+}
+
+impl SettingsProfile {
+    // Keep one representation per snapshot. Full fits the old launcher flag
+    // exactly and Off is the default. Other choices stay in the settings map.
+    pub(crate) fn store_overlay(&mut self) -> bool {
+        if self.settings.get("perf_overlay").is_some_and(|v| v == "off") {
+            self.settings.remove("perf_overlay");
+            self.launch.legacy_perf_overlay = None;
+            return true;
+        }
+        if self.settings.get("perf_overlay").is_some_and(|v| v == "full") {
+            self.settings.remove("perf_overlay");
+            self.launch.legacy_perf_overlay = Some(true);
+            return true;
+        }
+        if self.settings.contains_key("perf_overlay") || self.launch.legacy_perf_overlay == Some(false) {
+            return self.launch.legacy_perf_overlay.take().is_some();
+        }
+        false
+    }
+
+    // Older launchers refuse profiles carrying keys they do not know. The
+    // controller's options are this PC's own and never go into one; of the
+    // others, Off is the default of raw reflections, which 0.9.0 lacks.
+    pub(crate) fn store_defaults(&mut self) -> bool {
+        let before = self.settings.len();
+        self.settings
+            .retain(|key, value| crate::settings::in_profiles(key) && !(key == "raw_reflections" && value == "off"));
+        self.settings.len() != before
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -245,6 +332,9 @@ pub struct Config {
     pub(crate) linux: crate::platform::Options,
     pub paths: Paths,
     pub launch: LaunchOptions,
+    // Missing on disk means a pre-0.9.0 save, even though new configs start migrated.
+    #[serde(default, rename = "rainFixDefaultV090")]
+    pub rain_fix_default_v090: bool,
     // The active profile lives in launch + settings.ini. Only inactive copies go in profiles.
     #[serde(rename = "activeProfile", alias = "active_profile")]
     pub active_profile: String,
@@ -254,6 +344,9 @@ pub struct Config {
     pub language: String,
     #[serde(rename = "rememberWindowState")]
     pub remember_window_state: bool,
+    /// What Play starts: `vodka` or `hustler`. A choice for this PC, so not in the profiles.
+    #[serde(deserialize_with = "text_or_empty")]
+    pub engine: String,
 }
 
 impl Default for Config {
@@ -263,20 +356,85 @@ impl Default for Config {
             linux: Default::default(),
             paths: Paths::default(),
             launch: LaunchOptions::default(),
+            rain_fix_default_v090: true,
             active_profile: "Default".into(),
             profiles: BTreeMap::new(),
             theme: Theme::default(),
             language: default_language(),
             remember_window_state: true,
+            engine: VODKA.into(),
         }
     }
 }
 
+/// The launcher's own engine.
+const VODKA: &str = "vodka";
+/// The second one ([`crate::hustler`]), on Windows only.
+const HUSTLER: &str = "hustler";
+
 impl Config {
+    /// Whether Play starts Hustler instead of VODKA.
+    pub(crate) fn hustler(&self) -> bool {
+        cfg!(windows) && self.engine == HUSTLER
+    }
+
+    fn repair_engine(&mut self) -> bool {
+        if self.engine == VODKA || self.engine == HUSTLER {
+            return false;
+        }
+        eprintln!("Repaired invalid launcher config: engine {:?} -> {VODKA:?}", self.engine);
+        self.engine = VODKA.into();
+        true
+    }
+
     pub fn initial(base: &Path) -> Self {
         let mut config = crate::platform::initial(base);
         config.migrate_profiles();
         config
+    }
+
+    // Recover old GB-as-MB entries even in inactive profiles, before a
+    // switch can restore them. The texture cache has its own smaller range.
+    pub(crate) fn normalize_memory_budgets(&mut self) -> bool {
+        let mut changed = false;
+        for launch in std::iter::once(&mut self.launch)
+            .chain(self.profiles.values_mut().map(|profile| &mut profile.launch))
+        {
+            for budget in [&mut launch.stream_budget, &mut launch.card_budget] {
+                if budget.is_some_and(|mb| mb < MIN_MEMORY_BUDGET_MB) {
+                    *budget = None;
+                    changed = true;
+                }
+            }
+        }
+        changed
+    }
+
+    pub(crate) fn migrate_rain_fix(&mut self) -> bool {
+        if self.rain_fix_default_v090 {
+            return false;
+        }
+        // Older launchers serialized false even when the user never touched Rain Fix.
+        self.launch.rain_fix = true;
+        self.rain_fix_default_v090 = true;
+        true
+    }
+
+    pub(crate) fn migrate_overlay(&mut self) -> bool {
+        let mut dirty = false;
+        for profile in self.profiles.values_mut() {
+            dirty |= profile.store_overlay();
+        }
+        if let Some(on) = self.launch.legacy_perf_overlay {
+            if on && let Err(error) = data_dir(&self.paths.data_dir).and_then(|dir| settings::migrate_overlay(&dir)) {
+                // Keep the old input for retry if the data folder is unavailable.
+                eprintln!("Could not migrate the performance overlay: {error:#}");
+                return dirty;
+            }
+            self.launch.legacy_perf_overlay = None;
+            dirty = true;
+        }
+        dirty
     }
 
     pub(crate) fn migrate_profiles(&mut self) -> bool {
@@ -284,10 +442,13 @@ impl Config {
             return false;
         }
         // Do not rewrite an untouched legacy config just to add profile metadata.
+        // Settings that no profile carries do not make one either: Default
+        // stays chosen beside them.
         let data = &self.paths.data_dir;
         let customized = self.launch.portable() != LaunchOptions::default()
             || (!data.as_os_str().is_empty()
-                && settings::load(data).map_or(true, |values| !values.is_empty()));
+                && settings::load(data)
+                    .map_or(true, |values| values.keys().any(|key| settings::in_profiles(key))));
         if customized {
             self.active_profile = (1..)
                 .map(|index| format!("Profile {index}"))
@@ -302,16 +463,168 @@ impl Config {
     pub fn read_saved(base: &Path) -> Result<Option<Self>> {
         let path = base.join("launcher-config.json");
         match fs::read(&path) {
-            Ok(bytes) => {
-                // serde_json rejects a UTF-8 byte order mark, which Windows editors add.
-                let json = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
-                serde_json::from_slice(json)
-                    .map(Some)
-                    .with_context(|| format!("Reading {}", path.display()))
-            }
+            Ok(bytes) => Self::parse_saved(&bytes)
+                .map(Some)
+                .with_context(|| format!("Reading {}", path.display())),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error).with_context(|| format!("Opening {}", path.display())),
         }
+    }
+
+    fn parse_saved(bytes: &[u8]) -> Result<Self> {
+        // Windows editors may add a UTF-8 byte order mark on each save.
+        let json = std::str::from_utf8(bytes)?;
+        Ok(serde_json::from_str(json.trim_start_matches('\u{feff}'))?)
+    }
+
+    // Older configs, hand-edited files, and inactive profiles can hold values
+    // this build rejects. Repair them before profile migration so one unknown
+    // value cannot turn a default config into "Profile 1", break profile
+    // switching, or block every save and the Play button.
+    fn repair_launch_options(launch: &mut LaunchOptions, scope: &str) -> bool {
+        let mut dirty = false;
+        let defaults = LaunchOptions::default();
+        let workers = launch.subrender_workers;
+        if workers != 0 && !(5..=8).contains(&workers) {
+            launch.subrender_workers = workers.clamp(5, 8);
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): subrender_workers {workers} -> {}",
+                launch.subrender_workers
+            );
+            dirty = true;
+        }
+        if launch.rt != "hardware" {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): rt {:?} -> \"hardware\"",
+                launch.rt
+            );
+            launch.rt = "hardware".into();
+            dirty = true;
+        }
+        let display = crate::displays::normalized(&launch.game_display);
+        if launch.game_display != display {
+            eprintln!("Repaired invalid launcher config ({scope}): game_display -> {:?}", crate::displays::kind(&display));
+            launch.game_display = display;
+            dirty = true;
+        }
+        if launch.game_display_name.chars().count() > 128 || launch.game_display_name.contains(char::is_control) {
+            eprintln!("Repaired invalid launcher config ({scope}): game_display_name -> \"\"");
+            launch.game_display_name.clear();
+            dirty = true;
+        }
+        if !SUPPORTED_GAME_LANGUAGES.contains(&launch.game_language.as_str()) {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): game_language {:?} -> \"auto\"",
+                launch.game_language
+            );
+            launch.game_language = "auto".into();
+            dirty = true;
+        }
+        if !CONSOLES.contains(&launch.console.as_str()) {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): console {:?} -> {:?}",
+                launch.console, defaults.console
+            );
+            launch.console = defaults.console;
+            dirty = true;
+        }
+        if !resolution_supported(&launch.resolution) {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): resolution {:?} -> {:?}",
+                launch.resolution, DEFAULT
+            );
+            launch.resolution = DEFAULT.into();
+            dirty = true;
+        }
+        if !DLSS_PRESETS.contains(&launch.dlss_preset.as_str()) {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): dlss_preset {:?} -> {:?}",
+                launch.dlss_preset, DEFAULT
+            );
+            launch.dlss_preset = DEFAULT.into();
+            dirty = true;
+        }
+        if !RR_PRESETS.contains(&launch.rr_preset.as_str()) {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): rr_preset {:?} -> {:?}",
+                launch.rr_preset, defaults.rr_preset
+            );
+            launch.rr_preset = defaults.rr_preset;
+            dirty = true;
+        }
+        if !DLSS_INT8_MODES.contains(&launch.dlss_int8.as_str()) {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): dlss_int8 {:?} -> {:?}",
+                launch.dlss_int8, defaults.dlss_int8
+            );
+            launch.dlss_int8 = defaults.dlss_int8;
+            dirty = true;
+        }
+        if !PREPARE_MODES.contains(&launch.prepare_mode.as_str()) {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): prepare_mode {:?} -> {:?}",
+                launch.prepare_mode, defaults.prepare_mode
+            );
+            launch.prepare_mode = defaults.prepare_mode;
+            dirty = true;
+        }
+        if launch.mip_bias.is_some_and(|value| !value.is_finite()) {
+            eprintln!("Repaired invalid launcher config ({scope}): non-finite mip_bias -> None");
+            launch.mip_bias = None;
+            dirty = true;
+        }
+        if !budget_mb_supported(launch.stream_budget) {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): stream_budget {:?} -> None",
+                launch.stream_budget
+            );
+            launch.stream_budget = None;
+            dirty = true;
+        }
+        if !budget_mb_supported(launch.card_budget) {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): card_budget {:?} -> None",
+                launch.card_budget
+            );
+            launch.card_budget = None;
+            dirty = true;
+        }
+        if !dstorage_supported(launch.dstorage_cache_gb) {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): dstorage_cache_gb {:?} -> None",
+                launch.dstorage_cache_gb
+            );
+            launch.dstorage_cache_gb = None;
+            dirty = true;
+        }
+        if !TRIGGER_STRENGTHS.contains(&launch.ds_trigger_strength.as_str()) {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): ds_trigger_strength {:?} -> {:?}",
+                launch.ds_trigger_strength, defaults.ds_trigger_strength
+            );
+            launch.ds_trigger_strength = defaults.ds_trigger_strength;
+            dirty = true;
+        }
+        if !LIGHTBAR_MODES.contains(&launch.ds_lightbar.as_str()) {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): ds_lightbar {:?} -> {:?}",
+                launch.ds_lightbar, defaults.ds_lightbar
+            );
+            launch.ds_lightbar = defaults.ds_lightbar;
+            dirty = true;
+        }
+        if launch
+            .kept_mips_mb
+            .is_some_and(|amount| !(1..=MAX_BUDGET_MB).contains(&amount))
+        {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): kept_mips_mb {:?} -> None",
+                launch.kept_mips_mb
+            );
+            launch.kept_mips_mb = None;
+            dirty = true;
+        }
+        dirty
     }
 
     pub fn load(base: &Path) -> Result<Self> {
@@ -323,25 +636,52 @@ impl Config {
                     .ok()
                     .and_then(|exe| exe.parent().map(Path::to_owned));
                 let mut dirty = crate::platform::migrate_core(&mut config.paths, beside.as_deref());
-                let workers = config.launch.subrender_workers;
-                if workers != 0 && !(5..=8).contains(&workers) {
-                    config.launch.subrender_workers = workers.clamp(5, 8);
-                    dirty = true;
-                }
-                if config.launch.rt != "hardware" {
-                    config.launch.rt = "hardware".into();
-                    dirty = true;
-                }
                 if !SUPPORTED_LANGUAGES.contains(&config.language.as_str()) {
-                    config.language = default_language();
+                    let fallback = default_language();
+                    eprintln!(
+                        "Repaired invalid launcher config: language {:?} -> {:?}",
+                        config.language, fallback
+                    );
+                    config.language = fallback;
                     dirty = true;
                 }
-                if !SUPPORTED_GAME_LANGUAGES.contains(&config.launch.game_language.as_str()) {
-                    config.launch.game_language = "auto".into();
+                #[cfg(target_os = "linux")]
+                {
+                    dirty |= config.linux.unlock();
+                }
+                dirty |= config.repair_engine();
+                dirty |= config.normalize_memory_budgets();
+                dirty |= config.migrate_rain_fix();
+                dirty |= config.migrate_overlay();
+                dirty |= Self::repair_launch_options(&mut config.launch, "active");
+                for (name, profile) in &mut config.profiles {
+                    dirty |= profile.store_defaults();
+                    dirty |= Self::repair_launch_options(&mut profile.launch, name);
+                }
+                let migrated = config.migrate_profiles();
+                if !theme_preset_supported(&config.theme.preset) {
+                    let fallback = Theme::default().preset;
+                    eprintln!(
+                        "Repaired invalid launcher config: theme.preset {:?} -> {:?}",
+                        config.theme.preset, fallback
+                    );
+                    config.theme.preset = fallback;
                     dirty = true;
                 }
-                if config.migrate_profiles() || dirty {
-                    let _ = config.save(base);
+                let colors = config.theme.colors.len();
+                config
+                    .theme
+                    .colors
+                    .retain(|key, value| valid_theme_color(key, value));
+                if config.theme.colors.len() != colors {
+                    eprintln!(
+                        "Repaired invalid launcher config: dropped {} invalid theme color(s)",
+                        colors - config.theme.colors.len()
+                    );
+                    dirty = true;
+                }
+                if (migrated || dirty) && let Err(error) = config.save(base) {
+                    eprintln!("Could not save repaired launcher config: {error:#}");
                 }
                 Ok(config)
             }
@@ -360,7 +700,7 @@ impl Config {
         let saved = self;
         let mut bytes = serde_json::to_vec_pretty(saved)?;
         bytes.push(b'\n');
-        settings::atomic_write(&base.join("launcher-config.json"), &bytes)
+        write_config(&base.join("launcher-config.json"), &bytes, backup_unreadable)
     }
 
     pub fn validate(&self) -> Result<()> {
@@ -368,38 +708,23 @@ impl Config {
         self.linux.overrides()?;
         let options = &self.launch;
         ensure!(
-            matches!(options.console.as_str(), "series-x" | "series-s"),
+            CONSOLES.contains(&options.console.as_str()),
             "Choose a console"
         );
         ensure!(
-            options.resolution == DEFAULT
-                || SETTINGS.iter().any(|def| {
-                    def.key == "resolution"
-                        && def
-                            .choices
-                            .iter()
-                            .any(|choice| choice.text == options.resolution)
-                }),
+            resolution_supported(&options.resolution),
             "Choose a supported resolution"
         );
         ensure!(
-            matches!(
-                options.dlss_preset.as_str(),
-                "default" | "M" | "L" | "K" | "J" | "E" | "D" | "C" | "B" | "A"
-            ),
+            DLSS_PRESETS.contains(&options.dlss_preset.as_str()),
             "Choose a supported DLSS preset"
         );
         ensure!(
-            matches!(
-                options.dlss_int8.as_str(),
-                "off"
-                    | "auto-precision"
-                    | "auto-performance"
-                    | "m-int8"
-                    | "m-perf"
-                    | "l-int8"
-                    | "l-perf"
-            ),
+            RR_PRESETS.contains(&options.rr_preset.as_str()),
+            "Choose a supported DLSS RR preset"
+        );
+        ensure!(
+            DLSS_INT8_MODES.contains(&options.dlss_int8.as_str()),
             "Choose a supported DLSS INT8 mode"
         );
         ensure!(
@@ -419,16 +744,8 @@ impl Config {
             "Mip bias must be a finite number"
         );
         ensure!(
-            matches!(options.prepare_mode.as_str(), "full" | "balanced" | "fast"),
+            PREPARE_MODES.contains(&options.prepare_mode.as_str()),
             "Choose a supported shader preparation mode"
-        );
-        ensure!(
-            matches!(options.cpu_profile.as_str(), "default" | "eight-core"),
-            "Choose a supported CPU tuning profile"
-        );
-        ensure!(
-            matches!(options.memory_profile.as_str(), "default" | "lean" | "leanest"),
-            "Choose a supported memory profile"
         );
         ensure!(
             matches!(options.subrender_workers, 0 | 5..=8),
@@ -439,34 +756,127 @@ impl Config {
             ("Card budget", options.card_budget),
         ] {
             ensure!(
-                value.is_none_or(|amount| (1..=(u64::MAX >> 20)).contains(&amount)),
-                "{label} must be a positive number of MB"
+                budget_mb_supported(value),
+                "{label} must be at least {MIN_MEMORY_BUDGET_MB} MB (in megabytes, e.g. 6144 for 6 GB)"
             );
         }
         ensure!(
-            options
-                .dstorage_cache_gb
-                .is_none_or(|amount| amount <= (u64::MAX >> 30)),
+            dstorage_supported(options.dstorage_cache_gb),
             "DirectStorage cache cap is too large"
         );
-        ensure!(
-            matches!(
-                self.theme.preset.as_str(),
-                "ember" | "obsidian" | "paper" | "zinc" | "chalk"
-            ),
-            "Unknown theme"
-        );
+        ensure!(theme_preset_supported(&self.theme.preset), "Unknown theme");
         for (key, value) in &self.theme.colors {
-            let digits = value.strip_prefix('#').unwrap_or("");
-            ensure!(
-                THEME_TOKENS.contains(&key.as_str())
-                    && digits.len() == 6
-                    && digits.bytes().all(|digit| digit.is_ascii_hexdigit()),
-                "Invalid theme color {key}"
-            );
+            ensure!(valid_theme_color(key, value), "Invalid theme color {key}");
         }
         Ok(())
     }
+}
+
+fn resolution_supported(value: &str) -> bool {
+    value == DEFAULT
+        || SETTINGS.iter().any(|def| {
+            def.key == "resolution" && def.choices.iter().any(|choice| choice.text == value)
+        })
+}
+
+fn theme_preset_supported(value: &str) -> bool {
+    matches!(
+        value,
+        "ember" | "obsidian" | "paper" | "vice" | "ocean" | "leonida" | "zinc" | "chalk"
+    )
+}
+
+fn valid_theme_color(key: &str, value: &str) -> bool {
+    let digits = value.strip_prefix('#').unwrap_or("");
+    THEME_TOKENS.contains(&key)
+        && digits.len() == 6
+        && digits.bytes().all(|digit| digit.is_ascii_hexdigit())
+}
+
+fn budget_mb_supported(amount: Option<u64>) -> bool {
+    amount.is_none_or(|amount| (MIN_MEMORY_BUDGET_MB..=MAX_BUDGET_MB).contains(&amount))
+}
+
+fn dstorage_supported(amount: Option<u64>) -> bool {
+    amount.is_none_or(|amount| amount <= MAX_CACHE_GB)
+}
+
+fn read_existing(path: &Path) -> Result<Option<Vec<u8>>> {
+    // A scanner can briefly hold the file open, as persist_staged already
+    // allows for on replace; give reads the same bounded retry so a save
+    // that used to succeed does not start failing on a transient lock.
+    let mut retries = 20;
+    loop {
+        match fs::read(path) {
+            Ok(bytes) => return Ok(Some(bytes)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error)
+                if error.kind() == std::io::ErrorKind::PermissionDenied && retries > 0 =>
+            {
+                retries -= 1;
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            Err(error) => {
+                return Err(error).with_context(|| format!("Opening {}", path.display()));
+            }
+        }
+    }
+}
+
+fn write_config(
+    path: &Path,
+    bytes: &[u8],
+    backup: impl FnOnce(&Path, &[u8]) -> Result<()>,
+) -> Result<()> {
+    let existing = read_existing(path)?;
+    // Parseable settings with invalid values are repaired on load.
+    if let Some(original) = &existing && Config::parse_saved(original).is_err() {
+        backup(path, original)?;
+    }
+    let staged = settings::stage_write(path, bytes)?;
+    // An editor can change the file outside the launcher lock. Recheck
+    // before every replacement attempt, including retries after a lock.
+    settings::persist_staged(staged, path, || {
+        ensure!(
+            read_existing(path)? == existing,
+            "{} changed while saving; refusing to overwrite it",
+            path.display()
+        );
+        Ok(())
+    })
+}
+
+/// Bootstrap falls back to defaults on a parse error. Preserve the original
+/// bytes before the first save so the user can still repair the file.
+fn backup_unreadable(path: &Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
+
+    for index in 0u64.. {
+        let name = if index == 0 {
+            "launcher-config.json.bak".to_owned()
+        } else {
+            format!("launcher-config.json.bak.{index}")
+        };
+        let backup = path.with_file_name(name);
+        let context = || format!("Preserving unreadable {} as {}", path.display(), backup.display());
+        let mut file = match fs::File::create_new(&backup) {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error).with_context(context),
+        };
+        if let Err(error) = file.write_all(bytes).and_then(|()| file.sync_all()) {
+            drop(file);
+            let _ = fs::remove_file(&backup);
+            return Err(error).with_context(context);
+        }
+        eprintln!(
+            "Preserved unreadable {} as {}",
+            path.display(),
+            backup.display()
+        );
+        return Ok(());
+    }
+    unreachable!("a free backup name always exists")
 }
 
 pub fn absolute(path: &Path) -> Result<PathBuf> {
@@ -496,7 +906,7 @@ pub fn writable_dir(path: &Path) -> Result<PathBuf> {
     ensure!(resolved.is_dir(), "{} is a file", parent.display());
     ensure!(
         !is_in_source_tree(&resolved),
-        "Choose a folder outside the LARP source tree"
+        "Choose a folder outside the VODKA source tree"
     );
     Ok(path)
 }
@@ -504,7 +914,7 @@ pub fn writable_dir(path: &Path) -> Result<PathBuf> {
 pub fn data_dir(path: &Path) -> Result<PathBuf> {
     ensure!(
         !path.as_os_str().is_empty(),
-        "Choose the data directory in Settings → Folders first."
+        "Choose the data directory in Settings → Launcher → Folders first."
     );
     let dir = writable_dir(path)?;
     writable_dir(&dir.join("7952987A"))?;
@@ -520,16 +930,17 @@ pub fn validate_runner_target(path: &Path) -> Result<()> {
 
 fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
     const LAUNCHER: &str =
-        "That is the launcher itself. Check the VODKA core in Settings → Folders.";
+        "That is the launcher itself. Check the VODKA core in Settings → Launcher → Folders.";
     for candidate in std::iter::once(path).chain(resolved) {
         if let Some(name) = candidate.file_name() {
             ensure!(
                 !name.eq_ignore_ascii_case(GAME_EXE),
-                "Check the VODKA core in Settings → Folders."
+                "Check the VODKA core in Settings → Launcher → Folders."
             );
             ensure!(
-                !name.eq_ignore_ascii_case("vodka-launcher.exe")
-                    && !name.eq_ignore_ascii_case("larp-launcher.exe"),
+                !["vodka-continued-launcher.exe", "vodka-launcher.exe", "larp-launcher.exe"]
+                    .iter()
+                    .any(|own| name.eq_ignore_ascii_case(own)),
                 LAUNCHER
             );
         }
@@ -556,7 +967,7 @@ pub fn validate_path(key: &str, path: &Path) -> Result<()> {
                     && path
                         .extension()
                         .is_some_and(|ext| ext.eq_ignore_ascii_case("exe")),
-                "Check the VODKA core in Settings → Folders."
+                "Check the VODKA core in Settings → Launcher → Folders."
             );
             validate_runner_target(path)?;
         }
@@ -596,16 +1007,27 @@ pub fn validate_path(key: &str, path: &Path) -> Result<()> {
 
 #[cfg(any(windows,test))]
 pub fn migrate_core_exe(paths: &mut Paths, beside: Option<&Path>) -> bool {
+    migrate_core_for_build(paths, beside, env!("VODKA_BUILD_ID"))
+}
+
+#[cfg(any(windows,test))]
+fn migrate_core_for_build(paths: &mut Paths, beside: Option<&Path>, build: &str) -> bool {
+    // A release must not persist an unverified replacement before the UI can
+    // present the choice. Local dev builds have no comparable release stamp.
+    let replacement = |path: &Path| {
+        validate_path("larpExe", path).is_ok()
+            && (build == "dev" || crate::updater::installed_build_id(path).as_deref() == Some(build))
+    };
     let is_legacy_name = paths
         .larp_exe
         .file_name()
         .and_then(|n| n.to_str())
-        .is_some_and(|n| n.eq_ignore_ascii_case("larp.exe"));
+        .is_some_and(|n| ["larp.exe", "vodka.exe"].iter().any(|old| n.eq_ignore_ascii_case(old)));
     if is_legacy_name
         && let Some(parent) = paths.larp_exe.parent()
     {
-        let sibling = parent.join("vodka.exe");
-        if sibling.is_file() {
+        let sibling = parent.join("vodka-continued.exe");
+        if replacement(&sibling) {
             paths.larp_exe = sibling;
             return true;
         }
@@ -613,8 +1035,8 @@ pub fn migrate_core_exe(paths: &mut Paths, beside: Option<&Path>) -> bool {
     if (paths.larp_exe.as_os_str().is_empty() || !paths.larp_exe.is_file())
         && let Some(dir) = beside
     {
-        let beside_vodka = dir.join("vodka.exe");
-        if beside_vodka.is_file() {
+        let beside_vodka = dir.join("vodka-continued.exe");
+        if replacement(&beside_vodka) {
             paths.larp_exe = beside_vodka;
             return true;
         }
@@ -627,6 +1049,84 @@ mod tests {
     use super::*;
 
     #[test]
+    fn legacy_rain_fix_migrates_once_before_profile_detection() {
+        for json in [r#"{"launch":{"rainFix":false}}"#, r#"{"launch":{}}"#] {
+            let dir = tempfile::tempdir().unwrap();
+            let base = dir.path();
+            fs::write(base.join("launcher-config.json"), json).unwrap();
+
+            let mut config = Config::load(base).unwrap();
+            assert!(config.launch.rain_fix);
+            assert!(config.rain_fix_default_v090);
+            assert_eq!(config.active_profile, "Default");
+            let saved = Config::read_saved(base).unwrap().unwrap();
+            assert!(saved.launch.rain_fix && saved.rain_fix_default_v090);
+
+            config.launch.rain_fix = false;
+            config.save(base).unwrap();
+            assert!(!Config::load(base).unwrap().launch.rain_fix);
+        }
+    }
+
+    #[test]
+    fn marked_config_preserves_rain_fix_choice() {
+        let fresh = Config::default();
+        assert!(fresh.launch.rain_fix && fresh.rain_fix_default_v090);
+        let dir = tempfile::tempdir().unwrap();
+        for enabled in [false, true] {
+            let json = serde_json::json!({
+                "rainFixDefaultV090": true,
+                "launch": { "rainFix": enabled }
+            });
+            fs::write(dir.path().join("launcher-config.json"), json.to_string()).unwrap();
+            let loaded = Config::load(dir.path()).unwrap();
+            assert!(loaded.rain_fix_default_v090);
+            assert_eq!(loaded.launch.rain_fix, enabled);
+        }
+    }
+
+    #[test]
+    fn auto_runtimes_defaults_on_and_round_trips_without_forking_default() {
+        let mut config: Config = serde_json::from_str(r#"{"launch":{"autoMinimize":false}}"#).unwrap();
+        assert!(config.launch.auto_runtimes);
+        config.launch.auto_runtimes = false;
+        let saved = serde_json::to_value(&config).unwrap();
+        assert_eq!(saved["launch"]["autoRuntimes"], false);
+        let mut restored: Config = serde_json::from_value(saved).unwrap();
+        assert!(!restored.launch.auto_runtimes);
+        assert!(!restored.migrate_profiles());
+    }
+
+    #[test]
+    fn game_display_round_trips_and_bad_values_fall_back_to_last_used() {
+        const ID: &str = r"\\?\DISPLAY#DEL41A8#uid1";
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("launcher-config.json");
+        let load = |launch: serde_json::Value| {
+            fs::write(&file, serde_json::json!({ "launch": launch }).to_string()).unwrap();
+            Config::load(dir.path()).unwrap()
+        };
+        for value in [ID, "primary", "last"] {
+            let config = load(serde_json::json!({"gameDisplay": value, "gameDisplayName": "DELL U2720Q"}));
+            assert_eq!(config.launch.game_display, value);
+            assert_eq!(config.launch.game_display_name, "DELL U2720Q");
+            assert_eq!(serde_json::to_value(&config).unwrap()["launch"]["gameDisplay"], value);
+        }
+        // Other choices in the file survive each of these.
+        for bad in [serde_json::Value::Null, 2.into(), "".into(), "DISPLAY2".into(), serde_json::json!({"id": ID})] {
+            let config = load(serde_json::json!({"vsync": true, "gameDisplay": bad, "gameDisplayName": bad}));
+            assert_eq!(config.launch.game_display, "last", "{bad}");
+            assert!(config.launch.vsync);
+            // Straight from the window, before any repair.
+            let launch = serde_json::from_value(serde_json::json!({"gameDisplay": bad})).unwrap();
+            Config { launch, ..Config::default() }.validate().unwrap();
+        }
+        let long = load(serde_json::json!({"gameDisplay": ID, "gameDisplayName": "x".repeat(4096)}));
+        assert_eq!((long.launch.game_display.as_str(), long.launch.game_display_name.as_str()), (ID, ""));
+        assert_eq!(load(serde_json::json!({})).launch.game_display, "last");
+    }
+
+    #[test]
     fn runner_check_uses_both_selected_and_resolved_names() {
         let alias = Path::new("custom-runner.exe");
         let game = Path::new(GAME_EXE);
@@ -635,7 +1135,7 @@ mod tests {
         assert!(check_runner_names(game, Some(alias)).is_err());
         assert!(check_runner_names(alias, Some(launcher)).is_err());
         assert!(check_runner_names(launcher, None).is_err());
-        assert!(check_runner_names(alias, Some(Path::new("vodka.exe"))).is_ok());
+        assert!(check_runner_names(alias, Some(Path::new("vodka-continued.exe"))).is_ok());
     }
 
     #[test]
@@ -754,6 +1254,7 @@ mod tests {
             (r#"{"language":"en"}"#, "en"),
             (r#"{"language":"ar"}"#, "ar"),
             (r#"{"language":"ja"}"#, "ja"),
+            (r#"{"language":"vi"}"#, "vi"),
             (r#"{"language":"unknown"}"#, "auto"),
         ] {
             fs::write(&path, json).unwrap();
@@ -765,17 +1266,48 @@ mod tests {
     }
 
     #[test]
+    fn overlay_migrates_once_and_respects_active_and_inactive_ini_choices() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = Config::default();
+        config.paths.data_dir = dir.path().join("data");
+        config.launch.legacy_perf_overlay = Some(true);
+        let mut old = SettingsProfile::default();
+        old.launch.legacy_perf_overlay = Some(true);
+        config.profiles.insert("Old".into(), old.clone());
+        old.settings.insert("perf_overlay".into(), "simple".into());
+        config.profiles.insert("New".into(), old);
+        assert!(config.migrate_overlay());
+        assert_eq!(settings::load(&config.paths.data_dir).unwrap()["perf_overlay"], "full");
+        assert_eq!(config.launch.legacy_perf_overlay, None);
+        assert_eq!(config.profiles["Old"].launch.legacy_perf_overlay, Some(true));
+        assert!(!config.profiles["Old"].settings.contains_key("perf_overlay"));
+        assert_eq!(config.profiles["New"].settings["perf_overlay"], "simple");
+        assert_eq!(config.profiles["New"].launch.legacy_perf_overlay, None);
+        assert!(!config.migrate_overlay());
+        config.launch.legacy_perf_overlay = Some(true);
+        let path = settings::path(&config.paths.data_dir);
+        fs::write(&path, "perf_overlay = off ; manual\n").unwrap();
+        assert!(config.migrate_overlay());
+        assert_eq!(fs::read_to_string(path).unwrap(), "perf_overlay = off ; manual\n");
+    }
+
+    #[test]
     fn loads_a_config_saved_with_a_utf8_bom() {
         // Windows PowerShell and older Notepad write UTF-8 with a byte order mark.
         let dir = tempfile::tempdir().unwrap();
-        fs::write(
-            dir.path().join("launcher-config.json"),
-            "\u{feff}{\"language\":\"de\",\"launch\":{\"console\":\"series-x\"}}",
-        )
-        .unwrap();
-        let loaded = Config::load(dir.path()).unwrap();
-        assert_eq!(loaded.language, "de");
-        assert_eq!(loaded.launch.console, "series-x");
+        let data = dir.path().join("custom data");
+        let json = serde_json::json!({
+            "paths": { "dataDir": data },
+            "language": "de",
+            "launch": { "console": "series-x" }
+        });
+        for prefix in ["\u{feff}", "\u{feff}\u{feff}"] {
+            fs::write(dir.path().join("launcher-config.json"), format!("{prefix}{json}")).unwrap();
+            let loaded = Config::load(dir.path()).unwrap();
+            assert_eq!(loaded.paths.data_dir, data);
+            assert_eq!(loaded.language, "de");
+            assert_eq!(loaded.launch.console, "series-x");
+        }
     }
 
     #[test]
@@ -791,18 +1323,132 @@ mod tests {
     }
 
     #[test]
-    fn migrates_legacy_larp_exe_to_vodka_exe() {
+    fn release_migration_never_persists_an_unverified_replacement() {
         let dir = tempfile::tempdir().unwrap();
-        let legacy = dir.path().join("larp.exe");
-        let vodka = dir.path().join("vodka.exe");
-        fs::write(&legacy, b"old").unwrap();
-        fs::write(&vodka, b"new").unwrap();
-        let mut paths = Paths {
-            larp_exe: legacy,
-            ..Paths::default()
-        };
-        assert!(migrate_core_exe(&mut paths, None));
-        assert_eq!(paths.larp_exe, vodka);
+        let bundled = dir.path().join("vodka-continued.exe");
+        let current = "926b76cb0a93-20261215054955";
+        for name in ["missing.exe", "larp.exe", "vodka.exe"] {
+            let original = dir.path().join(name);
+            let mut paths = Paths { larp_exe: original.clone(), ..Paths::default() };
+            for bytes in ["unstamped", "MZ\0VODKA-BUILD-ID:88d765f72692-20261211220843;"] {
+                fs::write(&bundled, bytes).unwrap();
+                assert!(!migrate_core_for_build(&mut paths, Some(dir.path()), current));
+                assert_eq!(paths.larp_exe, original);
+            }
+            fs::write(&bundled, format!("MZ\0VODKA-BUILD-ID:{current};")).unwrap();
+            assert!(migrate_core_for_build(&mut paths, Some(dir.path()), current));
+            assert_eq!(paths.larp_exe, bundled);
+        }
+    }
+
+    #[test]
+    fn the_engine_is_vodka_unless_the_file_names_a_known_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launcher-config.json");
+        assert_eq!(Config::default().engine, "vodka");
+        for (saved, engine) in [
+            ("{}", "vodka"),
+            (r#"{"engine":"hustler"}"#, "hustler"),
+            (r#"{"engine":"other"}"#, "vodka"),
+            (r#"{"engine":7}"#, "vodka"),
+        ] {
+            fs::write(&path, saved).unwrap();
+            let loaded = Config::load(dir.path()).unwrap();
+            assert_eq!(loaded.engine, engine, "{saved}");
+            assert_eq!(loaded.hustler(), cfg!(windows) && engine == "hustler");
+            assert_eq!(Config::load(dir.path()).unwrap(), loaded);
+        }
+    }
+
+    #[test]
+    fn invalid_saved_values_are_repaired_before_they_block_saves() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launcher-config.json");
+        fs::write(
+            &path,
+            r##"{"language":"obsolete","launch":{"console":"series-z","resolution":"9999x9999","prepareMode":"weird","dlssPreset":"Q","dlssInt8":"m-int4","mipBias":1e39,"streamBudget":511,"cardBudget":18446744073709551615,"dstorageCacheGb":18446744073709551615},"theme":{"preset":"neon","colors":{"accent":"#xyzxyz","bg":"#123abc","obsolete":"#abcdef"}}}"##,
+        )
+        .unwrap();
+        let loaded = Config::load(dir.path()).unwrap();
+        loaded.validate().unwrap();
+        assert_eq!(loaded.language, "auto");
+        assert_eq!(loaded.launch.console, "series-s");
+        assert_eq!(loaded.launch.resolution, DEFAULT);
+        assert_eq!(loaded.launch.prepare_mode, "full");
+        assert_eq!(loaded.launch.dlss_preset, DEFAULT);
+        assert_eq!(loaded.launch.stream_budget, None);
+        assert_eq!(loaded.launch.dlss_int8, "off");
+        assert_eq!(loaded.launch.mip_bias, None);
+        assert_eq!(loaded.launch.card_budget, None);
+        assert_eq!(loaded.launch.dstorage_cache_gb, None);
+        assert_eq!(loaded.theme.preset, "ember");
+        assert_eq!(loaded.theme.colors.len(), 1);
+        assert_eq!(loaded.theme.colors["bg"], "#123abc");
+        assert!(loaded.launch.rain_fix);
+        assert!(loaded.rain_fix_default_v090);
+        // The repair is persisted, so the next launch starts from valid values.
+        let text = fs::read_to_string(&path).unwrap();
+        for stale in [
+            "xyzxyz",
+            "obsolete",
+            "9999x9999",
+            "series-z",
+            "weird",
+            "m-int4",
+            "18446744073709551615",
+        ] {
+            assert!(!text.contains(stale), "{stale} left in {text}");
+        }
+        assert_eq!(Config::load(dir.path()).unwrap(), loaded);
+    }
+
+    #[test]
+    fn repairs_legacy_default_before_profile_migration_and_repairs_inactive_profiles() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launcher-config.json");
+        fs::write(
+            &path,
+            r##"{"launch":{"resolution":"9999x9999"},"profiles":{"Old":{"launch":{"resolution":"8888x8888","dlssPreset":"Q","streamBudget":18446744073709551615,"cardBudget":511,"dstorageCacheGb":18446744073709551615,"dsTriggerStrength":"max","dsLightbar":"strobe","keptMipsMb":0},"settings":{}}}}"##,
+        )
+        .unwrap();
+        let loaded = Config::load(dir.path()).unwrap();
+        loaded.validate().unwrap();
+        // Repairing the invalid resolution before migrate_profiles keeps an
+        // otherwise default legacy config on "Default" instead of "Profile 1".
+        assert_eq!(loaded.active_profile, "Default");
+        assert_eq!(loaded.launch.resolution, DEFAULT);
+        let old = &loaded.profiles["Old"];
+        assert_eq!(old.launch.resolution, DEFAULT);
+        assert_eq!(old.launch.dlss_preset, DEFAULT);
+        assert_eq!(old.launch.stream_budget, None);
+        assert_eq!(old.launch.card_budget, None);
+        assert_eq!(old.launch.dstorage_cache_gb, None);
+        assert_eq!(old.launch.ds_trigger_strength, "strong");
+        assert_eq!(old.launch.ds_lightbar, "dynamic");
+        assert_eq!(old.launch.kept_mips_mb, None);
+        // Switching to the repaired inactive profile must succeed without invalid-profile.
+        let (switched, _) = crate::profiles::edit(
+            dir.path(),
+            loaded,
+            crate::profiles::Action::Select("Old".into()),
+        )
+        .unwrap();
+        assert_eq!(switched.active_profile, "Old");
+        assert_eq!(switched.launch.kept_mips_mb, None);
+    }
+
+    #[test]
+    fn migrates_the_core_from_its_earlier_names() {
+        for old in ["larp.exe", "vodka.exe", "VODKA.EXE"] {
+            let dir = tempfile::tempdir().unwrap();
+            let legacy = dir.path().join(old);
+            let current = dir.path().join("vodka-continued.exe");
+            fs::write(&legacy, b"old").unwrap();
+            fs::write(&current, format!("MZ\0VODKA-BUILD-ID:{};", env!("VODKA_BUILD_ID"))).unwrap();
+            let mut paths = Paths { larp_exe: legacy, ..Paths::default() };
+            assert!(migrate_core_exe(&mut paths, None));
+            assert_eq!(paths.larp_exe, current);
+        }
     }
 
     #[test]
@@ -830,6 +1476,100 @@ mod tests {
         );
     }
 
+    #[test]
+    fn save_preserves_an_unparseable_config_before_overwriting_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launcher-config.json");
+        let backup = dir.path().join("launcher-config.json.bak");
+        // One trailing comma makes every profile and path in here unreadable.
+        let corrupt = br#"{"activeProfile":"Profile 1","profiles":{"Profile 1":{}},}"#;
+        fs::write(&path, corrupt).unwrap();
+        assert!(Config::read_saved(dir.path()).is_err());
+
+        let mut config = Config::default();
+        config.save(dir.path()).unwrap();
+        assert_eq!(fs::read(&backup).unwrap(), corrupt);
+        assert_eq!(Config::read_saved(dir.path()).unwrap(), Some(config.clone()));
+
+        // The repaired file is parseable now: later saves add no backups
+        // and never touch the preserved copy.
+        config.language = "de".into();
+        config.save(dir.path()).unwrap();
+        assert_eq!(fs::read(&backup).unwrap(), corrupt);
+        assert!(!dir.path().join("launcher-config.json.bak.1").exists());
+
+        // Corrupting it again preserves the new bytes beside the old copy.
+        fs::write(&path, b"{").unwrap();
+        config.save(dir.path()).unwrap();
+        assert_eq!(fs::read(&backup).unwrap(), corrupt);
+        assert_eq!(
+            fs::read(dir.path().join("launcher-config.json.bak.1")).unwrap(),
+            b"{"
+        );
+    }
+
+    #[test]
+    fn save_preserves_invalid_utf8_config_bytes_exactly() {
+        let dir = tempfile::tempdir().unwrap();
+        let bytes = [0xff, 0xfe, b'{', 0x80, b'}'];
+        fs::write(dir.path().join("launcher-config.json"), bytes).unwrap();
+        Config::default().save(dir.path()).unwrap();
+        assert_eq!(
+            fs::read(dir.path().join("launcher-config.json.bak")).unwrap(),
+            bytes
+        );
+        assert!(Config::read_saved(dir.path()).unwrap().is_some());
+    }
+
+    #[test]
+    fn save_creates_no_backup_for_a_missing_or_parseable_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let backup = dir.path().join("launcher-config.json.bak");
+        Config::default().save(dir.path()).unwrap();
+        assert!(!backup.exists());
+
+        // Parseable JSON with an invalid value is repaired on load, not
+        // backed up on every save.
+        fs::write(
+            dir.path().join("launcher-config.json"),
+            concat!("\u{feff}\u{feff}", r#"{"launch":{"console":"bogus"}}"#),
+        )
+        .unwrap();
+        Config::default().save(dir.path()).unwrap();
+        assert!(!backup.exists());
+    }
+
+    #[test]
+    fn failed_backup_leaves_unreadable_config_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launcher-config.json");
+        fs::write(&path, b"{").unwrap();
+        let error = write_config(&path, b"{}", |_, bytes| {
+            // A regular file cannot serve as the backup directory.
+            backup_unreadable(&path.join("launcher-config.json"), bytes)
+        })
+        .unwrap_err();
+        assert!(error.to_string().contains("Preserving unreadable"));
+        assert_eq!(fs::read(path).unwrap(), b"{");
+    }
+
+    #[test]
+    fn save_refuses_to_overwrite_a_config_changed_after_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launcher-config.json");
+        fs::write(&path, b"{").unwrap();
+        let edited = br#"{"language":"de"}"#;
+        let error = write_config(&path, b"{}", |path, bytes| {
+            backup_unreadable(path, bytes)?;
+            fs::write(path, edited)?;
+            Ok(())
+        })
+        .unwrap_err();
+        assert!(error.to_string().contains("changed while saving"));
+        assert_eq!(fs::read(path).unwrap(), edited);
+        assert_eq!(fs::read(dir.path().join("launcher-config.json.bak")).unwrap(), b"{");
+    }
+
     #[cfg(windows)]
     #[test]
     fn existing_subdir_finds_portable_folders_only_when_present() {
@@ -852,5 +1592,36 @@ mod tests {
             None,
             "an unset directory never resolves against the working directory"
         );
+    }
+
+    #[test]
+    fn memory_budgets_reject_gb_typos_and_migrate_legacy_small_values() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = Config::initial(dir.path());
+        config.launch.card_budget = Some(8);
+        assert!(config.validate().is_err());
+        config.launch.card_budget = Some(511);
+        assert!(config.validate().is_err());
+        config.launch.card_budget = Some(512);
+        assert!(config.validate().is_ok());
+
+        config.launch.stream_budget = Some(12);
+        assert!(config.validate().is_err());
+        config.launch.stream_budget = Some(511);
+        assert!(config.validate().is_err());
+        config.launch.stream_budget = Some(512);
+        config.launch.kept_mips_mb = Some(1);
+        assert!(config.validate().is_ok());
+
+        // Existing launcher-config.json with a saved small value (e.g. `8`)
+        // resets to None (Default) on load so the user auto-recovers.
+        fs::write(
+            dir.path().join("launcher-config.json"),
+            r#"{"launch": {"cardBudget": 8, "streamBudget": 16}}"#,
+        )
+        .unwrap();
+        let loaded = Config::load(dir.path()).unwrap();
+        assert_eq!(loaded.launch.card_budget, None);
+        assert_eq!(loaded.launch.stream_budget, None);
     }
 }

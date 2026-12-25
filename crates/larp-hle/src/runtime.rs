@@ -105,7 +105,9 @@ impl Title {
                 .find(|(p, _)| p == path)
                 .map(|(_, text)| text.as_str())
         };
-        let id = get("Game/TitleId").and_then(|v| u32::from_str_radix(v, 16).ok());
+        let id = get("Game/TitleId")
+            .filter(|v| v.bytes().all(|b| b.is_ascii_hexdigit()))
+            .and_then(|v| u32::from_str_radix(v, 16).ok());
         let storage_mb = get("Game/PersistentLocalStorage/SizeMB").and_then(|v| v.parse().ok());
         Title {
             id: id.unwrap_or(0),
@@ -125,6 +127,12 @@ impl Title {
     /// the saves.
     pub fn settings_file(&self) -> PathBuf {
         self.storage.with_file_name("settings.ini")
+    }
+
+    /// Where the game window was last (`larp_gpu::windowplace`): beside
+    /// the settings.
+    pub fn window_file(&self) -> PathBuf {
+        self.storage.with_file_name("game-window.json")
     }
 }
 
@@ -205,7 +213,7 @@ pub fn use_console_timers() {
 
 /// LARP_DISABLE_ECOQOS=0 leaves execution speed to Windows while retaining
 /// the timer request. Supply the entire control mask in one process update.
-fn disable_ecoqos() {
+pub fn disable_ecoqos() {
     let setting = std::env::var("LARP_DISABLE_ECOQOS").ok();
     configure_throttling(setting.as_deref(), set_power_throttling);
 }
@@ -270,4 +278,22 @@ fn ecoqos_opt_out_preserves_timers_and_handles_older_windows() {
     assert_eq!(masks(Some("1"), false), [SPEED | TIMER, SPEED, TIMER]);
     assert_eq!(masks(Some(" 0 "), true), [TIMER]);
     assert_eq!(masks(Some("0"), false), [TIMER]);
+}
+
+#[cfg(test)]
+mod title_id_tests {
+    use super::Title;
+
+    fn id(text: &str) -> u32 {
+        Title::from_manifest(&format!("<Game><TitleId>{text}</TitleId></Game>")).id
+    }
+
+    #[test]
+    fn title_id_is_plain_hex() {
+        assert_eq!(id("4D5307E6"), 0x4D5307E6);
+        assert_eq!(id("1f"), 0x1F);
+        // from_str_radix accepts a leading sign; a title id has none.
+        assert_eq!(id("+1F"), 0);
+        assert_eq!(id("+"), 0);
+    }
 }

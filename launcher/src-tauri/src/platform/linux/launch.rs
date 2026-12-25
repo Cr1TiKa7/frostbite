@@ -20,6 +20,7 @@ impl RunningChild {
     pub(crate) fn spawn(
         cmd: Command,
         installation: &mut crate::instance::Installation,
+        _family: bool,
     ) -> Result<Self> {
         let mut child = installation
             .spawn(cmd)
@@ -123,7 +124,7 @@ fn stop_after_leader_exit_escalates_without_touching_another_group() {
     cmd.current_dir(tmp.path()).args(["-c",r#"(trap '' TERM; echo ready > alive; exec /bin/sleep 30) & while ! test -f alive; do :; done"#]).stdout(Stdio::null());
     let mut installation =
         crate::instance::lock_install_pair(tmp.path(), &tmp.path().join("app")).unwrap();
-    let mut running = RunningChild::spawn(cmd, &mut installation).unwrap();
+    let mut running = RunningChild::spawn(cmd, &mut installation, false).unwrap();
     let mut other = Command::new("/bin/sleep").arg("5").spawn().unwrap();
     let start = Instant::now();
     while !tmp.path().join("alive").exists() {

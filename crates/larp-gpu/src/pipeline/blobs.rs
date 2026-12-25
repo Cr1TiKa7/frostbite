@@ -195,7 +195,17 @@ const APP_CACHE: &str = "pipeline_library_app_cache";
 /// vkd3d-proton reads `VKD3D_CONFIG` once, when the first
 /// device is made, from this process's environment.
 pub(crate) fn prepare_host() {
-    if DIR.get().is_none() || !crate::host::on_wine() {
+    if !crate::host::on_wine() {
+        return;
+    }
+    if let Some(config) = crate::host::vkd3d_reports_faults() {
+        tracing::warn!(
+            config,
+            "vkd3d-proton: with fault or breadcrumbs in VKD3D_CONFIG it gives up on a wait for the card \
+             after 5 s and reports the device lost; keep it for a capture run, not for play"
+        );
+    }
+    if DIR.get().is_none() {
         return;
     }
     let config = std::env::var("VKD3D_CONFIG").unwrap_or_default();
@@ -935,6 +945,65 @@ fn room_patience() -> Duration {
     if WAITS_FOR_ROOM.get() { ROOM_PATIENCE } else { Duration::ZERO }
 }
 
+enum WriterWait {
+    Normal,
+    AfterDraw,
+    Watching(Arc<super::make::Pending>),
+    Held { name: String, blob: Arc<[u8]>, replace: bool },
+}
+
+thread_local! {
+    static WRITER_WAIT: RefCell<WriterWait> = const { RefCell::new(WriterWait::Normal) };
+}
+
+// A worker serving a draw can have the host PSO in hand and still
+// block its publication for ROOM_PATIENCE. Hold just that worker's
+// existing blob across publication, then wait on the same worker before
+// it retires the job or takes another one. No extra queue or writer.
+pub(super) fn publish_before_wait(p: &Arc<super::make::Pending>, requested: bool, make: impl FnOnce()) {
+    let wait = if requested { WriterWait::AfterDraw } else { WriterWait::Watching(Arc::clone(p)) };
+    publish(wait, make, |name, blob, replace| queue(&name, blob, replace));
+}
+
+// A draw can request a speculative job while the driver is compiling it.
+// Check again when the worker is about to enter the writer queue.
+pub(super) fn draw_waiting() -> bool {
+    WRITER_WAIT.with_borrow(|wait| match wait {
+        WriterWait::AfterDraw => true,
+        WriterWait::Watching(p) => p.first_request_frame().is_some(),
+        WriterWait::Normal | WriterWait::Held { .. } => false,
+    })
+}
+
+fn publish(wait: WriterWait, make: impl FnOnce(), save: impl FnOnce(String, Arc<[u8]>, bool)) {
+    struct Restore(WriterWait);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            WRITER_WAIT.replace(std::mem::replace(&mut self.0, WriterWait::Normal));
+        }
+    }
+    let _restore = Restore(WRITER_WAIT.replace(wait));
+    make();
+    if let WriterWait::Held { name, blob, replace } = WRITER_WAIT.replace(WriterWait::Normal) {
+        save(name, blob, replace);
+    }
+}
+
+// None means the worker will retry after the draw has its answer.
+// The normal path, including an oversized blob alone, still reserves
+// and hands off immediately whenever the bytes fit.
+fn admit(
+    gate: &ByteGate, cap: u64, patience: Duration, name: &str, blob: &Arc<[u8]>, replace: bool,
+) -> Option<bool> {
+    let defer = !patience.is_zero() && draw_waiting();
+    let room = gate.acquire(blob.len() as u64, cap, if defer { Duration::ZERO } else { patience });
+    if !room && defer {
+        WRITER_WAIT.replace(WriterWait::Held { name: name.to_owned(), blob: Arc::clone(blob), replace });
+        return None;
+    }
+    Some(room)
+}
+
 /// What the writers' queue may hold: an eighth of the commit headroom
 /// (`crate::host::available_commit_headroom`), between [`QUEUE_FLOOR`] and
 /// [`QUEUE_CAP`]; the cap if the headroom is not known.
@@ -1009,11 +1078,10 @@ fn ensure_parent_dir(parent: &Path) -> std::io::Result<()> {
 /// room in this thread's patience ([`room_patience`]: a worker's
 /// [`ROOM_PATIENCE`], none for a title thread) is not kept.
 fn queue(name: &str, blob: Arc<[u8]>, replace: bool) {
-    let len = blob.len() as u64;
     let cap = queue_cap(crate::host::available_commit_headroom());
     let patience = room_patience();
     let began = Instant::now();
-    let room = QUEUED_BYTES.acquire(len, cap, patience);
+    let Some(room) = admit(&QUEUED_BYTES, cap, patience, name, &blob, replace) else { return };
     let waited = began.elapsed();
     if waited >= Duration::from_millis(1) {
         COUNTS.room_wait.add(waited);
@@ -1208,32 +1276,43 @@ fn metadata_pending() -> bool {
 /// Cumulative shader-translation and pipeline-blob cache counts since start
 /// (`pending_writes` is the live writer queue depth). Non-destructive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct CacheSummary {
-    shader_hits: u64,
-    shader_misses: u64,
-    shader_store_failures: u64,
-    loaded_with_blob: u64,
-    made_without: u64,
-    no_entry: u64,
-    damaged: u64,
-    refused: u64,
-    written: u64,
-    pending_writes: u64,
-    write_failed: u64,
-    no_blob_from_host: u64,
-    not_kept_no_room: u64,
+pub(super) struct CacheSummary {
+    pub(super) shader_hits: u64,
+    pub(super) shader_misses: u64,
+    pub(super) shader_store_failures: u64,
+    pub(super) loaded_with_blob: u64,
+    pub(super) made_without: u64,
+    pub(super) no_entry: u64,
+    pub(super) damaged: u64,
+    pub(super) refused: u64,
+    pub(super) written: u64,
+    pub(super) pending_writes: u64,
+    pub(super) write_failed: u64,
+    pub(super) no_blob_from_host: u64,
+    pub(super) not_kept_no_room: u64,
+}
+
+pub(super) fn write_failures() -> u64 {
+    COUNTS.write_failed.load(Relaxed)
+}
+
+pub(super) fn cache_summary() -> CacheSummary {
+    let (shader_hits, shader_misses) = crate::shader_cache::counts();
+    COUNTS.cache_summary(
+        (shader_hits, shader_misses, crate::shader_cache::store_failures()),
+        LOADED.load(Relaxed),
+        MADE.load(Relaxed),
+        &REFUSED,
+    )
 }
 
 /// The first drain may occur either before or after the render-phase fence.
 /// Report cumulative totals at both, without draining counters or flushing the writer.
 pub(super) fn report_cache_reuse(checkpoint: &'static str) {
-    let (shader_hits, shader_misses) = crate::shader_cache::counts();
-    let summary = COUNTS.cache_summary(
-        (shader_hits, shader_misses, crate::shader_cache::store_failures()),
-        LOADED.load(Relaxed),
-        MADE.load(Relaxed),
-        &REFUSED,
-    );
+    let summary = cache_summary();
+    if let Some(session) = super::evidence::session() {
+        session.checkpoint(checkpoint);
+    }
     // Normal launcher logs use info. Distinguish a manifest refresh
     // from driver refusals or a cache that cannot be persisted.
     tracing::info!(
@@ -1258,10 +1337,25 @@ pub(super) fn report_cache_reuse(checkpoint: &'static str) {
 /// Checkpoint a short startup even if the next sweep or normal exit
 /// never happens. The progress thread never waits for disk I/O.
 pub(super) fn startup_drained() {
-    if metadata_pending() {
+    // Even an unchanged, fully warm manifest needs a post-drain checkpoint.
+    let checkpoint = super::manifest::mode() != super::manifest::Mode::Off
+        && crate::cache_gc::startup_drained();
+    if checkpoint || metadata_pending() {
         request_save();
     }
     report_cache_reuse("startup");
+}
+
+pub(super) fn gc_idle() -> bool {
+    super::make::waiting() == 0 && super::make::making_now() == 0
+        && !super::make::bulk_building() && COUNTS.queue.load(Acquire) == 0
+        && write_failures() == 0 && !super::manifest::waiting()
+}
+
+pub(super) fn gc_removed(key: &[u8; 16]) {
+    if let Some(index) = DISK_INDEX.get() {
+        index.remove(key);
+    }
 }
 
 fn request_save() {
@@ -1274,15 +1368,18 @@ fn request_save() {
 /// At the end (`end_title`): waits up to 2 s for the
 /// writer's queue to be written, then says the counts.
 pub(crate) fn end() {
+    flush(Duration::from_secs(2));
+    say("the end");
+}
+
+/// Waits up to `limit` for the writers' queue to be empty.
+fn flush(limit: Duration) {
     let (lock, done) = &FLUSH;
     let held = lock.lock().unwrap_or_else(|e| e.into_inner());
     drop(
-        done.wait_timeout_while(held, Duration::from_secs(2), |_| {
-            COUNTS.queue.load(Acquire) > 0
-        })
-        .unwrap_or_else(|e| e.into_inner()),
+        done.wait_timeout_while(held, limit, |_| COUNTS.queue.load(Acquire) > 0)
+            .unwrap_or_else(|e| e.into_inner()),
     );
-    say("the end");
 }
 
 /// The counts' line, said `at` a save of the list, the end, or the
@@ -1437,6 +1534,16 @@ mod tests {
     }
 
     #[test]
+    fn stalled_driver_snapshot_tells_an_empty_registry_and_each_call() {
+        let calls = Mutex::new(Vec::new());
+        assert_eq!(stall_snapshot(&calls), "pipelines: no creation running");
+        calls.lock().unwrap().push((7, "load", "abc graphics".to_owned(), 0));
+        let note = stall_snapshot(&calls);
+        assert!(note.starts_with("pipelines: load of abc graphics running for "), "{note}");
+        assert!(note.ends_with(" ms on thread 7") && !note.contains("more"), "{note}");
+    }
+
+    #[test]
     fn only_graphics_and_mesh_record_warm_manifest_names() {
         let _ = take_last_name();
         for kind in ["graphics", "mesh", "compute"] {
@@ -1501,7 +1608,11 @@ mod tests {
         }
         let last = &keys[0];
         queue(last, Arc::from(b"replacement".as_slice()), true);
-        end();
+        // The writers run below normal priority outside bulk builds, so a
+        // busy machine can keep them off the CPU for longer than `end`'s 2 s.
+        // Wait as `end` does, with room for that: an empty queue still
+        // needs every shard's writes.
+        flush(Duration::from_secs(60));
 
         assert_eq!(COUNTS.queue.load(Acquire), 0);
         for name in &keys {
@@ -1580,6 +1691,76 @@ mod tests {
         assert_eq!(gate.queued(), 500, "a blob refused room is not counted");
         gate.release(500);
         assert!(gate.acquire(1, 100, Duration::from_millis(50)));
+    }
+
+    #[test]
+    fn requested_worker_publishes_before_waiting_for_blob_space() {
+        let gate = ByteGate::new();
+        let blob: Arc<[u8]> = Arc::from([3u8; 8]);
+        let published = std::cell::Cell::new(false);
+        let saved = std::cell::Cell::new(false);
+        assert!(gate.acquire(10, 12, Duration::ZERO));
+        publish(
+            WriterWait::AfterDraw,
+            || {
+                // The writer cannot drain until publication in this fixture.
+                assert_eq!(admit(&gate, 12, ROOM_PATIENCE, "a", &blob, true), None);
+                assert_eq!(gate.queued(), 10);
+                published.set(true);
+            },
+            |name, held, replace| {
+                assert!(published.get());
+                assert_eq!(name, "a");
+                assert!(replace && Arc::ptr_eq(&held, &blob));
+                gate.release(10);
+                assert_eq!(admit(&gate, 12, ROOM_PATIENCE, &name, &held, replace), Some(true));
+                assert_eq!(gate.queued(), 8);
+                gate.release(8);
+                saved.set(true);
+            },
+        );
+        assert!(saved.get());
+        assert_eq!(gate.queued(), 0);
+    }
+
+    #[test]
+    fn an_admitted_blob_and_a_title_thread_never_defer() {
+        let gate = ByteGate::new();
+        let blob: Arc<[u8]> = Arc::from([0u8; 8]);
+        publish(
+            WriterWait::AfterDraw,
+            || {
+                assert_eq!(admit(&gate, 4, ROOM_PATIENCE, "a", &blob, false), Some(true));
+                assert_eq!(admit(&gate, 4, Duration::ZERO, "b", &blob, false), Some(false));
+            },
+            |_, _, _| panic!("unexpected deferred write"),
+        );
+        assert_eq!(gate.queued(), 8);
+        gate.release(8);
+    }
+
+    #[test]
+    fn an_interrupted_request_cannot_leak_to_the_next_job() {
+        let gate = ByteGate::new();
+        let blob: Arc<[u8]> = Arc::from([0u8; 8]);
+        assert!(gate.acquire(8, 8, Duration::ZERO));
+        let deferred = std::sync::atomic::AtomicBool::new(false);
+        let result = std::panic::catch_unwind(|| {
+            publish(
+                WriterWait::AfterDraw,
+                || {
+                    let admission = admit(&gate, 8, Duration::from_millis(1), "a", &blob, false);
+                    deferred.store(admission.is_none(), Relaxed);
+                    panic!("interrupted creation");
+                },
+                |_, _, _| unreachable!(),
+            );
+        });
+        assert_eq!(result.unwrap_err().downcast_ref::<&str>(), Some(&"interrupted creation"));
+        assert!(deferred.load(Relaxed));
+        assert_eq!(Arc::strong_count(&blob), 1);
+        assert_eq!(admit(&gate, 8, Duration::from_millis(1), "b", &blob, false), Some(false));
+        gate.release(8);
     }
 
     #[test]

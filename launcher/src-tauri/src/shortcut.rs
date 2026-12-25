@@ -137,7 +137,7 @@ mod tests {
         let exe = desktop
             .path()
             .join("Portable VODKA 日本語")
-            .join("vodka-launcher.exe");
+            .join("vodka-continued-launcher.exe");
         fs::create_dir(exe.parent().unwrap()).unwrap();
         fs::write(&exe, b"fixture").unwrap();
         (desktop, exe)

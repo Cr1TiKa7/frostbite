@@ -11,7 +11,7 @@ import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
 import { refineFailureNotice } from './logs'
-import { importSaveSource, refreshSaveSources } from './saves'
+import { importSaveSource, refreshSaveSources, useSaveSource } from './saves'
 import { saveDate, slotCount } from './saves/confirm'
 import './first-run.css'
 
@@ -20,7 +20,7 @@ type Step = 'done' | 'now' | 'later'
 type PickPath = (key: SetupPath) => Promise<boolean | undefined>
 type Prepare = (kind: 'shaders') => Promise<void>
 
-let saves: { destination: string; result: ImportResult | null } | undefined
+let saves: { destination: string; result: ImportResult | null; used?: boolean } | undefined
 let pathError: { key: SetupPath; message: string } | undefined
 let importError: { destination: string; message: string } | undefined
 let prepareError: string | undefined
@@ -37,7 +37,7 @@ export function firstRunReady(): boolean {
 }
 
 export function firstRunSubtitle(): string {
-  return t('VODKA finds most things on its own.')
+  return t('Frostbite finds most things on its own.')
 }
 
 export function firstRunPlayHint(): string {
@@ -46,8 +46,7 @@ export function firstRunPlayHint(): string {
 }
 
 function redrawSetup(focus?: string): void {
-  if (state.tab !== 'Play') return views.updateChrome()
-  views.renderPane()
+  views.renderPane('Play')
   if (focus && document.activeElement === document.body) el(focus)?.focus()
 }
 
@@ -78,7 +77,7 @@ function setupBlocked(action: string): boolean {
   if (!state.firstRunPending || state.updateInstalling || state.setupBusy || finishing) return true
   if (action === 'finish' || action === 'skip') return false
   if ((action === 'gameDir' || action === 'larpExe') && state.pathStates[action].detail === 'Checking…') return true
-  return isBusyProcess() || state.runtimeBusy || (action === 'prepare' && state.modsBusy)
+  return isBusyProcess() || state.runtimeBusy || (action === 'prepare' && (state.modsBusy || !!state.runtimeAuto?.active))
 }
 
 // Starting a process or opening a picker can lock the controls without remounting Play.
@@ -128,7 +127,7 @@ function pathIssue(key: 'dataDir' | 'cacheDir'): string {
   if (check.state === 'ok' || check.detail === 'Checking…') return ''
   const description = key === 'dataDir' ? t('Data directory: {0}', backendText(check.detail)) : t('Cache directory: {0}', backendText(check.detail))
   return `<div class="setup-extra-issue">${errorLine(description)}
-    <button type="button" class="link-btn" data-jump-settings="folders" data-focus-path="${key}">${tx('Fix in Settings')}</button>
+    <button type="button" class="link-btn" data-jump-settings="launcher" data-focus-path="${key}">${tx('Fix in Settings')}</button>
   </div>`
 }
 
@@ -144,14 +143,14 @@ function savesStep(): string {
     const result = saves.result
     const summary = result
       ? tx('Imported {0}.', slotCount(result.slots)) + (result.backupId ? ' ' + tx('A backup was kept.') : '')
-      : tx('Skipped. Import later from Saves.')
+      : saves.used ? tx('Using the saves in {0}.', dataDir) : tx('Skipped.')
     return step(3, 'done', title, `<small role="status">${summary}</small>`)
   }
-  const sources = state.saveSources?.filter(src => src.dataDir !== dataDir) ?? []
+  const sources = state.saveSources?.filter(src => src.slots && src.dataDir !== dataDir) ?? []
   const disabled = setupBlocked('import') ? ' disabled' : ''
   const skip = `<button type="button" class="btn sm ghost" id="setup-skip" data-onboard="skip"${setupBlocked('skip') ? ' disabled' : ''}>${tx('Skip')}</button>`
   const importing = state.setupBusy === 'saves-preview' || state.setupBusy === 'saves-import'
-  const later = importing ? '' : `<small>${tx('Import later from Saves')}</small>`
+  const use = !!sources.length && !sources[0].importable
   const error = importError?.destination === dataDir ? importError.message : state.saveSourcesNotice?.text
   let detail = ''
   let actions = skip
@@ -166,8 +165,9 @@ function savesStep(): string {
         </select>
         <span class="select-chevron">${icons.chevron}</span>
       </div>`
-    actions += `<button type="button" class="btn sm primary" id="setup-import" data-onboard="import" data-destination="${esc(dataDir)}"
-      data-source="${esc(sources[0].dataDir)}"${disabled}>${tx('Import…')}</button>`
+    if (use) detail += `<small>${tx('Import is only possible while the folder in use has no saves. You can use the other folder instead.')}</small>`
+    actions += `<button type="button" class="btn sm primary" id="setup-import" data-onboard="${use ? 'use' : 'import'}" data-destination="${esc(dataDir)}"
+      data-source="${esc(sources[0].dataDir)}"${disabled}>${use ? tx('Use this folder') : tx('Import…')}</button>`
   } else if (state.saveSources === null) {
     detail = `<small role="status">${tx('Looking for saves…')}</small>`
   } else if (error) {
@@ -175,7 +175,7 @@ function savesStep(): string {
   } else {
     detail = `<small>${tx('No other saves found.')}</small>`
   }
-  return step(3, 'now', title, detail + later + (error ? errorLine(error) : ''), actions)
+  return step(3, 'now', title, detail + (error ? errorLine(error) : ''), actions)
 }
 
 function shaderStep(): string {
@@ -219,7 +219,8 @@ function pcNote(): string {
 }
 
 export function renderFirstRunSetup(): string {
-  return `<section class="onboarding-card guided-setup" aria-label="${tx('Set up VODKA')}">
+  return `<section class="onboarding-card guided-setup" aria-labelledby="setup-title">
+    <div class="page-head"><div><h1 id="setup-title">${tx('Set up Frostbite')}</h1><p>${esc(firstRunSubtitle())}</p></div></div>
     <ol class="setup-steps">
       ${pathStep('gameDir', true)}
       ${pathStep('larpExe', state.pathStates.gameDir.state === 'ok')}
@@ -275,7 +276,7 @@ export async function runFirstRunAction(button: HTMLButtonElement, pick: PickPat
     } finally {
       state.setupBusy = null
       const next = state.ready
-        ? state.saveSources?.length ? 'setup-import' : 'setup-skip'
+        ? state.saveSources?.some(src => src.slots) ? 'setup-import' : 'setup-skip'
         : state.pathStates.gameDir.state === 'ok' ? 'choose-core' : 'choose-game'
       redrawSetup(next)
     }
@@ -290,13 +291,20 @@ export async function runFirstRunAction(button: HTMLButtonElement, pick: PickPat
     importError = undefined
     await refreshSaveSources()
     redrawSetup('setup-import')
-  } else if (action === 'import' && button.dataset.destination === destination) {
+  } else if ((action === 'import' || action === 'use') && button.dataset.destination === destination) {
     const source = el<HTMLSelectElement>('setup-source')?.value ?? button.dataset.source
     const src = state.saveSources?.find(item => item.dataDir === source)
     if (!src) return
     selectedSource = source
     importError = undefined
     const before = state.notice
+    if (action === 'use') {
+      const used = await useSaveSource(src)
+      const message = used ? undefined : takeStepError(before)
+      if (used) saves = { destination: src.dataDir, result: null, used }
+      else if (message) importError = { destination, message }
+      return redrawSetup(used ? 'setup-prepare' : 'setup-import')
+    }
     const result = await importSaveSource(src)
     if (destination !== state.config.paths.dataDir) return
     if (result) saves = { destination, result }

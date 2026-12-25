@@ -134,7 +134,7 @@ fn translated(body: &[u32]) -> Result<HostShader, ShaderError> {
             version: (0, 0),
             size: 0,
             parts: Vec::new(),
-            raw: &[], hash64: std::sync::OnceLock::new(),
+            raw: &[],
         };
         super::emit(&c, &native, &p, &st, &io, &res)
     })();

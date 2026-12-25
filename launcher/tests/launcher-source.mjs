@@ -10,9 +10,19 @@ export const modules = readdirSync(root, { recursive: true })
   .map(path => ts.createSourceFile(path, readFileSync(new URL(path, root), 'utf8'), ts.ScriptTarget.Latest, true))
 export const statements = modules.flatMap(file => [...file.statements])
 
+// VODKA is the engine unless a fixture brings its own answer or the functions of engine.ts.
+const engine = `globalThis.usesHustler ??= () => false
+globalThis.hasEngines ??= () => false
+globalThis.engineReady ??= () => true
+globalThis.engineHint ??= () => ''
+globalThis.hustlerRow ??= () => ''
+globalThis.updateEngineBar ??= () => {}
+globalThis.refreshHustler ??= async () => {}
+`
+
 // The VM fixtures supply both mutable state and redraw callbacks on their global object.
 export function launcherScript(source) {
-  return ts.transpileModule('const state = globalThis, views = globalThis\n' + source, {
+  return ts.transpileModule('const state = globalThis, views = globalThis\n' + engine + source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
   }).outputText
 }

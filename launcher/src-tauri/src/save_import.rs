@@ -2,6 +2,7 @@
 //! renames touch active saves. A failed second rename rolls the first one back.
 
 use std::{
+    collections::BTreeMap,
     fs, io,
     path::{Path, PathBuf},
     time::SystemTime,
@@ -16,21 +17,32 @@ pub(crate) mod save_layout;
 
 pub(crate) const TITLE: &str = "7952987A";
 
+// The game shows only the saves of its own profile and configuration.
+const PROFILE: &str = "0009000000000001";
+const CONFIGURATION: &str = "00000000-0000-0000-0000-00007952987a";
+// It copies this one over at its start while its own configuration is empty.
+const OLD_CONFIGURATION: &str = "00000000-0000-0000-0000-000000000000";
+
 use save_layout::linked;
 use serde::{Deserialize, Serialize};
 
 mod backup;
 pub(crate) mod commands;
+#[cfg(windows)]
+pub(crate) use backup::before_engine;
 pub(crate) use backup::before_update;
 
+const ENGINE_REASON: &str = "Before the first start with Hustler";
 const IMPORT_BUSY: &str = "Stop the current operation before importing saves.";
 const SAVE_BUSY: &str = "Stop the current operation before changing saves.";
+const NOT_EMPTY: &str = "The data folder in use already has saves. Nothing was imported.";
 
 enum Reason {
     Manual,
     Import(String),
     Restore,
     Update(String),
+    Engine,
 }
 
 impl Reason {
@@ -40,6 +52,7 @@ impl Reason {
             Self::Import(source) => format!("Before import from {source}"),
             Self::Restore => "Before restore".into(),
             Self::Update(version) => format!("Before update to v{version}"),
+            Self::Engine => ENGINE_REASON.into(),
         }
     }
 
@@ -51,7 +64,7 @@ impl Reason {
     }
 }
 
-fn plain_dir(path: &Path) -> bool {
+pub(crate) fn plain_dir(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.is_dir() && !linked(&m))
 }
 
@@ -79,6 +92,7 @@ struct Story {
     name: String,
     newest: Option<u64>,
     label: Option<String>,
+    version: Option<PathBuf>,
 }
 
 /// Use the runtime's readable version and display name, without migration or cleanup.
@@ -113,6 +127,7 @@ fn story(slot: &fs::DirEntry) -> Option<Story> {
             name: legacy,
             newest,
             label: contents.display,
+            version: None,
         });
     }
 
@@ -121,6 +136,7 @@ fn story(slot: &fs::DirEntry) -> Option<Story> {
         name: manifest.name,
         newest: modified_seconds(&path.join(save_layout::MANIFEST)),
         label: Some(manifest.display),
+        version: Some(path),
     })
 }
 
@@ -162,9 +178,15 @@ pub struct Slot {
 
 #[derive(Debug, Default)]
 struct Inventory {
-    slots: std::collections::BTreeMap<Slot, PathBuf>,
+    slots: BTreeMap<Slot, SlotStorage>,
     newest: Option<u64>,
     label: Option<String>,
+}
+
+#[derive(Debug)]
+struct SlotStorage {
+    root: PathBuf,
+    version: Option<PathBuf>,
 }
 
 fn inventory(saves: &Path) -> Inventory {
@@ -174,27 +196,60 @@ fn inventory(saves: &Path) -> Inventory {
     }
     for profile in entries(saves).filter(|e| plain_dir(&e.path())) {
         for title in entries(&profile.path()).filter(|e| plain_dir(&e.path())) {
-            for entry in entries(&title.path()) {
-                let Some(story) = story(&entry) else { continue };
-                if story.newest > result.newest {
-                    result.newest = story.newest;
-                    result.label = story.label.filter(|s| !s.trim().is_empty());
-                } else if story.newest == result.newest {
-                    // Don't guess which of two equally recent slots to label.
-                    result.label = None;
-                }
-                result.slots.insert(
-                    Slot {
-                        profile: profile.file_name().to_string_lossy().into_owned(),
-                        title: title.file_name().to_string_lossy().into_owned(),
-                        name: story.name,
-                    },
-                    entry.path(),
-                );
-            }
+            add_slots(&title.path(), &mut result);
         }
     }
     result
+}
+
+fn add_slots(title: &Path, result: &mut Inventory) {
+    let name = |dir: Option<&Path>| {
+        let name = dir.and_then(Path::file_name).unwrap_or_default();
+        name.to_string_lossy().into_owned()
+    };
+    for entry in entries(title) {
+        let Some(story) = story(&entry) else { continue };
+        if story.newest > result.newest {
+            result.newest = story.newest;
+            result.label = story.label.filter(|s| !s.trim().is_empty());
+        } else if story.newest == result.newest {
+            // Don't guess which of two equally recent slots to label.
+            result.label = None;
+        }
+        result.slots.insert(
+            Slot {
+                profile: name(title.parent()),
+                title: name(Some(title)),
+                name: story.name,
+            },
+            SlotStorage {
+                root: entry.path(),
+                version: story.version,
+            },
+        );
+    }
+}
+
+/// The part of the inventory that the game shows.
+fn playable(saves: &Path) -> Inventory {
+    let mut result = Inventory::default();
+    let profile = saves.join(PROFILE);
+    let mut title = profile.join(CONFIGURATION);
+    if entries(&title).next().is_none() {
+        title = profile.join(OLD_CONFIGURATION);
+    }
+    if [saves, &profile, &title].into_iter().all(plain_dir) {
+        add_slots(&title, &mut result);
+    }
+    result
+}
+
+/// Slots the game shows, their newest date, and the number of other slots.
+pub(crate) fn shown_slots(saves: &Path) -> (usize, u64, usize) {
+    let shown = playable(saves);
+    let slots = shown.slots.len();
+    let others = story_slots(saves).0.saturating_sub(slots);
+    (slots, shown.newest.unwrap_or_default(), others)
 }
 
 pub(crate) fn story_slots(saves: &Path) -> (usize, u64) {
@@ -208,6 +263,7 @@ pub struct CurrentSaves {
     data_dir: PathBuf,
     path: PathBuf,
     slots: usize,
+    other_profiles: usize,
     newest: Option<u64>,
     label: Option<String>,
 }
@@ -218,11 +274,12 @@ fn current_saves(data_dir: &Path) -> Result<CurrentSaves> {
     if regular_directory(&path)? {
         fs::read_dir(&path).with_context(|| format!("Reading {}", path.display()))?;
     }
-    let found = inventory(&path);
+    let found = playable(&path);
     Ok(CurrentSaves {
         data_dir,
-        path,
         slots: found.slots.len(),
+        other_profiles: shown_slots(&path).2,
+        path,
         newest: found.newest,
         label: found.label,
     })
@@ -377,6 +434,55 @@ fn copy_tree(from: &Path, to: &Path) -> Result<u64> {
     Ok(copied)
 }
 
+/// Import replaces the whole tree, so it is only for one without any save
+/// container, readable or not. The folders `saves/<profile>/<title>` alone,
+/// which the game makes at each start, hold nothing.
+pub(crate) fn check_importable(data_dir: &Path) -> Result<()> {
+    let saves = data_dir.join(TITLE).join("saves");
+    if !regular_directory(&saves)? {
+        return Ok(());
+    }
+    let mut dirs = vec![(saves, 0)];
+    while let Some((dir, depth)) = dirs.pop() {
+        for entry in fs::read_dir(&dir).with_context(|| format!("Reading {}", dir.display()))? {
+            let path = entry?.path();
+            ensure!(depth < 2 && plain_dir(&path), NOT_EMPTY);
+            dirs.push((path, depth + 1));
+        }
+    }
+    Ok(())
+}
+
+/// The last look before the launcher uses `source` as its data folder.
+pub(crate) fn check_usable(source: &Path, data_dir: &Path) -> Result<()> {
+    let saves = separate_source(source, data_dir)?;
+    let found = playable(&saves);
+    let slot = found.slots.values().next();
+    let slot = slot.with_context(|| format!("No story saves in {}", source.display()))?;
+    // Where the game writes: every save container, their configuration, the
+    // profile and `saves`. The game copies slots of the old configuration
+    // into its own.
+    let real = saves.join(PROFILE).join(CONFIGURATION);
+    let containers = found.slots.values().map(|slot| slot.root.as_path());
+    let parents = slot.root.ancestors().skip(1).take(3);
+    for dir in containers.chain(parents).chain(plain_dir(&real).then_some(real.as_path())) {
+        tempfile::tempfile_in(dir)
+            .ok()
+            .with_context(|| format!("Frostbite cannot write to the folder {}.", dir.display()))?;
+    }
+    // A listed file can still refuse to open.
+    for slot in found.slots.values() {
+        let live = slot.version.as_ref().unwrap_or(&slot.root);
+        for entry in fs::read_dir(live).with_context(|| format!("Reading {}", live.display()))? {
+            let path = entry?.path();
+            if data_file(&path) {
+                fs::File::open(&path).with_context(|| format!("Reading {}", path.display()))?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Use filesystem identity for case aliases, symlinks, junctions and mapped
 /// drives. Check containment before creating even a staging directory.
 pub(crate) fn separate_source(source: &Path, data_dir: &Path) -> Result<PathBuf> {
@@ -390,7 +496,11 @@ pub(crate) fn separate_source(source: &Path, data_dir: &Path) -> Result<PathBuf>
     let to = data_dir.join(TITLE).join("saves");
     let mut parent = to.as_path();
     while !parent.try_exists()? {
-        parent = parent.parent().context("Missing destination drive")?;
+        // A drive that is gone cannot hold the source.
+        let Some(next) = parent.parent() else {
+            return Ok(from);
+        };
+        parent = next;
     }
     let resolved = fs::canonicalize(parent)?;
     if resolved.starts_with(&from)
@@ -403,6 +513,58 @@ pub(crate) fn separate_source(source: &Path, data_dir: &Path) -> Result<PathBuf>
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct FileRevision {
+    secs: i64,
+    nanos: u32,
+    size: u64,
+}
+
+impl FileRevision {
+    fn new(modified: SystemTime, size: u64) -> Self {
+        // Normalize negative fractions too, so nanos is always in 0..1_000_000_000.
+        let total = match modified.duration_since(SystemTime::UNIX_EPOCH) {
+            Ok(elapsed) => elapsed.as_nanos() as i128,
+            Err(before) => -(before.duration().as_nanos() as i128),
+        };
+        Self {
+            secs: total.div_euclid(1_000_000_000) as i64,
+            nanos: total.rem_euclid(1_000_000_000) as u32,
+            size,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct SlotRevision {
+    slot: Slot,
+    files: BTreeMap<PathBuf, FileRevision>,
+}
+
+// Compare live blobs as well as manifests on the source and active trees so
+// destination filesystems with coarser mtime precision (exFAT/FAT32) never
+// falsely reject a confirmed import after staging.
+fn revisions(inventory: &Inventory) -> Result<Vec<SlotRevision>> {
+    let mut revisions = Vec::with_capacity(inventory.slots.len());
+    for (slot, storage) in &inventory.slots {
+        let live = storage.version.as_ref().unwrap_or(&storage.root);
+        let mut files = BTreeMap::new();
+        for entry in fs::read_dir(live)? {
+            let entry = entry?;
+            let metadata = entry.metadata()?;
+            if metadata.is_file() && !linked(&metadata) {
+                let name = entry.path().strip_prefix(&storage.root)?.to_owned();
+                files.insert(name, FileRevision::new(metadata.modified()?, metadata.len()));
+            }
+        }
+        revisions.push(SlotRevision {
+            slot: slot.clone(),
+            files,
+        });
+    }
+    Ok(revisions)
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportPreview {
     source: PathBuf,
@@ -412,6 +574,8 @@ pub struct ImportPreview {
     current_newest: Option<u64>,
     older: bool,
     replaced_slots: Vec<Slot>,
+    incoming_revisions: Vec<SlotRevision>,
+    current_revisions: Vec<SlotRevision>,
 }
 
 fn comparison(
@@ -419,8 +583,8 @@ fn comparison(
     data_dir: &Path,
     incoming: &Inventory,
     current: &Inventory,
-) -> ImportPreview {
-    ImportPreview {
+) -> Result<ImportPreview> {
+    Ok(ImportPreview {
         source: source.to_owned(),
         data_dir: data_dir.to_owned(),
         slots: incoming.slots.len(),
@@ -433,7 +597,9 @@ fn comparison(
             .filter(|s| current.slots.contains_key(s))
             .cloned()
             .collect(),
-    }
+        incoming_revisions: revisions(incoming)?,
+        current_revisions: revisions(current)?,
+    })
 }
 
 fn preview(source: &Path, data_dir: &Path) -> Result<ImportPreview> {
@@ -445,7 +611,7 @@ fn preview(source: &Path, data_dir: &Path) -> Result<ImportPreview> {
         "No story saves in {}",
         source.display()
     );
-    Ok(comparison(source, data_dir, &incoming, &inventory(&active)))
+    comparison(source, data_dir, &incoming, &inventory(&active))
 }
 
 #[derive(Debug, Serialize)]
@@ -457,93 +623,6 @@ pub struct Imported {
     message: String,
 }
 
-fn is_single_normal_component(name: &str) -> bool {
-    if name.is_empty() || name.contains(['/', '\\']) {
-        return false;
-    }
-    let mut components = Path::new(name).components();
-    matches!(components.next(), Some(std::path::Component::Normal(_)))
-        && components.next().is_none()
-}
-
-fn remove_staged_container(staged: &Path, slot: &Slot) -> Result<()> {
-    if !is_single_normal_component(&slot.profile) || !is_single_normal_component(&slot.title) {
-        return Ok(());
-    }
-    let title = staged.join(&slot.profile).join(&slot.title);
-    let mut candidates = vec![save_layout::container_dir(&title, &slot.name)];
-    if is_single_normal_component(&slot.name) {
-        candidates.push(title.join(&slot.name));
-    }
-    for candidate in candidates {
-        match fs::symlink_metadata(&candidate) {
-            Ok(meta) if meta.file_type().is_dir() => fs::remove_dir_all(&candidate)?,
-            Ok(_) => fs::remove_file(&candidate)?,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-            Err(err) => return Err(err.into()),
-        }
-    }
-    Ok(())
-}
-
-/// Live non-story containers (such as `Player`) keyed by `(profile, title, name)`.
-fn non_story_containers(saves: &Path) -> std::collections::BTreeMap<Slot, PathBuf> {
-    let mut found = std::collections::BTreeMap::new();
-    if !plain_dir(saves) {
-        return found;
-    }
-    for profile in entries(saves).filter(|e| plain_dir(&e.path())) {
-        let profile_name = profile.file_name().to_string_lossy().into_owned();
-        for title in entries(&profile.path()).filter(|e| plain_dir(&e.path())) {
-            let title_name = title.file_name().to_string_lossy().into_owned();
-            for entry in entries(&title.path()) {
-                let path = entry.path();
-                if !plain_dir(&path) {
-                    continue;
-                }
-                let logical = if versioned_name(&path).is_some() {
-                    let Ok(Some((_, manifest))) = current_version(&path) else {
-                        continue;
-                    };
-                    if manifest.blobs.is_empty() || manifest.name.starts_with("SARC") {
-                        continue;
-                    }
-                    manifest.name
-                } else {
-                    let Some(name) = legacy_save_name(&path) else {
-                        continue;
-                    };
-                    if name.starts_with("SARC") {
-                        continue;
-                    }
-                    let versioned = save_layout::container_dir(&title.path(), &name);
-                    if versioned.try_exists().unwrap_or(false)
-                        && current_version(&versioned).ok().flatten().is_some()
-                    {
-                        continue;
-                    }
-                    let Ok(contents) = save_layout::legacy_contents(&path) else {
-                        continue;
-                    };
-                    if !contents.blobs.iter().any(|(_, _, size)| *size > 0) {
-                        continue;
-                    }
-                    name
-                };
-                found.insert(
-                    Slot {
-                        profile: profile_name.clone(),
-                        title: title_name.clone(),
-                        name: logical,
-                    },
-                    path,
-                );
-            }
-        }
-    }
-    found
-}
-
 // The original picker replaces a whole tree. The Saves page confirms a
 // slot-level preview and carries over live slots absent from the source.
 // Never merge version histories or use paths from the confirmation payload.
@@ -553,27 +632,14 @@ fn keep_other_slots(
     incoming: &Inventory,
     staged: &Path,
 ) -> Result<()> {
-    for (slot, path) in &current.slots {
+    for (slot, storage) in &current.slots {
         if incoming.slots.contains_key(slot) {
             continue;
         }
-        // Clear any empty/deleted/uncommitted container left by the source for this
-        // logical slot so preserving the active slot cannot collide with it.
-        remove_staged_container(staged, slot)?;
+        let path = &storage.root;
         let dest = staged.join(path.strip_prefix(active)?);
         fs::create_dir_all(dest.parent().unwrap())?;
         copy_tree(path, &dest).with_context(|| format!("Keeping current slot {}", slot.name))?;
-    }
-    let staged_other = non_story_containers(staged);
-    for (slot, path) in non_story_containers(active) {
-        if staged_other.contains_key(&slot) {
-            continue;
-        }
-        remove_staged_container(staged, &slot)?;
-        let dest = staged.join(path.strip_prefix(active)?);
-        fs::create_dir_all(dest.parent().unwrap())?;
-        copy_tree(&path, &dest)
-            .with_context(|| format!("Keeping current container {}", slot.name))?;
     }
     validate_staged_saves(staged)?;
     let merged = inventory(staged);
@@ -587,11 +653,12 @@ fn keep_other_slots(
     Ok(())
 }
 
-fn import(
+fn import_with_staging_hook(
     source: &Path,
     data_dir: &Path,
     confirmed: Option<&ImportPreview>,
     label: Option<&str>,
+    after_stage: impl FnOnce(&Path) -> Result<()>,
 ) -> Result<Imported> {
     let title = crate::config::data_dir(data_dir)?.join(TITLE);
     let active = title.join("saves");
@@ -601,6 +668,7 @@ fn import(
     let staging = tempfile::tempdir_in(&title)?;
     let staged = staging.path().join("saves");
     let files = copy_tree(&from, &staged).context("Copying the saves")?;
+    after_stage(&staged)?;
     validate_staged_saves(&staged)?;
     let incoming = inventory(&staged);
     ensure!(
@@ -609,9 +677,13 @@ fn import(
         source.display()
     );
     if let Some(expected) = confirmed {
+        // Compute incoming revisions from the source tree (`from`), not `staged`:
+        // exFAT (10 ms) and FAT32 (2 s) truncate destination modification times
+        // during staging, which would otherwise refuse every confirmed import.
+        let source_inventory = inventory(&from);
         let current = inventory(&active);
         ensure!(
-            *expected == comparison(source, data_dir, &incoming, &current),
+            *expected == comparison(source, data_dir, &source_inventory, &current)?,
             "Saves changed. Review the import again."
         );
         keep_other_slots(&current, &active, &incoming, &staged)?;
@@ -635,6 +707,15 @@ fn import(
         backup_id: backup.map(|b| b.id),
         message: format!("Imported {files} save files.{note}"),
     })
+}
+
+fn import(
+    source: &Path,
+    data_dir: &Path,
+    confirmed: Option<&ImportPreview>,
+    label: Option<&str>,
+) -> Result<Imported> {
+    import_with_staging_hook(source, data_dir, confirmed, label, |_| Ok(()))
 }
 
 pub(crate) fn import_saves(source: &Path, data_dir: &Path) -> Result<String> {
@@ -663,6 +744,7 @@ mod tests {
     mod page;
 
     const LEGACY: &str = "saves/profile/game/SARC0001/save";
+    const PLAYED: &str = "saves/0009000000000001/00000000-0000-0000-0000-00007952987a";
 
     fn write(path: &Path, bytes: &[u8]) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -704,6 +786,75 @@ mod tests {
             write(&dir.join(i.to_string()), blob.as_bytes());
         }
         dir
+    }
+
+    #[test]
+    fn pre_epoch_file_revisions_round_trip_through_json() {
+        let modified = SystemTime::UNIX_EPOCH - std::time::Duration::new(1, 250_000_000);
+        let revision = FileRevision::new(modified, 123);
+        assert_eq!((revision.secs, revision.nanos), (-2, 750_000_000));
+        let json = serde_json::to_string(&revision).unwrap();
+        assert_eq!(serde_json::from_str::<FileRevision>(&json).unwrap(), revision);
+    }
+
+    #[test]
+    fn older_slot_changes_in_either_tree_invalidate_confirmation() {
+        use std::time::Duration;
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        let data = temp.path().join("data");
+        let date = |path: &Path, seconds| {
+            fs::File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(seconds))
+                .unwrap();
+        };
+        for base in [&source, &data] {
+            let title = base.join(TITLE);
+            write(&title.join(LEGACY), b"old");
+            date(&title.join(LEGACY), 100);
+            let newest = title.join("saves/profile/game/SARC0002/save");
+            write(&newest, b"newest");
+            date(&newest, 200);
+        }
+        for base in [&source, &data] {
+            let plan = preview(&source, &data).unwrap();
+            let older = base.join(TITLE).join(LEGACY);
+            if base == &source {
+                write(&older, b"different size");
+                date(&older, 100);
+            } else {
+                write(&older, b"new");
+                date(&older, 150);
+            }
+            let updated = preview(&source, &data).unwrap();
+            assert_eq!(
+                (updated.newest, updated.current_newest),
+                (Some(200), Some(200))
+            );
+            assert_eq!(updated.replaced_slots, plan.replaced_slots);
+            let before = snapshot(temp.path());
+            let error = import(&source, &data, Some(&plan), None).unwrap_err();
+            assert!(error.to_string().contains("Review the import"));
+            assert_eq!(snapshot(temp.path()), before);
+        }
+    }
+
+    #[test]
+    fn a_changed_versioned_blob_invalidates_an_unchanged_manifest() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        let data = temp.path().join("data");
+        let game = source.join(TITLE).join("saves/profile/game");
+        let version = write_version(&game, "SARC0001", "v1", &["first", "second"]);
+        let plan = preview(&source, &data).unwrap();
+        write(&version.join("1"), b"updated second blob");
+        assert_eq!(preview(&source, &data).unwrap().newest, plan.newest);
+        let error = import(&source, &data, Some(&plan), None).unwrap_err();
+        assert!(error.to_string().contains("Review the import"));
+        assert!(!data.join(TITLE).join("saves").exists());
     }
 
     #[test]
@@ -759,6 +910,7 @@ mod tests {
         fs::remove_file(partial.join("1")).unwrap();
         assert_eq!(story_slots(&saves).0, 1);
         let before = snapshot(&saves);
+        fs::remove_dir_all(current.join(TITLE).join("saves")).unwrap();
         import_saves(&source, &current).unwrap();
         assert_eq!(snapshot(&saves), before);
         assert_eq!(snapshot(&current.join(TITLE).join("saves")), before);
@@ -791,6 +943,7 @@ mod tests {
         write_version(&game, "Player", "v1", &["settings"]);
         write_version(&game, "SARC0002", "v2", &[]);
         let before = snapshot(&saves);
+        fs::remove_dir_all(current.join(TITLE).join("saves")).unwrap();
         import_saves(&source, &current).unwrap();
         assert_eq!(snapshot(&saves), before);
         assert_eq!(snapshot(&current.join(TITLE).join("saves")), before);
@@ -834,6 +987,7 @@ mod tests {
         write(&game.join("SARC0000.old"), b"backup");
         write(&game.join("Player~0123456789abcdef"), b"unrelated");
         let before = snapshot(&saves);
+        fs::remove_dir_all(current.join(TITLE).join("saves")).unwrap();
         import_saves(&source, &current).unwrap();
         assert_eq!(snapshot(&current.join(TITLE).join("saves")), before);
     }
@@ -886,6 +1040,7 @@ mod tests {
 
         write(&game.join("SARC0001/save"), b"legacy");
         assert_eq!(story_slots(&saves).0, 1);
+        fs::remove_dir_all(current.join(TITLE).join("saves")).unwrap();
         import_saves(&source, &current).unwrap();
         assert_eq!(fs::read(title.join(LEGACY)).unwrap(), b"legacy");
         assert_eq!(
@@ -995,10 +1150,8 @@ mod tests {
         let source = temp.path().join("backup");
         let current = temp.path().join("current");
         let original = source.join(TITLE).join(LEGACY);
-        let title = current.join(TITLE);
-        let installed = title.join(LEGACY);
+        let installed = current.join(TITLE).join(LEGACY);
         write(&original, b"archive");
-        write(&installed, b"existing");
         let mut permissions = fs::metadata(&original).unwrap().permissions();
         let _restore = Restore(original.clone(), permissions.clone());
         permissions.set_readonly(true);
@@ -1010,32 +1163,128 @@ mod tests {
         fs::write(&installed, b"progress").unwrap();
         assert_eq!(fs::read(&original).unwrap(), b"archive");
         assert!(fs::metadata(&original).unwrap().permissions().readonly());
-        let previous = fs::read_dir(&title).unwrap()
-            .map(|e| e.unwrap().path()).find(|p| p != &title.join("saves")).unwrap();
-        assert_eq!(fs::read(previous.join(LEGACY)).unwrap(), b"existing");
     }
 
     #[test]
-    fn repeated_imports_keep_each_previous_tree() {
+    fn import_never_replaces_a_container() {
         let temp = tempfile::tempdir().unwrap();
         let source = temp.path().join("source");
         let current = temp.path().join("current");
         let title = current.join(TITLE);
-        for data in [b"first", b"other", b"final"] {
-            write(&source.join(TITLE).join(LEGACY), data);
-            let message = import_saves(&source, &current).unwrap();
-            assert_eq!(message.contains("saves-backup-"), data != b"first");
-            assert_eq!(fs::read(title.join(LEGACY)).unwrap(), data);
+        let saves = title.join("saves");
+        write(&source.join(TITLE).join(LEGACY), b"other");
+        for file in [
+            "profile/game/SARC0001/save",
+            "profile/game/Player~x/v1/manifest",
+            "profile/game/SARC0002.gone/save",
+            "profile/note",
+            "note",
+        ] {
+            write(&saves.join(file), b"mine");
+            let before = snapshot(temp.path());
+            let error = import_saves(&source, &current).unwrap_err();
+            assert_eq!(error.to_string(), NOT_EMPTY, "{file}");
+            assert_eq!(snapshot(temp.path()), before);
+            fs::remove_dir_all(&saves).unwrap();
         }
+        // A save that arrives while the copy is made.
+        let error = import_with_staging_hook(&source, &current, None, None, |_| {
+            write(&title.join(LEGACY), b"late");
+            Ok(())
+        })
+        .unwrap_err();
+        assert_eq!(error.to_string(), NOT_EMPTY);
+        assert_eq!(fs::read(title.join(LEGACY)).unwrap(), b"late");
+        // Or even after that, right before the swap.
+        let staged = temp.path().join("staged");
+        fs::create_dir(&staged).unwrap();
+        let before = snapshot(temp.path());
+        let error = backup::install(&staged, &title, Reason::Import("test".into())).unwrap_err();
+        assert_eq!(error.to_string(), NOT_EMPTY);
+        assert_eq!(snapshot(temp.path()), before);
+        fs::remove_dir_all(&saves).unwrap();
+        // What a start of the game leaves behind is not progress.
+        fs::create_dir_all(saves.join("profile/game")).unwrap();
+        import_saves(&source, &current).unwrap();
+        assert_eq!(fs::read(title.join(LEGACY)).unwrap(), b"other");
+    }
 
-        let mut backups: Vec<_> = fs::read_dir(&title)
-            .unwrap()
-            .map(|e| e.unwrap().path())
-            .filter(|p| p != &title.join("saves"))
-            .map(|p| fs::read(p.join(LEGACY)).unwrap())
-            .collect();
-        backups.sort();
-        assert_eq!(backups, [b"first".to_vec(), b"other".to_vec()]);
+    #[test]
+    fn a_folder_is_used_only_with_a_readable_story_save() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        let current = temp.path().join("current");
+        let saves = source.join(TITLE).join("saves");
+        assert!(check_usable(&source, &current).is_err());
+        assert!(!source.exists());
+        let slot = source.join(TITLE).join(PLAYED).join("SARC0001");
+        fs::create_dir_all(&slot).unwrap();
+        // The game does not show the saves of another profile.
+        write(&source.join(TITLE).join(LEGACY), b"story");
+        let error = check_usable(&source, &current).unwrap_err();
+        assert!(
+            error.to_string().starts_with("No story saves in"),
+            "{error}"
+        );
+        write(&slot.join("save"), b"story");
+        assert_eq!(shown_slots(&saves).2, 1);
+        let before = snapshot(temp.path());
+        check_usable(&source, &current).unwrap();
+        check_usable(&source, Path::new("")).unwrap();
+        assert!(check_usable(&source, &source).is_err());
+        assert_eq!(snapshot(temp.path()), before);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_with_a_save_that_does_not_open_is_not_used() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        let current = temp.path().join("current");
+        let played = source.join(TITLE).join(PLAYED);
+        write(&played.join("SARC0001/save"), b"story");
+        let second = played.join("SARC0002/save");
+        write(&second, b"story");
+        check_usable(&source, &current).unwrap();
+        let held = fs::OpenOptions::new().read(true).share_mode(0).open(&second).unwrap();
+        let error = check_usable(&source, &current).unwrap_err();
+        assert!(error.to_string().contains("SARC0002"), "{error}");
+        drop(held);
+        check_usable(&source, &current).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn every_folder_the_game_writes_in_is_tried() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let title = temp.path().join("source").join(TITLE);
+        let slot = title.join(PLAYED).join("SARC0001");
+        write(&slot.join("save"), b"story");
+        let other = title.join(PLAYED).join("SARC0002");
+        write(&other.join("save"), b"story");
+        for dir in slot.ancestors().take(4).chain([other.as_path()]) {
+            let mode = |mode| fs::set_permissions(dir, fs::Permissions::from_mode(mode)).unwrap();
+            mode(0o555);
+            // Root writes everywhere.
+            let refused = tempfile::tempfile_in(dir).is_err();
+            let result = check_usable(&temp.path().join("source"), &temp.path().join("current"));
+            mode(0o755);
+            assert_eq!(result.is_err(), refused, "{}", dir.display());
+        }
+    }
+
+    #[test]
+    fn slots_of_the_old_configuration_count_until_the_game_has_its_own() {
+        let temp = tempfile::tempdir().unwrap();
+        let profile = temp.path().join(PROFILE);
+        write(&profile.join(OLD_CONFIGURATION).join("SARC0001/save"), b"old");
+        assert_eq!(shown_slots(temp.path()).0, 1);
+        write(&profile.join(CONFIGURATION).join("SARC0002/save"), b"new");
+        write(&profile.join(CONFIGURATION).join("SARC0003/save"), b"new");
+        let (slots, _, others) = shown_slots(temp.path());
+        assert_eq!((slots, others), (2, 1));
     }
 
     #[test]
@@ -1065,8 +1314,8 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let title = temp.path();
         write(&title.join(LEGACY), b"original");
-        let error = backup::install(&title.join("missing"), title, Reason::Import("test".into())).unwrap_err();
-        assert!(error.to_string().contains("Installing the imported saves"));
+        let error = backup::install(&title.join("missing"), title, Reason::Restore).unwrap_err();
+        assert!(error.to_string().contains("Installing the restored saves"));
         assert_unchanged(title);
     }
 
@@ -1107,6 +1356,45 @@ mod tests {
         assert_unchanged(&title);
     }
 
+    #[test]
+    fn confirmed_import_tolerates_truncated_staged_timestamps() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        let current = temp.path().join("current");
+        let src_file = source.join(TITLE).join(LEGACY);
+        write(&src_file, b"incoming-save");
+        let precise = SystemTime::UNIX_EPOCH + std::time::Duration::new(1_700_000_001, 123_456_700);
+        fs::File::options()
+            .write(true)
+            .open(&src_file)
+            .unwrap()
+            .set_modified(precise)
+            .unwrap();
+        let confirmed = preview(&source, &current).unwrap();
+        // Simulate FAT32 2-second mtime truncation on the staged destination volume.
+        let truncated = SystemTime::UNIX_EPOCH + std::time::Duration::new(1_700_000_000, 0);
+        let imported = import_with_staging_hook(
+            &source,
+            &current,
+            Some(&confirmed),
+            Some("fat32-test"),
+            |staged| {
+                let staged_file = staged.join(LEGACY.strip_prefix("saves/").unwrap());
+                fs::File::options()
+                    .write(true)
+                    .open(&staged_file)?
+                    .set_modified(truncated)?;
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(imported.slots, 1);
+        assert_eq!(
+            fs::read(current.join(TITLE).join(LEGACY)).unwrap(),
+            b"incoming-save"
+        );
+    }
+
     #[cfg(unix)]
     #[test]
     fn linked_source_entry_is_rejected_without_following_it() {
@@ -1119,70 +1407,5 @@ mod tests {
         std::os::unix::fs::symlink(&source, source.join(TITLE).join("saves/loop")).unwrap();
         assert!(import_saves(&source, &current).is_err());
         assert_unchanged(&title);
-    }
-
-    #[test]
-    fn confirmed_import_preserves_player_container_and_handles_deleted_source_slot() {
-        let temp = tempfile::tempdir().unwrap();
-        let current = temp.path().join("current");
-        let source = temp.path().join("source");
-        let cur_title = current.join(TITLE).join("saves/0000000000000000/title");
-        let src_title = source.join(TITLE).join("saves/0000000000000000/title");
-
-        // Active install has Player profile + SARC0001 + SARC0002.
-        write(&cur_title.join("Player/settings"), b"player-profile");
-        write(&cur_title.join("SARC0001/save"), b"current-1");
-        write(&cur_title.join("SARC0002/save"), b"current-2");
-
-        // Source install has only SARC0001 (no Player) plus a committed deleted/0-blob SARC0002.
-        write(&src_title.join("SARC0001/save"), b"imported-1");
-        write_version(&src_title, "SARC0002", "v2", &[]);
-
-        let expected = preview(&source, &current).unwrap();
-        assert_eq!(expected.slots, 1);
-        assert_eq!(expected.replaced_slots.len(), 1);
-        assert_eq!(expected.replaced_slots[0].name, "SARC0001");
-
-        let result = import(&source, &current, Some(&expected), Some("Slot 1 import")).unwrap();
-        assert!(result.backup_id.is_some());
-        assert_eq!(fs::read(cur_title.join("SARC0001/save")).unwrap(), b"imported-1");
-        assert_eq!(fs::read(cur_title.join("SARC0002/save")).unwrap(), b"current-2");
-        assert_eq!(
-            fs::read(cur_title.join("Player/settings")).unwrap(),
-            b"player-profile"
-        );
-    }
-
-    #[test]
-    fn remove_staged_container_ignores_traversal_and_absolute_manifest_names() {
-        let temp = tempfile::tempdir().unwrap();
-        let outside = temp.path().join("outside");
-        write(&outside.join("keep.txt"), b"must-survive");
-
-        let staged = temp.path().join("staging/saves");
-        let title = staged.join("0000000000000000/title");
-        fs::create_dir_all(&title).unwrap();
-
-        let crafted_names = [
-            "../../../../outside".to_owned(),
-            r"..\..\..\..\outside".to_owned(),
-            "..".to_owned(),
-            outside.to_string_lossy().into_owned(),
-        ];
-        for name in crafted_names {
-            let hashed = save_layout::container_dir(&title, &name);
-            write(&hashed.join("dummy"), b"staged");
-            let slot = Slot {
-                profile: "0000000000000000".into(),
-                title: "title".into(),
-                name,
-            };
-            remove_staged_container(&staged, &slot).unwrap();
-            assert!(!hashed.exists(), "hashed container dir should be removed");
-            assert!(
-                outside.join("keep.txt").exists(),
-                "outside tree must never be deleted"
-            );
-        }
     }
 }

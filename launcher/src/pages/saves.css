@@ -5,7 +5,7 @@
 }
 .saves-page #saves-heading.save-current { padding-block: 16px; }
 .saves-page .runtime-row { padding-block: 13px; }
-.saves-page .card-head { flex-wrap: wrap; }
+.saves-page .card-head, .saves-page .save-source, .saves-page .save-source .runtime-actions { flex-wrap: wrap; }
 .saves-page .card-head + .runtime-row { border-top: none; }
 .saves-page .runtime-info, .saves-page .runtime-detail, .save-confirm { overflow-wrap: anywhere; }
 .saves-page .save-empty {
@@ -18,7 +18,7 @@
   font-size: 12px;
   user-select: text;
 }
-.save-warning { color: var(--warn); }
+.save-warning, .runtime-detail.save-warning { color: var(--warn); }
 .saves-page article .runtime-files-note {
   color: var(--fg-muted);
   font: 13px/1.45 var(--font-sans);

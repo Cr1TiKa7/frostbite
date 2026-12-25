@@ -3,6 +3,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { launcherScript, statements } from './launcher-source.mjs'
+import { segmentedTitleControls } from '../src/controls.ts'
 import { t } from '../src/i18n.ts'
 import { runtimePlan } from '../src/runtimePlan.ts'
 
@@ -11,7 +12,7 @@ const names = [
   'installUpdate', 'runRunnerAction', 'runnerBlocked', 'editRunner', 'commitRunner', 'restoreRunnerField',
   'requiredSetupFailure', 'syncRunnerControls', 'firstRunReady', 'launchProcess', 'changedSettings', 'resetOverrides',
   'resetSetting', 'resetActiveSettingsTab', 'refreshPcChecks', 'saveConfig', 'settingValue', 'reviewLauncherImport',
-  'resolvePendingImport', 'updateActionbar', 'firstRunPlayHint',
+  'resolvePendingImport', 'updateActionbar', 'firstRunPlayHint', 'isFieldModified', 'isTitleModified', 'isLaunchModified', 'isAutoDefault',
 ]
 const functions = statements.filter(n => ts.isFunctionDeclaration(n) && names.includes(n.name.text))
 assert.equal(functions.length, names.length)
@@ -20,22 +21,24 @@ const script = launcherScript(functions.map(n => n.getText().replace(/^export /,
 function fixture() {
   const calls = []
   const config = {
-    launch: {}, paths: { larpExe: '/install/vodka.exe', gameDir: '/game' },
+    launch: {}, paths: { larpExe: '/install/vodka-continued.exe', gameDir: '/game' },
     linux: { runner: 'proton', wine: '', pins: { frame_generation: 'off' } },
   }
   const platform = {
-    updateMode: 'manual', archive: 'vodka-linux-x86_64.tar.gz', profile: false, agility: false,
+    updateMode: 'manual', archive: 'vodka-continued-linux-x86_64.tar.gz', profile: false, agility: false,
     defaultPins: { frame_generation: 'off' }, requiredChecks: ['setup'], runnerChoices: ['proton', 'wine'], actions: ['checkSetup', 'installCompiler'],
     pickers: [['gameDir', 'fileOrDirectory'], ['wine', 'file'], ['proton', 'directory']],
     runtimeDir: '/install', core: config.paths.larpExe, messages: [],
   }
   const s = {
+    segmentedTitleControls,
+    syncDropdowns() {}, dropdownTarget: field => field,
     calls, config, boot: { config, platform, appVersion: '1' }, t, structuredClone, icons: {},
     values: { frame_generation: '2x' }, pendingSettingWrites: {}, savingCount: 0, configQueue: Promise.resolve(),
     updateSyncPill() {}, flashSaved() {}, updateChrome() {}, redraw() {}, flushPendingWrites() {},
     reportSaveFailure(error) { calls.push(['failure', error]) },
-    definitions: new Map(), search: '', settingsTab: 'game', launchAfter: false, focusAfterStart: false,
-    playWhenDone: () => false, updateTopbarLiveChip() {}, updateShaderDrawer() {}, renderPane() {},
+    bindingDefaults: {}, definitions: new Map(), search: '', settingsTab: 'launcher', launchAfter: false, focusAfterStart: false,
+    playWhenDone: () => false, updateTopbarLiveChip() {}, updateShaderDrawer() {}, mirrorHome() {}, renderPane() {}, fixedPages: () => false, playPageOn: () => true, keepNews: () => false, noteNews() {},
     setupChecks: [], setupRevision: 0, setupReport: {}, ready: true, tab: 'Settings',
     document: { getElementById() {}, querySelectorAll() { return [] }, querySelector() {}, body: {}, activeElement: null },
     drawSettingsTabContent() {}, syncSettingsCounts() {}, updateSetupBadge() {}, settingValue: () => '', setNotice() {},
@@ -53,15 +56,19 @@ test('System opens the selected component or root by ID and never asks for a dir
   await s.openRuntimeFolder('dlss')
   await s.openRuntimeFolder('')
   assert.deepEqual(structuredClone(s.calls), [
-    ['open_runtime_folder', { larpExe: '/install/vodka.exe', id: 'dlss' }],
-    ['open_runtime_folder', { larpExe: '/install/vodka.exe', id: null }],
+    ['open_runtime_folder', { larpExe: '/install/vodka-continued.exe', id: 'dlss' }],
+    ['open_runtime_folder', { larpExe: '/install/vodka-continued.exe', id: null }],
   ])
 })
 
 test('manual releases exclude updater calls and Agility even with a stale catalog', async () => {
   const s = fixture()
-  assert.match(s.updateMenu(), /vodka-linux-x86_64\.tar\.gz[^]*data-link="releases"/)
+  assert.match(s.updateMenu(), /vodka-continued-linux-x86_64\.tar\.gz[^]*data-link="releases"/)
   assert.doesNotMatch(s.updateMenu(), /check-update|previous-versions/)
+  // Windows files go over the installed folder, so its menu must not say "new folder".
+  s.boot.platform.archive = 'vodka-continued-win64.zip'
+  assert.match(s.updateMenu(), /data-link="releases"/)
+  assert.doesNotMatch(s.updateMenu(), /vodka-continued-win64|new folder/)
   await s.checkForUpdates(false)
   await s.checkForUpdates(true)
   await s.showPreviousVersions()
@@ -203,7 +210,7 @@ test('N01/N04 keyboard saves keep the selector mounted and unlock Play on succes
 
 test('N02 Changed counts and row/section resets use the shipped pins without changing title settings', async () => {
   const s = fixture()
-  s.settingsSections = (_, pins) => [{ id: 'game', label: 'Game', keys: pins.map(key => 'runner-' + key) }]
+  s.settingsSections = (_, pins) => [{ id: 'launcher', label: 'Launcher', keys: pins.map(key => 'runner-' + key) }]
   const changed = () => [...s.changedSettings(s.settingsSections(null, s.pinKeys))]
   assert.deepEqual(changed(), [])
   await s.editRunner('frame_rate', '30')
@@ -364,4 +371,31 @@ test('N14 a delayed background scan cannot reinstate an obsolete setup failure',
   assert.equal(s.firstRunReady(), true)
   assert.deepEqual(Array.from(s.setupChecks, row => row.status), ['ok'])
   assert.equal(s.setupReport.current.error, false)
+})
+
+test('a default saved under its own name does not count as changed', () => {
+  const s = fixture()
+  for (const [key, same, other] of [['texture_sharpness', 'sharp', 'soft'], ['anisotropic_filtering', 'on', 'off'], ['shadow_smoothing', 'on', 'off']]) {
+    for (const [value, modified] of [['default', false], [same, false], [other, true]]) {
+      s.values[key] = value
+      assert.equal(s.isTitleModified(key), modified, key + ' ' + value)
+    }
+  }
+})
+
+test('First-person view counts as changed only when enabled', () => {
+  const s = fixture()
+  s.config.launch.console = 'series-s'
+  s.boot.defaultLaunch = {}
+  s.definitions.set('first_person', { key: 'first_person' })
+  const sections = [{ id: 'picture', keys: ['first_person'] }]
+  for (const [value, modified] of [['default', false], ['on', true], ['off', false]]) {
+    s.values.first_person = value
+    assert.equal(s.isTitleModified('first_person'), modified, value)
+    assert.equal(s.changedSettings(sections).has('first_person'), modified, value)
+  }
+  s.pendingSettingWrites.first_person = 'on'
+  assert.equal(s.changedSettings(sections).has('first_person'), true)
+  s.pendingSettingWrites.first_person = 'off'
+  assert.equal(s.changedSettings(sections).has('first_person'), false)
 })

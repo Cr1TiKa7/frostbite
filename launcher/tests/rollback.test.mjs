@@ -13,19 +13,20 @@ const handlers = statements.filter(node => ts.isFunctionDeclaration(node) && nam
 assert.equal(handlers.length, names.length)
 const script = new Script(launcherScript("const laterKey = 'vodka.updateLater'\n" + handlers.map(node => node.getText()).join('\n')), { filename: 'launcher:updater' })
 const releases = [{ latestVersion: '0.6.2', assetSize: 123 }, { latestVersion: '0.5.5' }]
-const core = 'F:\\fixture\\vodka.exe'
+const core = 'F:\\fixture\\vodka-continued.exe'
 
 function fixture(renderMenu = false) {
   const requests = [], notices = []
   const regions = Array.from({ length: 5 }, () => ({ inert: false }))
   const state = {
+    closeDropdown() {}, syncDropdowns() {}, dropdownTarget: field => field,
     modsBusy: false, setupBusy: null, updateRevision: 0, capturingBind: null, regions,
     pathFields: [], cacheEdit: undefined, el: () => null, esc: String, backendText: String,
     starting: false, process: undefined, runtimeBusy: false, updateInstalling: false, updateChecking: false,
     config: { paths: { larpExe: core } }, notices, requests, icons: { chevron: '' },
     t: (text, arg) => text.replace('{0}', arg), tx: text => text, formatBytes: String,
     setNotice: error => notices.push(String(error)),
-    updateChrome() {}, boot: {}, updateInfo: null, colorSaveTimer: undefined, bindingsSaveTimer: undefined,
+    updateChrome() {}, refreshDisplays() {}, menuOpener: (_, usual) => state.el(usual), boot: {}, updateInfo: null, colorSaveTimer: undefined, bindingsSaveTimer: undefined,
     settingFlushTimer: undefined, configQueue: Promise.resolve(), settingsQueue: Promise.resolve(),
     bindingsQueue: Promise.resolve(), lastSaveFailure: null, flushSettingWrites() {},
     structuredClone, savingCount: 0, updateSyncPill() {},
@@ -193,7 +194,7 @@ test('user close stays available until files are being installed and returns on 
 
 test('a failed runner save cannot redirect a later update or unrelated write', async () => {
   const s = fixture()
-  const other = 'F:/other/vodka.exe'
+  const other = 'F:/other/vodka-continued.exe'
   const editing = s.changePath('larpExe', other)
   s.requests[0].resolve()
   await tick()
@@ -219,7 +220,7 @@ test('rollback drains nested writes and ignores late path validation and stale p
   const s = fixture(), picker = Promise.withResolvers(), pendingConfig = Promise.withResolvers()
   s.open = () => picker.promise
   const choosing = s.pickPath('larpExe')
-  const validating = s.changePath('larpExe', 'F:/other/vodka.exe')
+  const validating = s.changePath('larpExe', 'F:/other/vodka-continued.exe')
   assert.equal(s.requests[0].command, 'check_path')
   const bindings = Promise.withResolvers()
   s.bindingsQueue = bindings.promise.then(() => { s.configQueue = pendingConfig.promise })
@@ -232,14 +233,14 @@ test('rollback drains nested writes and ignores late path validation and stale p
   await tick()
   assert.equal(s.requests[1].command, 'install_update')
   assert.equal(s.requests[1].args.larpExe, core)
-  await s.changePath('larpExe', 'F:/changed/vodka.exe')
+  await s.changePath('larpExe', 'F:/changed/vodka-continued.exe')
   s.requests[0].resolve()
   await validating
   assert.equal(s.config.paths.larpExe, core)
   s.requests[1].reject('download failed')
   await install
   assert.ok(s.regions.every(region => !region.inert))
-  picker.resolve('F:/stale/vodka.exe')
+  picker.resolve('F:/stale/vodka-continued.exe')
   await choosing
   assert.equal(s.requests.length, 2)
   assert.equal(s.config.paths.larpExe, core)
@@ -302,7 +303,7 @@ test('manual checking keeps the trigger focusable, ignores duplicates and shows 
     assert.equal(check['aria-disabled'], 'false')
     assert.ok(!check.disabled)
     assert.match(rail['aria-label'], /0\.7\.1.*0\.7\.2/)
-    assert.match(rail.innerHTML, /compact-update.*<svg\/>.*0\.7\.2/)
+    assert.match(rail.innerHTML, /rail-update-ver.*0\.7\.1.*rail-update-label.*0\.7\.2/)
   }
 })
 

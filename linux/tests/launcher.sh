@@ -8,7 +8,7 @@ package="$scratch/Vodka & Games"
 game="$scratch/Title %1/game/game_scarlett_master.exe"
 mkdir -p "$package"/{linux,shader-replace} "$(dirname -- "$game")" "$scratch/bin" "$scratch/Proton"
 cp "$scripts"/{common,run,setup,build}.sh "$package/linux/"
-touch "$package/vodka.exe" "$game" "$scratch/Proton/proton"
+touch "$package/vodka-continued.exe" "$game" "$scratch/Proton/proton"
 chmod +x "$scratch/Proton/proton"
 printf shader > "$package/shader-replace/0123456789abcdef.pixel.dxil"
 run=$package/linux/run.sh
@@ -65,8 +65,11 @@ reject() {
     grep -Fq -- "$expected" "$scratch/error" || { cat "$scratch/error" >&2; exit 1; }
 }
 
+mv "$package/vodka-continued.exe" "$scratch/core"
+reject '/vodka-continued.exe. Extract the complete portable ZIP' bash "$run" --print-env --config
+mv "$scratch/core" "$package/vodka-continued.exe"
 reject 'selected runtime changed' env VODKA_EXPECTED_CORE="$scratch/other.exe" bash "$setup" --install-compiler
-reject 'Missing Microsoft shader compiler' env VODKA_EXPECTED_CORE="$package/vodka.exe" bash "$setup" --check
+reject 'Missing Microsoft shader compiler' env VODKA_EXPECTED_CORE="$package/vodka-continued.exe" bash "$setup" --check
 [[ ! -e $RECORD.curl ]]
 compiler=$package/d3dcompiler_47.dll
 printf private > "$package/D3DCompiler_47.dll"
@@ -104,15 +107,27 @@ expect_proton() {
     fi
 }
 reject 'Install GE-Proton' env -u PROTONPATH bash "$run" --print-env --config
+install_fake_proton "$flatpak/steamapps/common/Proton - Experimental"
+expect_proton "$flatpak/steamapps/common/Proton - Experimental" warn
 install_fake_proton "$steam/compatibilitytools.d/GE-Proton-custom"
-expect_proton "$steam/compatibilitytools.d/GE-Proton-custom" warn
+expect_proton "$flatpak/steamapps/common/Proton - Experimental" warn
+install_fake_proton "$steam/compatibilitytools.d/GE-Proton11-7-x86_64"
+expect_proton "$flatpak/steamapps/common/Proton - Experimental" warn
 install_fake_proton "$steam/compatibilitytools.d/GE-Proton11-9"
 install_fake_proton "$system/GE-Proton11-15"
+expect_proton "$flatpak/steamapps/common/Proton - Experimental" warn
+chmod -x "$flatpak/steamapps/common/Proton - Experimental/proton"
 expect_proton "$system/GE-Proton11-15" warn
-install_fake_proton "$flatpak/steamapps/common/Proton - Experimental"
-expect_proton "$flatpak/steamapps/common/Proton - Experimental"
-install_fake_proton "$system/GE-Proton11-16"
-expect_proton "$system/GE-Proton11-16"
+chmod +x "$flatpak/steamapps/common/Proton - Experimental/proton"
+install_fake_proton "$steam/compatibilitytools.d/GE-Proton11-16"
+expect_proton "$steam/compatibilitytools.d/GE-Proton11-16"
+# Only a trailing numeric patch breaks a tie. Scan .2 before .10.
+install_fake_proton "$flatpak/compatibilitytools.d/GE-Proton11-16.2"
+expect_proton "$flatpak/compatibilitytools.d/GE-Proton11-16.2"
+install_fake_proton "$system/GE-Proton11-16.10"
+install_fake_proton "$system/GE-Proton11-16.11-rc"
+install_fake_proton "$system/GE-Proton11-16.12-backup"
+expect_proton "$system/GE-Proton11-16.10"
 install_fake_proton "$HOME/.steam/root/compatibilitytools.d/GE-Proton11-17"
 install_fake_proton "$steam/compatibilitytools.d/GE-Proton12-1"
 chmod -x "$steam/compatibilitytools.d/GE-Proton12-1/proton"
@@ -152,7 +167,7 @@ printf shader > "$package/shader-replace/0123456789abcdef.pixel.dxil"
 
 bash "$run" --dry-run 'Title %1' -- --console series-s -- --execute 'literal $HOME'
 mapfile -d '' -t args < "$RECORD"
-[[ ${#args[@]} == 8 && ${args[0]} == "Z:${package//\//\\}\\vodka.exe" && ${args[1]} == run ]]
+[[ ${#args[@]} == 8 && ${args[0]} == "Z:${package//\//\\}\\vodka-continued.exe" && ${args[1]} == run ]]
 [[ ${args[2]} == "Z:${game//\//\\}" && ${args[3]} == --console && ${args[4]} == series-s ]]
 [[ ${args[5]} == -- && ${args[6]} == --execute && ${args[7]} == "literal \$HOME" ]]
 grep -Fxq "$LARP_LINUX_DATA" "$RECORD.env"
@@ -171,7 +186,7 @@ check_prepare() {
     local bin_dir=$1 title_dir=$2 mode=$3
     local -a recorded
     mapfile -d '' -t recorded < "$RECORD"
-    [[ ${#recorded[@]} == 5 && ${recorded[0]} == "Z:${bin_dir//\//\\}\\vodka.exe" ]]
+    [[ ${#recorded[@]} == 5 && ${recorded[0]} == "Z:${bin_dir//\//\\}\\vodka-continued.exe" ]]
     [[ ${recorded[1]} == prepare-shaders && ${recorded[2]} == "Z:${title_dir//\//\\}" ]]
     [[ ${recorded[3]} == --prepare-mode && ${recorded[4]} == "$mode" ]]
 }
@@ -225,7 +240,7 @@ env -u LARP_FSR_PATH bash "$run" "$game"
 grep -Fxq "Z:${package//\//\\}\\fsr" "$RECORD.paths"
 env -u LARP_FSR_PATH bash "$run" --prepare balanced "$game"
 grep -Fxq "Z:${package//\//\\}\\fsr" "$RECORD.paths"
-LARP_FSR_PATH= bash "$run" "$game"
+LARP_FSR_PATH='' bash "$run" "$game"
 [[ -z $(head -n 1 "$RECORD.paths") ]]
 
 # Absolute Linux overrides pass through the same Z: mapping as the game.
@@ -243,7 +258,7 @@ reject 'Invalid game path' bash "$run" "$game"$'\n'
 reject 'newlines' env LARP_LINUX_DATA="$scratch/data"$'\r' bash "$setup"
 reject 'absolute Linux' env LARP_FSR_PATH=relative bash "$run" --print-env "$game"
 mapfile -d '' -t paths < <(bash "$setup" --print-layout)
-[[ ${paths[0]} == "$package/vodka.exe" && ${paths[1]} == "$package/shader-replace" ]]
+[[ ${paths[0]} == "$package/vodka-continued.exe" && ${paths[1]} == "$package/shader-replace" ]]
 env -u LARP_LINUX_DATA -u LARP_LINUX_CACHE -u WINEPREFIX XDG_DATA_HOME=bad XDG_CACHE_HOME=bad \
     bash "$setup" --check > "$scratch/xdg"
 grep -Fxq "Saves: $HOME/.local/share/vodka/data" "$scratch/xdg"
@@ -270,11 +285,11 @@ reject 'outside the checkout' env LARP_LINUX_DATA="$scratch/checkout/saves" bash
 export CARGO_TARGET_DIR="$scratch/custom target"
 bin=$CARGO_TARGET_DIR/x86_64-pc-windows-msvc/release
 mkdir -p "$bin" "$package/target"
-mv "$package/vodka.exe" "$compiler" "$bin/"
+mv "$package/vodka-continued.exe" "$compiler" "$bin/"
 mv "$package/shader-replace" "$package/target/"
 bash "$run" --config
 mapfile -d '' -t args < "$RECORD"
-[[ ${#args[@]} == 2 && ${args[0]} == "Z:${bin//\//\\}\\vodka.exe" && ${args[1]} == config ]]
+[[ ${#args[@]} == 2 && ${args[0]} == "Z:${bin//\//\\}\\vodka-continued.exe" && ${args[1]} == config ]]
 
 export VODKA_RUNNER=wine
 reject 'initialized 64-bit' bash "$setup"
@@ -319,6 +334,7 @@ cat > "$scratch/bin/cargo" <<'STUB'
 set -eu
 [[ $DXC == /* && $RUSTUP_TOOLCHAIN == 1.98.1 ]] || exit 1
 printf '%s\n' "$*" > "$RECORD.cargo"
+printf core > "$CARGO_TARGET_DIR/x86_64-pc-windows-msvc/release/vodka.exe"
 STUB
 chmod +x "$scratch/bin/"{rustup,cargo}
 unset RUSTUP_TOOLCHAIN DXC
@@ -328,4 +344,5 @@ bash "$build" --check-deps
 [[ ! -e $RECORD.cargo ]]
 bash "$build"
 grep -Fxq 'xwin build --locked --release --target x86_64-pc-windows-msvc -p larp' "$RECORD.cargo"
+[[ $(<"$bin/vodka-continued.exe") == core ]]
 echo 'Linux launcher checks passed.'

@@ -43,6 +43,13 @@ pub(crate) struct Options {
     pub automatic: std::collections::BTreeMap<String, PathBuf>,
     /// Only setting identifiers listed below. Missing means inherit.
     pub pins: Values,
+    /// Earlier versions pinned frame generation to Off by themselves, which locked
+    /// the setting. Missing in their files, so that [`Options::unlock`] runs once.
+    #[serde(default = "unset")]
+    pub frame_generation_unlocked: bool,
+}
+fn unset() -> bool {
+    false
 }
 impl Default for Options {
     fn default() -> Self {
@@ -55,7 +62,8 @@ impl Default for Options {
             fsr: Default::default(),
             game_file: Default::default(),
             automatic: Default::default(),
-            pins: Values::from([("frame_generation".into(), "off".into())]),
+            pins: Values::new(),
+            frame_generation_unlocked: true,
         }
     }
 }
@@ -68,6 +76,17 @@ pub(super) const PIN_KEYS: [&str; 5] = [
     "frame_generation",
 ];
 impl Options {
+    /// Take back the pin that nobody chose. Frame generation is off by default without it.
+    pub(crate) fn unlock(&mut self) -> bool {
+        let changed = !self.frame_generation_unlocked;
+        if !self.frame_generation_unlocked
+            && self.pins.get("frame_generation").is_some_and(|v| v == "off")
+        {
+            self.pins.remove("frame_generation");
+        }
+        self.frame_generation_unlocked = true;
+        changed
+    }
     pub(crate) fn overrides(&self) -> Result<Vec<(&'static str, String)>> {
         self.pins
             .iter()
@@ -155,8 +174,18 @@ impl LaunchContext {
         install.validate(&c.paths.larp_exe)?;
         c.paths.larp_exe = install.core.clone();
         c.paths.shader_replace = install.shaders.clone();
-        // Do not inherit entitlement flags from a different launcher session.
-        env.0.remove(OsStr::new("LARP_OWNED"));
+        // Preflight and launch both start from this snapshot. Let the shared
+        // launch plan select compatible NGX hooks from the current settings.
+        for key in [
+            "LARP_OWNED",
+            "LARP_MFG_UNLOCKER",
+            "LARP_DLSS_INT8_FG",
+            "LARP_DLSS_INT8",
+            "LARP_DLSS_PRESET",
+            "LARP_RR_PRESET",
+        ] {
+            env.0.remove(OsStr::new(key));
+        }
         let game = env.selected_game(c)?;
         c.paths.game_dir = game.parent().unwrap().to_owned();
         if game.file_name() != Some(OsStr::new(crate::config::GAME_EXE)) {
@@ -293,5 +322,86 @@ impl LaunchContext {
     }
     pub(crate) fn mouse_override(&self) -> Option<std::ffi::OsString> {
         self.env.0.get(OsStr::new("LARP_MOUSE_RAW_THREAD")).cloned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn launch_discards_stale_hooks_but_keeps_streamline_and_frame_settings() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let mut config = Config::default();
+        config.paths.game_dir = root.join("game");
+        std::fs::create_dir(&config.paths.game_dir).unwrap();
+        std::fs::write(config.paths.game_dir.join(crate::config::GAME_EXE), b"").unwrap();
+        let install = Install {
+            scripts: root.join("linux"),
+            core: root.join("vodka-continued.exe"),
+            shaders: root.join("shader-replace"),
+        };
+        let env = Environment(
+            [
+                ("HOME".into(), root.as_os_str().to_owned()),
+                ("LARP_MFG_UNLOCKER".into(), "/old/unlocker.dll".into()),
+                ("LARP_DLSS_INT8_FG".into(), "1".into()),
+                ("LARP_DLSS_INT8".into(), "m-int8".into()),
+                ("LARP_DLSS_PRESET".into(), "L".into()),
+                ("LARP_RR_PRESET".into(), "D".into()),
+                ("LARP_STREAMLINE_DIR".into(), "/custom/streamline".into()),
+                ("LARP_FRAME_GENERATOR".into(), "dlss".into()),
+                ("LARP_FRAME_GENERATION".into(), "3x".into()),
+                ("LARP_XESS_FG".into(), "2".into()),
+            ]
+            .into(),
+        );
+        config.linux.pins.insert("frame_generation".into(), "off".into());
+        let ctx = LaunchContext::resolve(&mut config, env, install).unwrap();
+        assert_eq!(
+            ctx.inherited("LARP_STREAMLINE_DIR"),
+            Some(OsStr::new("/custom/streamline"))
+        );
+        assert_eq!(
+            ctx.inherited("LARP_FRAME_GENERATOR"),
+            Some(OsStr::new("dlss"))
+        );
+        // A Linux pin takes precedence over an inherited multiplier.
+        assert_eq!(
+            ctx.inherited("LARP_FRAME_GENERATION"),
+            Some(OsStr::new("off"))
+        );
+        // The launch plan reads this one to keep the DLSS hooks out.
+        assert_eq!(ctx.inherited("LARP_XESS_FG"), Some(OsStr::new("2")));
+        for kind in [Kind::Play, Kind::Shaders] {
+            let child = ctx.command(kind);
+            for key in ["LARP_MFG_UNLOCKER", "LARP_DLSS_INT8_FG", "LARP_DLSS_INT8", "LARP_DLSS_PRESET", "LARP_RR_PRESET"] {
+                assert!(ctx.inherited(key).is_none(), "{key}");
+                assert!(
+                    !child.get_envs().any(|(k, v)| k == key && v.is_some()),
+                    "{key}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn frame_generation_is_not_locked_unless_the_player_locks_it() {
+        assert!(Options::default().pins.is_empty());
+        let read = |text: &str| {
+            let mut options: Options = serde_json::from_str(text).unwrap();
+            options.unlock();
+            options
+        };
+        // Written by an earlier version on its own.
+        let old = read(r#"{"runner":"wine","pins":{"frame_generation":"off","frame_rate":"60"}}"#);
+        assert_eq!(old.pins, Values::from([("frame_rate".into(), "60".into())]));
+        // Chosen since, or another value: kept.
+        let chosen = r#"{"pins":{"frame_generation":"off"},"frameGenerationUnlocked":true}"#;
+        assert_eq!(read(chosen).pins.len(), 1);
+        assert_eq!(read(r#"{"pins":{"frame_generation":"2x"}}"#).pins.len(), 1);
+        let saved = serde_json::to_string(&old).unwrap();
+        assert!(saved.contains(r#""frameGenerationUnlocked":true"#));
     }
 }

@@ -12,7 +12,7 @@ ID = "aaaaaaaaaaaa-20261216112233"
 SHADOW = "191ecaed66eea3b1.compute.dxil"
 
 def pack(dist):
-    root = dist / "vodka-win64"
+    root = dist / "vodka-continued-win64"
     with zipfile.ZipFile(dist / ZIP, "w") as archive:
         for file in proof.tree(root):
             archive.write(file, file.relative_to(root).as_posix())
@@ -21,7 +21,7 @@ def pack(dist):
     return dist / ZIP
 
 def distribution(dist):
-    root = dist / "vodka-win64"
+    root = dist / "vodka-continued-win64"
     dist.mkdir()
     f.package(root)
     for name in STATIC:
@@ -77,14 +77,14 @@ class Release(Offline):
         for call in suite.call_args_list:
             name, _, _, env, _ = call.args
             if name == "v072_cache_compat":
-                self.assertEqual(env[key], str(self.root / "vodka-win64/shader-replace"))
+                self.assertEqual(env[key], str(self.root / "vodka-continued-win64/shader-replace"))
             else:
                 self.assertNotIn(key, env)
 
     def test_release_failures_name_check(self):
         dist = self.root / "dist"
         archive = distribution(dist)
-        tree = dist / "vodka-win64"
+        tree = dist / "vodka-continued-win64"
         for name in ("README.md", "CHANGELOG.md", "LICENSE"):
             shutil.copyfile(REPO / name, tree / name)
         pack(dist)
@@ -105,7 +105,7 @@ class Release(Offline):
         prep = recording(1, "prepare")
         prime = recording(2, "prime")
         pair = dict(prime=prime, restart=prime)
-        payload = dict(package=pkg, zip=ref(archive), setup=placeholder, checksums=ref(dist / "SHA256SUMS.txt"),
+        payload = dict(package=pkg, profileLock=f.profile(), zip=ref(archive), setup=placeholder, checksums=ref(dist / "SHA256SUMS.txt"),
                        build=placeholder, prepare=prep, restarts=[pair], prologue=placeholder,
                        comparisons=[placeholder, placeholder], reviews=[placeholder])
         evidence, out = self.root / "input.json", self.root / "release.json"
@@ -118,7 +118,7 @@ class Release(Offline):
             self.assertEqual((code, doc["exitCode"], doc["verdict"]), (2, 2, "INVALID"))
             self.assertEqual(doc["reasons"], ["release/" + check], doc["checks"])
             self.assertEqual(doc["checks"][-1]["id"], check)
-        for file in (archive, tree / "vodka.exe", tree / "shader-replace/nvidia-od" / SHADOW):
+        for file in (archive, tree / "vodka-continued.exe", tree / "shader-replace/nvidia-od" / SHADOW):
             original = file.read_bytes()
             file.write_bytes(original + b"x")
             rejected(CASES["REBUILD"]["reason"])
@@ -147,14 +147,14 @@ class Release(Offline):
         dist = self.root / "dist"
         archive = distribution(dist)
         inc = dist / "delete.nsh"
-        inc.write_text('Delete "$INSTDIR\\vodka.exe"\n')
+        inc.write_text('Delete "$INSTDIR\\vodka-continued.exe"\n')
         icon = REPO / "launcher/src-tauri/icons/icon.ico"
-        native([nsis, "/V2", "/DVERSION=0.7.8", f"/DPAYLOAD={dist / 'vodka-win64'}",
+        native([nsis, "/V2", "/DVERSION=0.7.8", f"/DPAYLOAD={dist / 'vodka-continued-win64'}",
                 f"/DICON={icon}", f"/DOUTFILE={dist / SETUP}", f"/DUNINSTALL_FILES={inc}",
                 SCRIPTS / "vodka-setup.nsi"], cwd=dist)
         pack(dist)
         installer(dist, inspect_package(archive, f.REV, "0.7.8", True))
-        (dist / "vodka-win64/LICENSE").write_text("rebuilt")
+        (dist / "vodka-continued-win64/LICENSE").write_text("rebuilt")
         pack(dist)
         with self.assertRaises(ValueError):
             installer(dist, inspect_package(archive, f.REV, "0.7.8", True))
@@ -232,7 +232,7 @@ class Release(Offline):
         def inspect():
             return inspect_package(path, f.REV, "0.7.8", True)
         original = inspect()
-        folder = dist / "vodka-win64"
+        folder = dist / "vodka-continued-win64"
         sumsfile = dist / "SHA256SUMS.txt"
         correct = sumsfile.read_bytes()
         for bad in [correct + correct, correct.splitlines()[0], correct + b"extra\n", b"0"*64 + correct[64:]]:
@@ -344,5 +344,7 @@ unittest.main(argv=["release-check"], verbosity=2)
 '@
 
 if ($MyInvocation.InvocationName -ne '.') {
+    & powershell.exe -NoProfile -File "$PSScriptRoot\collect-release-evidence.ps1"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Invoke-Proof $releaseAdapter ($fixtureAdapter + [Environment]::NewLine + $releaseTests)
 }

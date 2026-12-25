@@ -17,6 +17,7 @@ pub mod native;
 pub mod resource;
 pub mod spill;
 pub mod structure;
+pub mod wide_tiles;
 
 pub use dxbc::{Container, FourCC, Part};
 pub use dxil::{DxilProgram, ShaderKind, XboxExtras};
@@ -78,6 +79,8 @@ pub fn sources() -> &'static [&'static str] {
         include_str!("emit/bitcode/opt.rs"),
         include_str!("emit/bitcode/opt/amd_branches.rs"),
         include_str!("emit/bitcode/opt/guarded.rs"),
+        include_str!("emit/bitcode/opt/values.rs"),
+        include_str!("emit/bitcode/opt/values/audit.rs"),
         // A single-wave compute group with a divergent loop barrier can need
         // lane pairs even without an entry in the rules by hash.
         include_str!("emit/bitcode/pairs.rs"),
@@ -117,6 +120,7 @@ pub fn sources() -> &'static [&'static str] {
         include_str!("resource.rs"),
         include_str!("spill.rs"),
         include_str!("structure.rs"),
+        include_str!("wide_tiles.rs"),
     ]
 }
 
@@ -245,6 +249,9 @@ mod sources_completeness_tests {
             if rel.starts_with("emit/by_hash/")
                 || rel == "emit/sites/table.rs"
                 || rel.ends_with("_tests.rs")
+                // rr-raw:begin
+                || rel.ends_with("/rr_raw.rs")
+                // rr-raw:end
                 || rel.ends_with("/tests.rs")
             {
                 continue;

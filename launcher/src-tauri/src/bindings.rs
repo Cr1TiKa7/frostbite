@@ -37,10 +37,14 @@ pub const ACTION_KEYS: &[&str] = &[
     "SwitchShoulder",
     "Dive",
     "VehicleAim",
+    "Nitro",
     "Horn",
     "Handbrake",
     "AircraftYawLeft",
     "AircraftYawRight",
+    "AircraftRollLeft",
+    "AircraftRollRight",
+    "AircraftFire",
     "AircraftPitchForward",
     "AircraftPitchBack",
     "AircraftGear",
@@ -59,10 +63,12 @@ pub const SINGLE_KEY_ACTIONS: &[&str] = &[
     "SwitchShoulder",
     "Dive",
     "VehicleAim",
+    "Nitro",
     "Horn",
     "Handbrake",
     "AircraftYawLeft",
     "AircraftYawRight",
+    "AircraftFire",
     "AircraftGear",
     "RightStickMouse",
 ];
@@ -75,10 +81,14 @@ const BACKFILL_ACTIONS: &[&str] = &[
     "SwitchShoulder",
     "Dive",
     "VehicleAim",
+    "Nitro",
     "Horn",
     "Handbrake",
     "AircraftYawLeft",
     "AircraftYawRight",
+    "AircraftRollLeft",
+    "AircraftRollRight",
+    "AircraftFire",
     "AircraftPitchForward",
     "AircraftPitchBack",
     "AircraftGear",
@@ -104,7 +114,6 @@ pub struct BindingsPayload {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Bindings {
-    /// The Keybinds tab has no master switch. Preserve the user's INI setting.
     pub enabled: bool,
     pub sensitivity: f32,
     pub native_aim: bool,
@@ -114,7 +123,11 @@ pub struct Bindings {
     pub prompts: String,
     pub keyboard_driving: bool,
     pub vehicle_auto_center: String,
+    /// `GasRiseMs`: milliseconds for held keyboard gas to reach full throttle (0 = off).
+    pub gas_rise_ms: u16,
     pub native_actions: bool,
+    pub aircraft_bumper_yaw: bool,
+    pub aircraft_tenkeyless: bool,
     pub auto_pad_layout: bool,
     pub wheel_weapon_switch: bool,
     pub sprint_mode: String,
@@ -153,10 +166,14 @@ impl Default for Bindings {
             ("SwitchShoulder", &["X"][..]),
             ("Dive", &["Ctrl"][..]),
             ("VehicleAim", &["Mouse2"][..]),
+            ("Nitro", &[][..]),
             ("Horn", &["N"][..]),
             ("Handbrake", &["Space"][..]),
             ("AircraftYawLeft", &["Q"][..]),
             ("AircraftYawRight", &["E"][..]),
+            ("AircraftRollLeft", &[][..]),
+            ("AircraftRollRight", &[][..]),
+            ("AircraftFire", &[][..]),
             ("AircraftPitchForward", &["Shift"][..]),
             ("AircraftPitchBack", &["Ctrl"][..]),
             ("AircraftGear", &["G"][..]),
@@ -182,7 +199,10 @@ impl Default for Bindings {
             prompts: "auto".to_owned(),
             keyboard_driving: true,
             vehicle_auto_center: "auto".to_owned(),
+            gas_rise_ms: 0,
             native_actions: true,
+            aircraft_bumper_yaw: false,
+            aircraft_tenkeyless: false,
             auto_pad_layout: true,
             wheel_weapon_switch: true,
             sprint_mode: "tap".to_owned(),
@@ -296,6 +316,9 @@ fn normalize_prompts(input: &str) -> Option<&'static str> {
     }
 }
 
+/// The longest gas rise or fall the game accepts.
+const MAX_GAS_RAMP_MS: u16 = 5000;
+
 fn normalize_auto_center(input: &str) -> Option<&'static str> {
     match input.trim().to_ascii_lowercase().as_str() {
         "auto" | "delay" | "pc" => Some("auto"),
@@ -313,6 +336,12 @@ pub fn normalize_key(token: &str) -> Result<String> {
         return Ok(upper);
     }
     if let Some(hex) = upper.strip_prefix("0X") {
+        // `from_str_radix` takes a leading sign, so `0x+41` would read as 0x41.
+        // The runtime refuses it, so refuse it here too.
+        ensure!(
+            hex.bytes().all(|b| b.is_ascii_hexdigit()),
+            "Invalid hex virtual key code: {trimmed}"
+        );
         let code = u8::from_str_radix(hex, 16)
             .with_context(|| format!("Invalid hex virtual key code: {trimmed}"))?;
         ensure!(
@@ -406,6 +435,8 @@ const ACTION_ALIASES: &[(&str, &str)] = &[
     ("YawRight", "AircraftYawRight"),
     ("aircraft_gear", "AircraftGear"),
     ("LandingGear", "AircraftGear"),
+    ("AircraftPitchDown", "AircraftPitchForward"),
+    ("AircraftPitchUp", "AircraftPitchBack"),
     ("right_stick_mouse", "RightStickMouse"),
 ];
 
@@ -450,6 +481,7 @@ fn stock_key_name(key: &str) -> String {
         "0x28" => "Down",
         _ => {
             if let Some(hex) = key.strip_prefix("0x")
+                && hex.bytes().all(|b| b.is_ascii_hexdigit())
                 && let Ok(vk @ b'A'..=b'Z') = u8::from_str_radix(hex, 16)
             {
                 return char::from(vk).to_string();
@@ -472,7 +504,10 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
         prompts: defaults.prompts.clone(),
         keyboard_driving: defaults.keyboard_driving,
         vehicle_auto_center: defaults.vehicle_auto_center.clone(),
+        gas_rise_ms: defaults.gas_rise_ms,
         native_actions: defaults.native_actions,
+        aircraft_bumper_yaw: defaults.aircraft_bumper_yaw,
+        aircraft_tenkeyless: defaults.aircraft_tenkeyless,
         auto_pad_layout: defaults.auto_pad_layout,
         wheel_weapon_switch: defaults.wheel_weapon_switch,
         sprint_mode: "tap".to_owned(),
@@ -556,6 +591,20 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
                 .to_owned();
             continue;
         }
+        let rise = key.eq_ignore_ascii_case("GasRiseMs") || key.eq_ignore_ascii_case("gas_rise_ms");
+        let fall = key.eq_ignore_ascii_case("GasFallMs") || key.eq_ignore_ascii_case("gas_fall_ms");
+        if rise || fall {
+            let ms = val.parse::<u16>().ok()
+                .filter(|ms| *ms <= MAX_GAS_RAMP_MS)
+                .with_context(|| format!("bindings.ini line {line_no}: invalid {key}"))?;
+            if rise {
+                b.gas_rise_ms = ms;
+            } else {
+                // INI-only. Preserve the exact spelling, value and comment on unrelated edits.
+                keep(raw_line);
+            }
+            continue;
+        }
         if key.eq_ignore_ascii_case("AutoPadLayout") || key.eq_ignore_ascii_case("auto_pad_layout") {
             explicit_layout = true;
             b.auto_pad_layout = parse_flag(val)
@@ -565,6 +614,16 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
         if key.eq_ignore_ascii_case("NativeActions") || key.eq_ignore_ascii_case("native_actions") {
             b.native_actions = parse_flag(val)
                 .with_context(|| format!("bindings.ini line {line_no}: invalid NativeActions"))?;
+            continue;
+        }
+        if key.eq_ignore_ascii_case("AircraftBumperYaw") {
+            b.aircraft_bumper_yaw = parse_flag(val)
+                .with_context(|| format!("bindings.ini line {line_no}: invalid AircraftBumperYaw"))?;
+            continue;
+        }
+        if key.eq_ignore_ascii_case("AircraftTenkeyless") {
+            b.aircraft_tenkeyless = parse_flag(val)
+                .with_context(|| format!("bindings.ini line {line_no}: invalid AircraftTenkeyless"))?;
             continue;
         }
         if key.eq_ignore_ascii_case("WheelWeaponSwitch") || key.eq_ignore_ascii_case("wheel_weapon_switch") {
@@ -621,10 +680,13 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
     // an older bindings.ini that never specified them.
     // Existing files can already use N for a different action. Keep that
     // key and serialize Horn = none instead of masking it on the next save.
-    let horn_key_taken = b.keys.values().flatten().any(|key| key == "N" || key == "0x4E");
+    let active = |action: &str| b.aircraft_bumper_yaw
+        || !matches!(action, "AircraftRollLeft" | "AircraftRollRight" | "AircraftFire");
+    let mut active_keys = b.keys.iter().filter(|(action, _)| active(action)).flat_map(|(_, keys)| keys);
+    let horn_key_taken = active_keys.clone().any(|key| key == "N" || key == "0x4E");
     // The game reads a missing Focus line as CapsLock alone. Never add the
     // default file's Mouse4 to Focus when the file gives it to another action.
-    let focus_mouse_taken = b.keys.values().flatten().any(|key| key == "Mouse4" || key == "0x05");
+    let focus_mouse_taken = active_keys.any(|key| key == "Mouse4" || key == "0x05");
     let pitch_explicit = seen_actions.contains("AircraftPitchForward") || seen_actions.contains("AircraftPitchBack");
     for &action in BACKFILL_ACTIONS {
         if pitch_explicit && matches!(action, "AircraftPitchForward" | "AircraftPitchBack") {
@@ -647,6 +709,9 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
     // an implicit choice. A missing Focus line is CapsLock alone in game.
     if !explicit_layout && !seen_actions.is_empty() {
         b.auto_pad_layout = seen_actions.contains("Focus") && defaults.keys.iter().all(|(action, stock)| {
+            if !active(action) {
+                return true;
+            }
             let mut effective = Vec::new();
             for key in &b.keys[action] {
                 let key = stock_key_name(key);
@@ -681,6 +746,7 @@ pub fn validate_and_normalize(mut b: Bindings) -> Result<Bindings> {
     b.vehicle_auto_center = normalize_auto_center(&b.vehicle_auto_center)
         .context("Vehicle auto-center must be auto, off, or on")?
         .to_owned();
+    ensure!(b.gas_rise_ms <= MAX_GAS_RAMP_MS, "Gas ramp must be 0 to {MAX_GAS_RAMP_MS} ms");
 
     let mut normalized_keys: BTreeMap<String, Vec<String>> = ACTION_KEYS
         .iter()
@@ -716,7 +782,7 @@ pub fn validate_and_normalize(mut b: Bindings) -> Result<Bindings> {
 
 pub fn format_ini(b: &Bindings) -> String {
     let mut out = String::new();
-    out.push_str("# Edit while the game is closed, or live via F10 -> Controls.\n");
+    out.push_str("# Edit while the game is closed, or live via Settings -> Key bindings.\n");
     out.push_str("# Multiple keys for one button are separated by commas. Mouse1 = left, Mouse2 = right.\n");
     out.push_str(&format!(
         "# These actions accept only one key each: {}\n",
@@ -724,7 +790,7 @@ pub fn format_ini(b: &Bindings) -> String {
     ));
     out.push_str("# A-Z, 0-9, named keys (CapsLock, Shift, Ctrl, Alt, Mouse1..5, WheelUp/WheelDown, F1..F12,\n");
     out.push_str("# Num0..Num9, Arrows), or Windows virtual key codes such as 0xA2.\n");
-    out.push_str("# Live hotkeys: F5 = on-foot mode, F6 = cursor lock, F7 = first-person, F8 = auto-center, [/] = AimSensitivity\n");
+    out.push_str("# Live hotkeys: F5 = on-foot mode, F6 = cursor lock, F8 = auto-center, [/] = AimSensitivity\n");
     out.push_str("# Enabled = 0 disables VODKA's mouse and keyboard input.\n");
     out.push_str(&format!("Enabled = {}\n", u8::from(b.enabled)));
     out.push_str(&format!("Sensitivity = {}\n", b.sensitivity));
@@ -735,7 +801,14 @@ pub fn format_ini(b: &Bindings) -> String {
     out.push_str(&format!("Prompts = {}\n", b.prompts));
     out.push_str(&format!("KeyboardDriving = {}\n", u8::from(b.keyboard_driving)));
     out.push_str(&format!("VehicleAutoCenter = {}\n", b.vehicle_auto_center));
+    out.push_str(&format!("GasRiseMs = {}\n", b.gas_rise_ms));
     out.push_str(&format!("NativeActions = {}\n", u8::from(b.native_actions)));
+    if b.aircraft_bumper_yaw {
+        out.push_str("AircraftBumperYaw = 1\n");
+    }
+    if b.aircraft_tenkeyless {
+        out.push_str("AircraftTenkeyless = 1\n");
+    }
     out.push_str(&format!("AutoPadLayout = {}\n", u8::from(b.auto_pad_layout)));
     out.push_str(&format!("WheelWeaponSwitch = {}\n", u8::from(b.wheel_weapon_switch)));
 
@@ -755,10 +828,14 @@ pub fn format_ini(b: &Bindings) -> String {
         "SwitchShoulder",
         "Dive",
         "VehicleAim",
+        "Nitro",
         "Horn",
         "Handbrake",
         "AircraftYawLeft",
         "AircraftYawRight",
+        "AircraftRollLeft",
+        "AircraftRollRight",
+        "AircraftFire",
         "AircraftPitchForward",
         "AircraftPitchBack",
         "AircraftGear",
@@ -800,16 +877,16 @@ pub fn format_ini(b: &Bindings) -> String {
     out
 }
 
-fn read(path: &Path) -> Result<Option<String>> {
-    match fs::read_to_string(path) {
+fn read(path: &Path) -> Result<Option<Vec<u8>>> {
+    match fs::read(path) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error).with_context(|| format!("Reading {}", path.display())),
     }
 }
 
-fn digest(text: &str) -> String {
-    format!("{:x}", Sha256::digest(text.as_bytes()))
+fn digest(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 pub fn load(path: &Path) -> Result<BindingsPayload> {
@@ -820,11 +897,52 @@ pub fn load(path: &Path) -> Result<BindingsPayload> {
     };
     // A malformed file must still have a revision so Reset can repair it
     // without overwriting any subsequent edits.
-    let parsed = original.as_deref().map(parse).transpose();
+    let parsed = original.as_deref().map(|bytes| parse(std::str::from_utf8(bytes)?)).transpose();
     Ok(match parsed {
         Ok(bindings) => BindingsPayload { source, bindings: Some(bindings.unwrap_or_default()), error: None },
         Err(error) => BindingsPayload { source, bindings: None, error: Some(format!("{error:#}")) },
     })
+}
+
+fn matches_shortcut(name: &str, vk: u8, key: &str) -> bool {
+    key.eq_ignore_ascii_case(name) || key.strip_prefix("0x").is_some_and(|hex| u8::from_str_radix(hex, 16) == Ok(vk))
+}
+
+pub fn check_assigned_keys(path: &Path, changes: &settings::Values) -> Result<()> {
+    let Some(bindings) = load(path)?.bindings else { return Ok(()) };
+    for def in settings::SETTINGS {
+        let Some(value) = changes.get(def.key) else { continue };
+        if !matches!(def.key, "menu_key" | "panel_key" | "first_person_key") { continue }
+        let name = value.as_str();
+        if matches!(name, settings::DEFAULT | "off" | "f10") { continue }
+        if let Some(index) = def.choice_index(name) {
+            let vk = def.choices[index].value as u8;
+            ensure!(!bindings.keys.values().flatten().any(|k| matches_shortcut(name, vk, k)),
+                "That key is already in use.");
+        }
+    }
+    Ok(())
+}
+
+/// Reject newly assigned shortcut collisions while allowing unrelated edits
+/// to an older file that already contains a shadowed binding.
+pub fn check_shortcuts(path: &Path, data_dir: &Path, next: &Bindings) -> Result<()> {
+    let values = settings::load(data_dir)?;
+    let original = load(path)?.bindings.unwrap_or_default();
+    for def in settings::SETTINGS {
+        let Some(default) = def.target.layer_default() else { continue };
+        if !matches!(def.key, "menu_key" | "panel_key" | "first_person_key") { continue }
+        let name = values.get(def.key).map_or(default, String::as_str);
+        if name == "off" { continue }
+        let code = def.choices[def.choice_index(name).unwrap()].value as u8;
+        let matches = |key: &String| matches_shortcut(name, code, key);
+        for (action, keys) in &next.keys {
+            if keys.iter().any(matches) && !original.keys.get(action).is_some_and(|old| old.iter().any(matches)) {
+                bail!("That key is already in use.");
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Only accept the exact bytes loaded in the editor. A missing source can
@@ -837,23 +955,56 @@ pub fn edit(path: &Path, expected: &Source, bindings: Option<Bindings>) -> Resul
     // arbitrary INI lines as writable fields in the frontend payload.
     let mut extras = String::new();
     let clean = if let Some(bindings) = bindings {
-        let mut clean = validate_and_normalize(bindings)?;
         if !original.is_empty() {
-            clean.enabled = parse_with_extras(original, |line| {
+            let text = std::str::from_utf8(original)?;
+            let mut current = parse_with_extras(text, |line| {
                 extras.push_str(line);
                 extras.push('\n');
-            })?.enabled;
+            })?;
+            // A switch-only edit must leave custom maps and comments intact.
+            // Reparse because a file with no actions recovers defaults when enabled.
+            if current.enabled != bindings.enabled {
+                current.enabled = bindings.enabled;
+                let ini = set_enabled(text, bindings.enabled);
+                let updated = parse(&ini)?;
+                // A queued second toggle may already carry the restored defaults.
+                if current == bindings || updated == bindings {
+                    return persist_ini(path, updated, &ini, expected.digest.as_deref());
+                }
+            }
         }
-        clean
+        validate_and_normalize(bindings)?
     } else {
         // Reset keeps the on-disk switch even if other settings do not parse.
         let mut defaults = Bindings::default();
-        if let Some(enabled) = scan_enabled(original) {
+        if let Some(enabled) = scan_enabled(&String::from_utf8_lossy(original)) {
             defaults.enabled = enabled;
         }
         defaults
     };
     write_bindings(path, clean, &extras, expected.digest.as_deref())
+}
+
+fn set_enabled(text: &str, enabled: bool) -> String {
+    let setting = format!("Enabled = {}", u8::from(enabled));
+    let body = text.trim_start_matches('\u{FEFF}');
+    let (bom, _) = text.split_at(text.len() - body.len());
+    let mut out = String::from(bom);
+    let mut found = false;
+    for line in body.split_inclusive('\n') {
+        let entry = line.split('#').next().unwrap_or("").trim();
+        if entry.split_once('=').is_some_and(|(key, _)| key.trim().eq_ignore_ascii_case("Enabled")) {
+            out.push_str(&line.replacen(entry, &setting, 1));
+            found = true;
+        } else {
+            out.push_str(line);
+        }
+    }
+    if !found {
+        let newline = if body.contains("\r\n") { "\r\n" } else { "\n" };
+        out.insert_str(bom.len(), &format!("{setting}{newline}"));
+    }
+    out
 }
 
 pub fn create_defaults(path: &Path) -> Result<()> {
@@ -863,6 +1014,10 @@ pub fn create_defaults(path: &Path) -> Result<()> {
 fn write_bindings(path: &Path, clean: Bindings, extras: &str, expected: Option<&str>) -> Result<BindingsPayload> {
     let mut ini = format_ini(&clean);
     ini.push_str(extras);
+    persist_ini(path, clean, &ini, expected)
+}
+
+fn persist_ini(path: &Path, clean: Bindings, ini: &str, expected: Option<&str>) -> Result<BindingsPayload> {
     let staged = settings::stage_write(path, ini.as_bytes())?;
     if let Some(expected) = expected {
         // F10 writes from another process, outside the launcher's settings lock.
@@ -875,7 +1030,7 @@ fn write_bindings(path: &Path, clean: Bindings, extras: &str, expected: Option<&
         return Err(error).with_context(|| format!("Creating {}", path.display()));
     }
     Ok(BindingsPayload {
-        source: Source { path: path.to_owned(), digest: Some(digest(&ini)) },
+        source: Source { path: path.to_owned(), digest: Some(digest(ini.as_bytes())) },
         bindings: Some(clean),
         error: None,
     })
@@ -907,12 +1062,54 @@ mod tests {
     }
 
     #[test]
+    fn shortcuts_check_named_and_hex_actions_both_ways() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bindings.ini");
+        fs::write(&path, "MoveUp = 0x70\n").unwrap();
+        let changes = settings::Values::from([("menu_key".into(), "f1".into())]);
+        assert!(check_assigned_keys(&path, &changes).is_err());
+        settings::save(dir.path(), &changes).unwrap();
+        let mut next = Bindings::default();
+        next.keys.insert("MoveDown".into(), vec!["F1".into()]);
+        assert!(check_shortcuts(&path, dir.path(), &next).is_err());
+    }
+
+    #[test]
+    fn display_reset_restores_shortcuts_even_when_actions_use_the_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bindings.ini");
+        fs::write(&path, "MoveUp = F9\nMoveDown = 0x76\n").unwrap();
+        let mut changes = settings::Values::from([
+            ("panel_key".into(), "f9".into()),
+            ("first_person_key".into(), "f7".into()),
+            ("frame_rate".into(), "default".into()),
+        ]);
+        assert!(check_assigned_keys(&path, &changes).is_err());
+        changes.values_mut().for_each(|v| *v = settings::DEFAULT.into());
+        check_assigned_keys(&path, &changes).unwrap();
+    }
+
+    #[test]
+    fn invalid_utf8_can_be_reset_only_if_the_same_bytes_are_still_present() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("bindings.ini");
+        fs::write(&path, b"Enabled = 0\n# \xff").unwrap();
+        let broken = load(&path).unwrap();
+        assert!(broken.bindings.is_none() && broken.error.is_some());
+        fs::write(&path, b"Enabled = 0\n# \xfe").unwrap();
+        assert_eq!(edit(&path, &broken.source, None).unwrap_err().to_string(), CHANGED);
+        assert!(!reset(&path).unwrap().bindings.unwrap().enabled);
+        assert!(load(&path).unwrap().error.is_none());
+    }
+
+    #[test]
     fn default_bindings_roundtrip_and_preserve_rockstar_pc_defaults() {
         let def = Bindings::default();
         let text = format_ini(&def);
         assert!(text.contains("Prompts = auto"));
         assert!(text.contains("KeyboardDriving = 1"));
         assert!(text.contains("VehicleAutoCenter = auto"));
+        assert!(text.contains("GasRiseMs = 0"));
         assert!(text.contains("NativeActions = 1"));
         assert!(text.contains("AutoPadLayout = 1"));
         assert!(text.contains("WheelWeaponSwitch = 1"));
@@ -963,6 +1160,9 @@ mod tests {
         let stock = legacy.replace("Shift, Enter", "0x10, Return").replace("Ctrl", "Control")
             .replace("MoveUp = W", "MoveUp = 0x57").replace("0.135", "0.2");
         assert!(parse(&stock).unwrap().auto_pad_layout);
+        let dormant = parse(&format!("{stock}\nAircraftRollLeft = N\nAircraftRollRight = U\nAircraftFire = O")).unwrap();
+        assert!(dormant.auto_pad_layout);
+        assert_eq!(dormant.keys["Horn"], ["N"]);
         assert!(!parse(&format!("{stock}\nAutoPadLayout = 0")).unwrap().auto_pad_layout);
         for custom in [
             legacy.replace("B = R, Backspace", "B = C, Backspace"),
@@ -975,6 +1175,49 @@ mod tests {
             assert!(!parse(&format!("{custom}\nAutoPadLayout = 0")).unwrap().auto_pad_layout);
             assert!(parse(&format!("{custom}\nauto_pad_layout = 1")).unwrap().auto_pad_layout);
         }
+    }
+
+    #[test]
+    fn toggling_enabled_creates_the_file_and_round_trips_both_states() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bindings.ini");
+        for enabled in [false, true, false] {
+            let loaded = load(&path).unwrap();
+            let mut bindings = loaded.bindings.unwrap();
+            assert_ne!(bindings.enabled, enabled);
+            bindings.enabled = enabled;
+            let saved = edit(&path, &loaded.source, Some(bindings.clone())).unwrap();
+            let ini = fs::read_to_string(&path).unwrap();
+            assert!(ini.lines().any(|line| line == format!("Enabled = {}", u8::from(enabled))));
+            assert_eq!(saved.bindings, Some(bindings));
+            assert_eq!(load(&path).unwrap().bindings, saved.bindings);
+        }
+    }
+
+    #[test]
+    fn toggling_enabled_preserves_custom_ini_and_recovers_actionless_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bindings.ini");
+        let body = "# Enabled = 1\r\nA = Enter # custom\r\n[Plugin]\r\nCustom = 42";
+        let bom = "\u{FEFF}";
+        fs::write(&path, format!("{bom}{body}")).unwrap();
+        let mut bindings = load(&path).unwrap().bindings.unwrap();
+        bindings.enabled = false;
+        save(&path, bindings).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), format!("{bom}Enabled = 0\r\n{body}"));
+
+        fs::write(&path, format!("{bom}enabled=off # keep\r\n  ENABLED = 0")).unwrap();
+        let mut bindings = load(&path).unwrap().bindings.unwrap();
+        bindings.enabled = true;
+        let saved = save(&path, bindings.clone()).unwrap().bindings.unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), format!("{bom}Enabled = 1 # keep\r\n  Enabled = 1"));
+        assert_eq!(saved.keys, Bindings::default().keys);
+        assert_eq!(load(&path).unwrap().bindings.unwrap(), saved);
+
+        // Toggling again before the first reply arrives sends the original map.
+        bindings.enabled = false;
+        save(&path, bindings).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), format!("{bom}Enabled = 0 # keep\r\n  Enabled = 0"));
     }
 
     #[test]
@@ -1057,10 +1300,119 @@ mod tests {
         assert_eq!(custom.keys["AircraftGear"], ["Mouse5"]);
         let saved = format_ini(&validate_and_normalize(custom.clone()).unwrap());
         assert_eq!(parse(&saved).unwrap(), custom);
+        let aliases = parse("AircraftPitchDown = Num8\nAircraftPitchUp = none").unwrap();
+        assert_eq!(aliases.keys["AircraftPitchForward"], ["Num8"]);
+        assert!(aliases.keys["AircraftPitchBack"].is_empty());
         let partial = parse("AircraftPitchForward = Num8\nAircraftGear = none").unwrap();
         assert!(partial.keys["AircraftPitchBack"].is_empty());
         assert!(partial.keys["AircraftGear"].is_empty());
         assert_eq!(parse(&format_ini(&partial)).unwrap(), partial);
+    }
+
+    #[test]
+    fn aircraft_bumper_yaw_roundtrips_and_defaults_to_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bindings.ini");
+        assert!(!load(&path).unwrap().bindings.unwrap().aircraft_bumper_yaw);
+        fs::write(&path, "MoveLeft = A\nAircraftYawLeft = Q\n").unwrap();
+        let BindingsPayload { source, bindings, .. } = load(&path).unwrap();
+        let b = bindings.unwrap();
+        assert!(!b.aircraft_bumper_yaw);
+        edit(&path, &source, Some(b)).unwrap();
+        assert!(!fs::read_to_string(&path).unwrap().contains("AircraftBumperYaw"));
+        let BindingsPayload { source, bindings, .. } = load(&path).unwrap();
+        let mut b = bindings.unwrap();
+        b.aircraft_bumper_yaw = true;
+        let payload = serde_json::to_value(&b).unwrap();
+        assert_eq!(payload["aircraftBumperYaw"], true);
+        let saved = edit(&path, &source, Some(serde_json::from_value(payload).unwrap())).unwrap().bindings.unwrap();
+        let reloaded = load(&path).unwrap().bindings.unwrap();
+        assert_eq!(reloaded, saved);
+        assert!(reloaded.aircraft_bumper_yaw);
+        assert_eq!(reloaded.keys["AircraftYawLeft"], ["Q"]);
+        assert_eq!(reloaded.keys["MoveLeft"], ["A"]);
+        assert!(fs::read_to_string(&path).unwrap().contains("AircraftBumperYaw = 1\n"));
+        let BindingsPayload { source, bindings, .. } = load(&path).unwrap();
+        let mut b = bindings.unwrap();
+        b.aircraft_bumper_yaw = false;
+        edit(&path, &source, Some(b)).unwrap();
+        assert!(!fs::read_to_string(&path).unwrap().contains("AircraftBumperYaw"));
+        assert!(!reset(&path).unwrap().bindings.unwrap().aircraft_bumper_yaw);
+        assert!(!load(&path).unwrap().bindings.unwrap().aircraft_bumper_yaw);
+    }
+
+    #[test]
+    fn aircraft_tenkeyless_roundtrips_without_rewriting_look_or_flight_keys() {
+        let mut b = parse("LookLeft = P\nAircraftRollLeft = Num4\nAircraftRollRight = Num6\n").unwrap();
+        assert!(!b.aircraft_tenkeyless);
+        assert!(!format_ini(&b).contains("AircraftTenkeyless"));
+        b.aircraft_tenkeyless = true;
+        let reloaded = parse(&format_ini(&b)).unwrap();
+        assert!(reloaded.aircraft_tenkeyless);
+        assert_eq!(reloaded.keys, b.keys);
+        assert!(parse("AircraftTenkeyless = invalid\n").is_err());
+    }
+
+    #[test]
+    fn aircraft_roll_and_fire_load_edit_save_roundtrip() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bindings.ini");
+        fs::write(
+            &path,
+            "MoveLeft = A\nMoveRight = D\nAircraftRollLeft = Num4, Left\n\
+             AircraftRollRight = Num6\nAircraftFire = Space\n[Plugin]\nCustom = 42\n",
+        ).unwrap();
+        let BindingsPayload { source, bindings, .. } = load(&path).unwrap();
+        let loaded = bindings.unwrap();
+        assert_eq!(loaded.keys["AircraftRollLeft"], ["Num4", "Left"]);
+        assert_eq!(loaded.keys["AircraftRollRight"], ["Num6"]);
+        assert_eq!(loaded.keys["AircraftFire"], ["Space"]);
+        // Follow the launcher payload path, including an edit before saving.
+        let payload = serde_json::to_value(&loaded).unwrap();
+        let mut edited: Bindings = serde_json::from_value(payload).unwrap();
+        edited.keys.insert(
+            "AircraftRollRight".into(), vec!["num8".into(), "Right".into()],
+        );
+        edited.keys.insert("AircraftFire".into(), vec!["mouse5".into()]);
+        let saved = edit(&path, &source, Some(edited)).unwrap().bindings.unwrap();
+        let reloaded = load(&path).unwrap().bindings.unwrap();
+        assert_eq!(reloaded, saved);
+        assert_eq!(reloaded.keys["AircraftRollLeft"], ["Num4", "Left"]);
+        assert_eq!(reloaded.keys["AircraftRollRight"], ["Num8", "Right"]);
+        assert_eq!(reloaded.keys["AircraftFire"], ["Mouse5"]);
+        assert_eq!(reloaded.keys["MoveLeft"], ["A"]);
+        assert_eq!(reloaded.keys["MoveRight"], ["D"]);
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("[Plugin]\nCustom = 42"));
+    }
+
+    #[test]
+    fn aircraft_overrides_default_to_unbound_and_can_be_cleared() {
+        let actions = ["AircraftRollLeft", "AircraftRollRight", "AircraftFire"];
+        for b in [Bindings::default(), parse("MoveUp = Z").unwrap()] {
+            let text = format_ini(&b);
+            for action in actions {
+                assert!(b.keys[action].is_empty());
+                assert!(text.contains(&format!("{action} = none\n")));
+            }
+            assert_eq!(parse(&text).unwrap(), b);
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bindings.ini");
+        let mut b = parse(
+            "AircraftRollLeft = Num4\nAircraftRollRight = Num6\nAircraftFire = Space",
+        ).unwrap();
+        for action in actions {
+            b.keys.get_mut(action).unwrap().clear();
+        }
+        save(&path, b).unwrap();
+        let reloaded = load(&path).unwrap().bindings.unwrap();
+        for action in actions {
+            assert!(reloaded.keys[action].is_empty());
+        }
+        assert!(SINGLE_KEY_ACTIONS.contains(&"AircraftFire"));
+        assert!(!SINGLE_KEY_ACTIONS.contains(&"AircraftRollLeft"));
+        assert!(!SINGLE_KEY_ACTIONS.contains(&"AircraftRollRight"));
     }
 
     #[test]
@@ -1143,9 +1495,42 @@ mod tests {
         assert_eq!(normalize_key("f8").unwrap(), "F8");
         assert_eq!(normalize_key("numpad4").unwrap(), "Num4");
         assert_eq!(normalize_key("0xa2").unwrap(), "0xA2");
+        assert_eq!(normalize_key("0x41").unwrap(), "0x41");
+        assert_eq!(normalize_key("0XfE").unwrap(), "0xFE");
+        // A sign is not a hex digit: `0x+41` must not turn into 0x41, as the runtime refuses it too.
+        assert!(normalize_key("0x+41").is_err());
+        assert!(normalize_key("0x+1").is_err());
+        assert!(normalize_key("0x").is_err());
         assert!(normalize_key("0x00").is_err());
         assert!(normalize_key("0xFF").is_err());
         assert!(normalize_key("NotAKey").is_err());
+    }
+
+    #[test]
+    fn gas_ramp_round_trips_and_keeps_the_fall_setting_the_ui_does_not_edit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bindings.ini");
+        fs::write(&path, "GasRiseMs = 100\nGasFallMs = 120\n").unwrap();
+        let mut b = load(&path).unwrap().bindings.unwrap();
+        assert_eq!(b.gas_rise_ms, 100);
+        b.invert_y = !b.invert_y;
+        let mut b = save(&path, b).unwrap().bindings.unwrap();
+        assert_eq!(b.gas_rise_ms, 100);
+        assert!(parse("GasFallMs = -1\n").is_err());
+        assert!(parse("gas_fall_ms = 5001\n").is_err());
+        assert!(parse("GasFallMs = slow\n").is_err());
+        assert!(parse("GasFallMs = 5000\n").is_ok());
+        b.gas_rise_ms = 400;
+        let saved = save(&path, b).unwrap().bindings.unwrap();
+        assert_eq!(saved.gas_rise_ms, 400);
+        let text = fs::read_to_string(&path).unwrap();
+        assert_eq!(text.matches("GasRiseMs = 400").count(), 1);
+        assert_eq!(text.matches("GasFallMs = 120").count(), 1, "unedited fall setting is kept");
+        assert!(parse("GasRiseMs = 5001\n").is_err());
+        assert!(parse("GasRiseMs = slow\n").is_err());
+        let mut too_long = saved;
+        too_long.gas_rise_ms = 5001;
+        assert!(save(&path, too_long).is_err());
     }
 
     #[test]
@@ -1153,10 +1538,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("bindings.ini");
         fs::write(&path, "[Controls]\nA = Comma\n").unwrap();
-        let mut edited = load(&path).unwrap().bindings.unwrap();
-        edited.keys.insert("A".to_owned(), vec!["Enter".to_owned()]);
+        let loaded = load(&path).unwrap();
         let updated = "[Controls]\nEnabled = 0\nA = Comma\n[Plugin]\nCustom = 42 # keep\n";
         fs::write(&path, updated).unwrap();
+        assert_eq!(edit(&path, &loaded.source, loaded.bindings).unwrap_err().to_string(), CHANGED);
+        let mut edited = load(&path).unwrap().bindings.unwrap();
+        edited.keys.insert("A".to_owned(), vec!["Enter".to_owned()]);
         for _ in 0..2 {
             edited = save(&path, edited).unwrap().bindings.unwrap();
             assert!(!edited.enabled);

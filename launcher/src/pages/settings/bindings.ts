@@ -2,10 +2,10 @@ import type { Bindings } from '../../types'
 
 // Bootstrap supplies singleKeyActions but no default bindings. Contract tests
 // compare both the actions and every default with bindings.rs.
-export const bindingDefaults: Omit<Bindings, 'enabled' | 'keys'> = {
-  sensitivity: 0.135, nativeAim: true, aimSensitivity: 0.0015, invertY: false,
-  menuMouse: true, prompts: 'auto', keyboardDriving: true, vehicleAutoCenter: 'auto',
-  nativeActions: true, autoPadLayout: true, wheelWeaponSwitch: true, sprintMode: 'tap',
+export const bindingDefaults: Omit<Bindings, 'keys'> = {
+  enabled: true, sensitivity: 0.135, nativeAim: true, aimSensitivity: 0.0015, invertY: false,
+  menuMouse: true, prompts: 'auto', keyboardDriving: true, vehicleAutoCenter: 'auto', gasRiseMs: 0,
+  nativeActions: true, aircraftBumperYaw: false, aircraftTenkeyless: false, autoPadLayout: true, wheelWeaponSwitch: true, sprintMode: 'tap',
 }
 
 export const defaultKeys: Bindings['keys'] = {
@@ -13,8 +13,9 @@ export const defaultKeys: Bindings['keys'] = {
   RT: ['Mouse1'], LT: ['Mouse2'], A: ['Shift', 'Enter'], B: ['R', 'Backspace'],
   X: ['Space', 'X'], Y: ['F'], LB: ['Tab'], RB: ['Q', 'Mouse5'], LS: ['Ctrl'], RS: ['C', 'Mouse3'],
   Menu: ['Esc'], View: ['V'], DpadUp: ['Up'], DpadDown: ['Down'], DpadLeft: ['Left'], DpadRight: ['E', 'Right'],
-  Headlights: ['H'], QuickThrow: ['G'], SwitchShoulder: ['X'], Dive: ['Ctrl'], VehicleAim: ['Mouse2'],
+  Headlights: ['H'], QuickThrow: ['G'], SwitchShoulder: ['X'], Dive: ['Ctrl'], VehicleAim: ['Mouse2'], Nitro: [],
   Horn: ['N'], Handbrake: ['Space'], AircraftYawLeft: ['Q'], AircraftYawRight: ['E'],
+  AircraftRollLeft: [], AircraftRollRight: [], AircraftFire: [],
   AircraftPitchForward: ['Shift'], AircraftPitchBack: ['Ctrl'], AircraftGear: ['G'], Focus: ['CapsLock', 'Mouse4'],
   RightStickMouse: ['Alt'], LookUp: ['I'], LookDown: ['K'], LookLeft: ['J'], LookRight: ['L'],
 }
@@ -46,28 +47,44 @@ export const actionContexts: Record<string, string[]> = {
   X: ['foot', 'boat'], Y: movement, LB: gameplay, RB: gameplay, LS: onFoot, RS: gameplay,
   Menu: [...movement, 'menu'], View: movement, DpadUp: navigation, DpadDown: navigation,
   DpadLeft: navigation, DpadRight: navigation,
-  Headlights: driving, QuickThrow: onFoot, SwitchShoulder: ['aim'], Dive: ['swim'], VehicleAim: driving,
+  Headlights: driving, QuickThrow: onFoot, SwitchShoulder: ['aim'], Dive: ['swim'], VehicleAim: driving, Nitro: ['vehicle'],
   Horn: driving, Handbrake: ['vehicle'], AircraftYawLeft: ['aircraft'], AircraftYawRight: ['aircraft'],
+  AircraftRollLeft: ['aircraft'], AircraftRollRight: ['aircraft'], AircraftFire: ['aircraft'],
   AircraftPitchForward: ['aircraft'], AircraftPitchBack: ['aircraft'], AircraftGear: ['aircraft'],
   Focus: gameplay, RightStickMouse: ['stick'], LookUp: ['stick'], LookDown: ['stick'], LookLeft: ['stick'], LookRight: ['stick'],
 }
 
 // The backend canonicalizes spelling but preserves hexadecimal virtual keys.
-// A generic modifier overlaps either side. Left and right remain independent.
 const virtualKeys: Record<string, number> = {
-  Mouse1: 1, Mouse2: 2, Mouse3: 4, Mouse4: 5, Mouse5: 6, Backspace: 8, Tab: 9, Enter: 13,
-  Shift: 16, Ctrl: 17, Alt: 18, CapsLock: 20, Esc: 27, Space: 32, PageUp: 33, PageDown: 34,
-  End: 35, Home: 36, Left: 37, Up: 38, Right: 39, Down: 40, Insert: 45, Delete: 46,
-  LShift: 160, RShift: 161, LCtrl: 162, RCtrl: 163, LAlt: 164, RAlt: 165,
+  MOUSE1: 1, MOUSE2: 2, MOUSE3: 4, MOUSE4: 5, MOUSE5: 6, BACKSPACE: 8, TAB: 9, ENTER: 13,
+  WHEELUP: 14, WHEELDOWN: 15, // Synthetic keys in gameinput/mnk.rs.
+  SHIFT: 16, CTRL: 17, ALT: 18, CAPSLOCK: 20, ESC: 27, SPACE: 32, PAGEUP: 33, PAGEDOWN: 34,
+  PAUSE: 19, SCROLLLOCK: 145, PRINTSCREEN: 44, END: 35, HOME: 36, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, INSERT: 45, DELETE: 46,
+  LSHIFT: 160, RSHIFT: 161, LCTRL: 162, RCTRL: 163, LALT: 164, RALT: 165,
 }
 
+export function bindingKeyId(token: string): number | string {
+  const key = token.toUpperCase()
+  if (/^F([1-9]|1[0-2])$/.test(key)) return 111 + Number(key.slice(1))
+  if (/^NUM\d$/.test(key)) return 96 + Number(key.slice(3))
+  if (key.length === 1) return key.charCodeAt(0)
+  return /^0X[0-9A-F]{1,2}$/.test(key) ? Number(key) : virtualKeys[key] ?? key
+}
+
+export function shortcutConflict(values: Record<string, string>, token: string, except?: string): boolean {
+  const key = bindingKeyId(token)
+  if (key === 'OFF') return false
+  // The overlay takes F7 before first person, even in older profiles. Keep it reserved for actions.
+  if (key === 0x76 && (except === 'panel_key' || except === 'first_person_key')) return false
+  return Object.entries({ menu_key: 'f10', panel_key: 'f9', first_person_key: 'f7' })
+    .some(([id, fallback]) => id !== except && key === bindingKeyId(values[id] || fallback))
+}
+
+// Only conflict checks expand a generic modifier into both sides.
 function codes(token: string): (number | string)[] {
-  if (/^F\d+$/.test(token)) return [111 + Number(token.slice(1))]
-  if (/^Num\d$/.test(token)) return [96 + Number(token.slice(3))]
-  if (token.length === 1) return [token.toUpperCase().charCodeAt(0)]
-  const vk = /^0x/i.test(token) ? Number(token) : virtualKeys[token]
-  if (vk >= 16 && vk <= 18) return [160 + (vk - 16) * 2, 161 + (vk - 16) * 2]
-  return [vk ?? token]
+  const vk = bindingKeyId(token)
+  if (typeof vk === 'number' && vk >= 16 && vk <= 18) return [160 + (vk - 16) * 2, 161 + (vk - 16) * 2]
+  return [vk]
 }
 
 export type BindingConflict = { index: number; others: string[] }

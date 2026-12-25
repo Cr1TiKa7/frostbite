@@ -89,7 +89,9 @@ pub fn detect() -> Hardware {
     } else {
         "Windows".into()
     };
-    describe(adapters(), os)
+    let mut hw = describe(adapters(), os);
+    (hw.display_width, hw.display_height) = super::primary_display().unzip();
+    hw
 }
 
 fn describe(adapters: Vec<Adapter>, os: String) -> Hardware {
@@ -107,10 +109,13 @@ fn describe(adapters: Vec<Adapter>, os: String) -> Hardware {
         driver,
         driver_version,
         additional_adapters,
+        memory_modules: crate::memory::detect().to_vec(),
         arch: architecture(primary.as_ref().map(|card| card.gpu.as_str())),
         vendor_id: primary.as_ref().map(|card| card.vendor),
         vram_bytes: primary.as_ref().map(|card| card.vram),
         gpu: primary.map(|card| card.gpu),
+        display_width: None,
+        display_height: None,
         logical_cores: std::thread::available_parallelism().map_or(1, usize::from),
         os,
     }

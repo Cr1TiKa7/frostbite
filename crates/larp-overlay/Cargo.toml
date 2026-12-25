@@ -1,0 +1,16 @@
+[package]
+name = "larp-overlay"
+description = "The in-game overlays' look: theme, text, drawing, panels and hit testing. No D3D12 or Windows."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ab_glyph = "0.2"
+# The kerning and tabular figures that ab_glyph does not read. It already uses this version.
+ttf-parser = "0.25"
+
+[lints]
+workspace = true

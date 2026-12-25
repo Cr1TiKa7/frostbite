@@ -1,5 +1,9 @@
 import { pinKeys, type Pin } from '../../runner-settings'
+import { refreshDisplays } from '../../displays'
 import { flashSaved } from '../../feedback'
+import { fixedPages, playPageOn, setFixedPages, setPlayPage } from '../../long-page'
+import { activeConsoleProfile, consoleProfileEdit } from '../../graphics-presets'
+import { clearTrimUndo } from '../../vram-fit'
 import { t } from '../../i18n'
 import { applyThemeToDocument, buildThemeForPreset, detectActivePreset, hasCustomTokenOverrides } from '../../palette'
 import { flushSettingWrites, saveConfig } from '../../persistence'
@@ -7,16 +11,21 @@ import { isFieldModified, tx } from '../../render'
 import { applyUiScale, readUiScale, writeUiScale } from '../../scale'
 import { state } from '../../state'
 import { views } from '../../views'
-import { persistBindings } from '../keybinds'
-import { bindingChanged, resetBinding } from './bindings'
+import { keepNews, setKeepNews } from '../../whats-new'
+import { persistBindings, refreshBindings } from '../keybinds'
+import { setQuitGame } from '../quit-game'
+import { remapActionMoved, stageRemapReset } from '../remap'
+import { bindingDefaults, bindingChanged, resetBinding } from './bindings'
 import { settingsSections, type Section } from './sections'
 
 export function changedSettings(sections: Section[]): Set<string> {
   const changed = new Set<string>()
   for (const section of sections) {
     for (const key of section.keys) {
-      if (section.id === 'keybinds') {
+      if (section.id === 'keybinds' || Object.hasOwn(bindingDefaults, key)) {
         if (state.bindingsState && bindingChanged(state.bindingsState, key)) changed.add(key)
+      } else if (key.startsWith('pad:')) {
+        if (remapActionMoved(key)) changed.add(key)
       } else if (key.startsWith('runner-') && state.config.linux) {
         const id = key.slice(7) as Pin
         if (state.config.linux.pins[id] !== state.boot.platform.defaultPins?.[id]) changed.add(key)
@@ -28,9 +37,19 @@ export function changedSettings(sections: Section[]): Set<string> {
         if (readUiScale() !== 'auto') changed.add(key)
       } else if (key === 'rememberWindowState') {
         if (state.config.rememberWindowState === false) changed.add(key)
+      } else if (key === 'longPage') {
+        if (fixedPages()) changed.add(key)
+      } else if (key === 'playPage') {
+        if (!playPageOn()) changed.add(key)
+      } else if (key === 'clearNews') {
+        if (keepNews()) changed.add(key)
+      } else if (key === 'quitGame') {
+        if (state.mods?.quitGame?.enabled) changed.add(key)
       } else if (key === 'bindings' || key === 'shaderReplace') {
         // Required install paths have no factory value. Optional overrides do.
         if (state.config.paths[key]) changed.add(key)
+      } else if (key === 'gameDisplay' && state.config.linux) {
+        continue // Not offered there.
       } else if ((state.definitions.has(key) || Object.hasOwn(state.boot.defaultLaunch, key)) && isFieldModified(key)) {
         changed.add(key)
       }
@@ -69,10 +88,22 @@ export async function resetActiveSettingsTab(hooks: ResetHooks): Promise<void> {
   const sections = settingsSections(state.definitions.values(), state.config?.linux ? pinKeys : [])
   const section = sections.find(item => item.id === state.settingsTab)!
   if (state.search.trim() || state.changedOnly || !await confirmSection(section.label)) return
-  if (state.updateInstalling || state.tab !== 'Settings' || state.settingsTab !== section.id) return
+  if (state.updateInstalling || state.settingsTab !== section.id) return
   if (section.id === 'keybinds') {
     state.capturingBind = null
-    await persistBindings(t('Keybinds reset'), true)
+    if (state.bindingsLoading) return
+    if (!state.bindingsState) {
+      // A malformed file still has a digest. Retry a failed read first so
+      // reset never replaces an unseen revision or a newly repaired file.
+      if (!state.bindingsSource) await refreshBindings(true)
+      if (state.bindingsError && state.bindingsSource && !state.bindingsState) {
+        await persistBindings(t('Keybinds reset'), true)
+      }
+      return
+    }
+    for (const key of section.keys) resetBinding(state.bindingsState, key)
+    await persistBindings(t('Keybinds reset'))
+    views.drawSettingsTabContent()
     return
   }
   const changed = changedSettings(sections)
@@ -80,8 +111,27 @@ export async function resetActiveSettingsTab(hooks: ResetHooks): Promise<void> {
   const overrides = section.keys.filter(key => changed.has(key) && key.startsWith('runner-'))
   if (overrides.length) await resetOverrides(overrides)
   let launchChanged = false
+  let bindingsChanged = false
+  if (section.id === 'graphics') {
+    clearTrimUndo(true)
+    // Restore curated Pro overrides before clearing the Graphics section.
+    if (activeConsoleProfile() === 'ps5-pro') {
+      const { settings } = consoleProfileEdit(state.boot.defaultLaunch.console)
+      for (const [key, value] of Object.entries(settings)) {
+        if (value === 'default') delete state.values[key]
+        else state.values[key] = value
+        state.pendingSettingWrites[key] = value
+      }
+    }
+  }
+  // The actions' buttons, in every seat's set.
+  if (keys.some(key => key.startsWith('pad:'))) stageRemapReset()
   for (const key of keys) {
-    if (Object.hasOwn(state.boot.defaultLaunch, key)) {
+    if (key.startsWith('pad:')) continue
+    if (section.id === 'controls' && state.bindingsState && Object.hasOwn(bindingDefaults, key)) {
+      resetBinding(state.bindingsState, key)
+      bindingsChanged = true
+    } else if (Object.hasOwn(state.boot.defaultLaunch, key)) {
       Object.assign(state.config.launch, { [key]: state.boot.defaultLaunch[key as keyof typeof state.boot.defaultLaunch] })
       launchChanged = true
     } else if (state.definitions.has(key)) {
@@ -92,9 +142,12 @@ export async function resetActiveSettingsTab(hooks: ResetHooks): Promise<void> {
   const label = t('{0} reset', t(section.label))
   const writes: Promise<void>[] = [flushSettingWrites(label)]
   if (launchChanged) writes.push(saveConfig(label))
+  if (keys.includes('gameDisplay')) void refreshDisplays()
+  if (bindingsChanged) writes.push(persistBindings(label))
   views.drawSettingsTabContent()
   await Promise.all(writes)
   for (const key of keys) {
+    if (key.startsWith('pad:') || (bindingsChanged && Object.hasOwn(bindingDefaults, key))) continue
     if (!state.definitions.has(key) && !Object.hasOwn(state.boot.defaultLaunch, key)) await resetSetting(key, hooks)
   }
 }
@@ -106,7 +159,14 @@ export async function resetSetting(key: string, hooks: ResetHooks): Promise<void
     await hooks.changePath(key, '')
     return
   }
-  if (key === 'rememberWindowState') {
+  if (key === 'quitGame') return setQuitGame(false)
+  if (key === 'longPage') setFixedPages(false)
+  else if (key === 'clearNews') setKeepNews(false)
+  else if (key === 'playPage') {
+    setPlayPage(true)
+    views.renderPane('Play')
+  }
+  else if (key === 'rememberWindowState') {
     await saveConfig(undefined, { key, value: true })
     flashSaved(t('Saved'))
   } else if (key === 'uiScale') {
@@ -140,7 +200,7 @@ async function resetOverrides(keys: string[]): Promise<void> {
     await saveConfig('Launch overrides', { key: 'linux', value: next })
   } finally {
     state.setupBusy = null
-    if (state.tab === 'Settings') views.drawSettingsTabContent()
+    views.drawSettingsTabContent()
     views.updateChrome()
   }
 }

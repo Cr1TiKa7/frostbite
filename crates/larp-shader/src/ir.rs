@@ -1834,22 +1834,8 @@ fn contains(set: &RegSet, reg: Reg) -> bool {
 
 /// In [`Reg`] order, which is also index order.
 fn members(set: &RegSet) -> impl Iterator<Item = Reg> + '_ {
-    // Word by word, lowest bit first: the same registers in the same order as testing each
-    // index, without visiting the clear ones.
-    set.iter()
-        .enumerate()
-        .flat_map(|(word, &bits)| {
-            let mut rest = bits;
-            std::iter::from_fn(move || {
-                if rest == 0 {
-                    return None;
-                }
-                let bit = rest.trailing_zeros() as usize;
-                rest &= rest - 1;
-                Some(word * 64 + bit)
-            })
-        })
-        .filter(|&i| i < REGS)
+    (0..REGS)
+        .filter(|&i| set[i / 64] >> (i % 64) & 1 != 0)
         .map(reg_at)
 }
 

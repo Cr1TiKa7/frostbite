@@ -39,23 +39,23 @@ export const PALETTE_PRESETS: PalettePreset[] = [
     id: 'ember',
     backendPreset: 'ember',
     name: 'Frostbite',
-    tagline: 'Dark charcoal & dodger blue',
+    tagline: 'Night blue & DodgerBlue',
     scheme: 'dark',
     tokens: {
-      bg: '#0c0b0a',
-      'bg-elevated': '#141210',
-      surface: '#1c1917',
-      'surface-hover': '#26221f',
-      border: '#2a2522',
-      'border-strong': '#433b35',
-      fg: '#f5f2ee',
-      'fg-muted': '#a89f96',
-      'fg-subtle': '#736a62',
+      bg: '#0b1726',
+      'bg-elevated': '#102036',
+      surface: '#172c48',
+      'surface-hover': '#1f3a5e',
+      border: '#24456d',
+      'border-strong': '#3f73ad',
+      fg: '#f0f7ff',
+      'fg-muted': '#a9c4e0',
+      'fg-subtle': '#7f9fc0',
       accent: '#1e90ff',
-      'accent-fg': '#00101f',
-      ok: '#4ade80',
-      warn: '#fbbf24',
-      danger: '#f87171',
+      'accent-fg': '#0b1726',
+      ok: '#5fe0b0',
+      warn: '#ffd479',
+      danger: '#ff8f9c',
     },
   },
   {
@@ -104,6 +104,79 @@ export const PALETTE_PRESETS: PalettePreset[] = [
       danger: '#943d3d',
     },
   },
+  {
+    id: 'vice',
+    backendPreset: 'vice',
+    name: 'Vice',
+    tagline: 'Midnight plum & sunset pink',
+    scheme: 'dark',
+    tokens: {
+      bg: '#0b0714',
+      'bg-elevated': '#140d21',
+      surface: '#1d132e',
+      'surface-hover': '#291c40',
+      border: '#32224c',
+      'border-strong': '#5a3880',
+      fg: '#fff6fb',
+      'fg-muted': '#c4b1d8',
+      'fg-subtle': '#8771a1',
+      accent: '#ff4d8d',
+      'accent-fg': '#160510',
+      ok: '#2ee6c5',
+      warn: '#ffb454',
+      danger: '#ff5c6c',
+    },
+  },
+  {
+    id: 'ocean',
+    backendPreset: 'ocean',
+    name: 'Ocean',
+    tagline: 'Deep navy & neon aqua',
+    scheme: 'dark',
+    tokens: {
+      bg: '#06111a',
+      'bg-elevated': '#0b1b29',
+      surface: '#112638',
+      'surface-hover': '#19354d',
+      border: '#1f3f59',
+      'border-strong': '#32688f',
+      fg: '#eef9ff',
+      'fg-muted': '#9dc3d8',
+      'fg-subtle': '#6289a1',
+      accent: '#18e0d0',
+      'accent-fg': '#04151a',
+      ok: '#3ef0a8',
+      warn: '#ffc266',
+      danger: '#ff667a',
+    },
+  },
+  {
+    id: 'leonida',
+    backendPreset: 'leonida',
+    name: 'Leonida',
+    tagline: 'Tropical dusk & amber gold',
+    scheme: 'dark',
+    tokens: {
+      bg: '#120a0d',
+      'bg-elevated': '#1c1015',
+      surface: '#28171e',
+      'surface-hover': '#362029',
+      border: '#472a36',
+      'border-strong': '#754356',
+      fg: '#fff5ee',
+      'fg-muted': '#d1aeb9',
+      'fg-subtle': '#966e7b',
+      accent: '#ff9442',
+      'accent-fg': '#1a0a04',
+      ok: '#34e0b8',
+      warn: '#ffd166',
+      danger: '#ff4f79',
+    },
+  },
+]
+
+// Preserve saved palettes and their overrides without offering them in either picker.
+const LEGACY_PRESETS: PalettePreset[] = [
   {
     id: 'zinc',
     backendPreset: 'zinc',
@@ -175,6 +248,7 @@ export const PALETTE_PRESETS: PalettePreset[] = [
   },
 ]
 
+const ALL_PRESETS = [...PALETTE_PRESETS, ...LEGACY_PRESETS]
 const HEX_RE = /^#[\da-f]{6}$/i
 
 export function isValidHex(value: string): boolean {
@@ -186,7 +260,7 @@ export function normalizeHex(value: string): string {
 }
 
 export function getPreset(id: PresetId): PalettePreset {
-  return PALETTE_PRESETS.find(preset => preset.id === id) ?? PALETTE_PRESETS[0]
+  return ALL_PRESETS.find(preset => preset.id === id) ?? PALETTE_PRESETS[0]
 }
 
 const INK_PRESET = getPreset('ink')
@@ -202,7 +276,7 @@ export function detectActivePreset(theme: Theme): PresetId {
   if (theme.preset === 'obsidian' && matchesPresetColors(theme.colors, INK_PRESET)) {
     return 'ink'
   }
-  const found = PALETTE_PRESETS.find(
+  const found = ALL_PRESETS.find(
     preset => preset.id !== 'ink' && preset.backendPreset === theme.preset,
   )
   return found ? found.id : 'ember'
@@ -265,11 +339,14 @@ export function applyThemeToDocument(theme: Theme): void {
       root.style.removeProperty('--' + key)
     }
   }
+  // The second accent colour belongs to the preset. A custom accent stays plain.
+  if (isValidHex(theme.colors.accent ?? '')) root.style.setProperty('--glow', normalizeHex(theme.colors.accent!))
+  else root.style.removeProperty('--glow')
 }
 
 export function formatCssTokensSnippet(theme: Theme): string {
   const active = getPreset(detectActivePreset(theme))
   const resolved = resolveEffectiveTokens(theme)
   const lines = THEME_TOKENS.map(({ key }) => `  --${key}: ${resolved[key]};`)
-  return `/* VODKA Launcher — ${active.name} Palette */\n:root {\n  color-scheme: ${active.scheme};\n${lines.join('\n')}\n}\n`
+  return `/* Frostbite — ${active.name} Palette */\n:root {\n  color-scheme: ${active.scheme};\n${lines.join('\n')}\n}\n`
 }

@@ -22,12 +22,14 @@ use tauri::{State, async_runtime};
 
 /// The Linux shell owns the guest lifecycle, paths and preparation output.
 pub(crate) const WRAPPED: bool = cfg!(target_os = "linux");
-pub(crate) const UPDATES: bool = cfg!(windows);
+/// Off: the updater reads the releases of Vodka Continued, and installing one
+/// would replace Frostbite. It does not know the releases on GitHub yet.
+pub(crate) const UPDATES: bool = false;
 pub(crate) fn authorize_update() -> Reply<()> {
     if UPDATES {
         Ok(())
     } else {
-        Err("Use the manual Linux release archive".into())
+        Err("Download new versions from the releases page".into())
     }
 }
 pub(crate) fn runtime_allowed(id: &str) -> bool {
@@ -44,6 +46,7 @@ pub(crate) struct Capabilities {
     shortcut: bool,
     required_checks: Vec<&'static str>,
     actions: Vec<&'static str>,
+    engines: Vec<&'static str>,
     runtime_dir: Option<PathBuf>,
     core: PathBuf,
     shader_dir: Option<PathBuf>,
@@ -61,13 +64,14 @@ pub(crate) struct Capabilities {
 pub(crate) fn capabilities(base: &Path, c: &Config) -> Capabilities {
     let root = c.paths.larp_exe.parent().map(Path::to_owned);
     let facts = Capabilities {
-        update_mode: "automatic",
-        archive: "vodka-win64.zip",
+        update_mode: if UPDATES { "automatic" } else { "manual" },
+        archive: "vodka-continued-win64.zip",
         profile: true,
         agility: true,
         shortcut: true,
-        required_checks: vec!["cpu", "gamefiles", "shaders"],
-        actions: vec!["play", "shaders", "profile", "update"],
+        required_checks: vec!["cpu", "gamefiles", "shaders", "shader-folder"],
+        actions: vec!["play", "shaders", "profile", "update", "benchmark"],
+        engines: if cfg!(windows) { vec!["vodka", "hustler"] } else { vec!["vodka"] },
         runtime_dir: root.clone(),
         core: c.paths.larp_exe.clone(),
         shader_dir: root.and_then(|r| crate::pcsetup::resolve_shader_replace_dir(c, &r)),

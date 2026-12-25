@@ -1,298 +1,291 @@
-# VODKA
+# Frostbite
 
-> **Frostbite** is a performance fork of VODKA (upstream: [skuza-oss/vodka](https://github.com/skuza-oss/vodka)), maintained at [Cr1TiKa7/frostbite](https://github.com/Cr1TiKa7/frostbite). It is based on upstream v0.7.3, keeps the upstream license (see below) and gets its releases and launcher updates from this repository. The rest of this document is the upstream project's and still describes how everything works.
+Frostbite is a launcher for two engines: **VODKA**, in the version of Vodka Continued, and **Hustler**, an experimental second engine from the project [CoinTosser](https://git.gtahub.st/skodar/CoinTosser). You choose the engine on the **Play** page. VODKA is the default. The rest of this page is about the VODKA side. There, this copy changes only the look of the panels in the game.
 
+> [!NOTE]
+> Version 0.2.0 is a preview. Download both packages from the [releases page](https://github.com/Cr1TiKa7/frostbite/releases). If you come from Frostbite 0.1.x, read the [changelog](https://github.com/Cr1TiKa7/frostbite/blob/main/CHANGELOG.md) first: some of its features are not in this version, and it has to be installed by hand.
 
-VODKA (by **skuza**) is a high-performance standalone Windows x64 fork of `larp`, an Xbox Series compatibility layer. It runs the title from a copy you supply and focuses on pushing rendered frame rates, VRAM stability, and effortless PC setup.
+## Hustler, the second engine
 
-**This repository and its release ZIP contain no original game files, game code, game assets, caches, or proprietary SDK binaries, and no saves except `benchmark/save.zip`, one saved game the benchmark starts from.** Supply your own copy of the Xbox Series title. The project is independent of the game's developer and publisher. The layer uses replacement HLSL written by hand or adapted from the layer's own shader translation output. See `shaders/replace/README.md` in the source tree.
+Hustler uses the same game folder and the same saves as VODKA, and draws through shaders that it prepares once in advance.
 
-## Community & support
+- It is a separate, optional download, `vodka-continued-hustler-win64.zip`. Extract it over the launcher's folder, so that it holds a folder named `hustler`.
+- Choose **Hustler** on the **Play** page and then **Set up Hustler**. This takes about 11 minutes and 1.1 GB. You can stop and go on later.
+- It needs Windows 11 24H2, Resizable BAR and an RTX 30 or RX 7000 card or newer. CoinTosser was tested on GeForce only. There is no Linux version.
+- FSR, XeSS, Ray Reconstruction, HDR, Neural Rendering, Frame Warp, sharpening and mods have no effect in Hustler. The benchmark measures VODKA only.
+- Your saves are backed up before Hustler starts. If the backup fails, Hustler does not start.
+- **System → Runtimes** removes the prepared files again. Your saves stay.
 
-- Mirror (code and releases, used by the launcher when GitHub is down): [git.gtahub.st/skuza/vodka](https://git.gtahub.st/skuza/vodka)
+**Nobody has played the game with Hustler through this launcher yet.** Only the build, automated tests and the look of the pages were checked.
+
+## Vodka Continued
+
+The original VODKA project has shut down. Vodka Continued goes on from its last version. Frostbite 0.2.0 contains **1.0.2**. It is aimed mainly at graphics cards with 12 GB of video memory: lower and honest memory use, fewer freezes and a correct picture. It also takes in all or part of 73 open pull requests for the original.
+
+> [!IMPORTANT]
+> **Tested on one PC only**, with an RTX 4070 SUPER. Other graphics cards, Linux and most settings were checked by automated tests and by reading the code only. Back up your saves before you try it, and see [Good to know](#good-to-know).
+
+**[Download](https://github.com/Cr1TiKa7/frostbite/releases)** · **[Report a problem](https://github.com/Cr1TiKa7/frostbite/issues)** · **[Guide to settings, HDR, mods and Linux](https://github.com/Cr1TiKa7/frostbite/blob/main/docs/vodka-guide.md)**
+
+## Benchmark
+
+Measured with [VIrage](https://github.com/VIrage-bench/VIrage) 0.7.3, which flies the same fixed routes on every PC. You can run it too: **System → Benchmark** in the launcher, with **VIrage Reference**, three repeats, a warm-up run and the uncapped frame rate.
+
+RTX 4070 SUPER (12 GB, driver 621.47), Ryzen 9 7900X3D, 32 GB RAM, Windows 11. Vodka Continued 1.0.0 at 2560×1440, Series X, DLSS Quality, **Neural Rendering on**, Reflex and Frame Warp on. Frame generation and the frame rate limit are off, so these are rendered frames only.
+
+| Route | Average FPS | 1% low |
+| --- | ---: | ---: |
+| Abismo Key Road | 47.2 | 37.9 |
+| Vice City Downtown | 43.6 | 33.6 |
+| Atlantic Coast | 40.6 | 31.6 |
+| Port Gellhorn Road | 43.9 | 36.9 |
+| Jason's House | 43.6 | 32.0 |
+| Fast Drive (220 km/h) | 39.6 | 27.9 |
+| **Whole track** | **42.2** | **29.8** |
+
+Each figure is the median of three runs after a warm-up. The three averages for the whole track were 42.3, 42.2 and 42.0 FPS. The 1% low is 1000 divided by the mean of the slowest 1% of frame times in milliseconds. In 22 minutes of measured flight, 26 frames took longer than 50 ms and 2 longer than 100 ms, most of them in Fast Drive. This is one PC. It is not a comparison with the original.
+
+## What is different from the original
+
+Each line says where the change comes from. **This fork** marks our own work. A number names the pull request for the original VODKA, followed by its author. The original's pages are gone, so those links no longer open. "Adapted" means that we took only a part of it or changed it to fit.
+
+### The launcher
+
+- New look. The launcher opens on a **Play** page with an evening bay, the current graphics setup, display, shader state and expected video memory. The other pages share its colours and rounded controls, and short lists of choices show every option at once. (this fork)
+- All pages are one long page. You scroll from **Play** through **Settings**, **Saves** and **Mods** to **System** without a stop, and the menu shows where you are. **Settings → Launcher → One long page** switches back to separate pages. (this fork)
+- All six themes have their own version of the sky. **Frostbite**, night blue with DodgerBlue accents, is the default. (this fork)
+- New name and icon. `vodka.exe` is now `vodka-continued.exe` and `vodka-launcher.exe` is `vodka-continued-launcher.exe`. The launcher is called **Frostbite** and has its own icon. (this fork)
+- Links to the original's website, chat and donation page are gone. A button at the top right opens the project page. (this fork)
+- The panels in the game match the launcher: the performance panel (**F9**), the settings (**F10**) and the messages at the top of the picture. (this fork)
+- **Settings → Game → Quit Game in the pause menu** adds that entry to the game's own menu. It is off by default. When you turn it on, the launcher asks and then downloads two add-ons by other authors from their own pages: [NativeQuit](https://github.com/0xAuro/NativeQuit) 0.4.4 by 0xAuro and the mod loader [VISE](https://github.com/letilav0/VISE) 0.9.10 by letilav0. They are not part of this package. VISE is set up so that frame generation keeps working. Windows only. (this fork)
+- **System → Benchmark** works again. It uses the official release of [VIrage](https://github.com/VIrage-bench/VIrage), because the copy that the original offered is gone. (this fork)
+
+### Video memory and PC memory
+
+- 12 GB cards now let render targets share video memory, which the original does only on smaller cards. (this fork)
+- Cards under 14 GB reserve general and geometry memory in smaller blocks, and 12 GB cards do the same for textures, so less of it sits unused. (this fork)
+- With shared memory, a texture or buffer that the game has let go now stays until the graphics card is done with it. This is a safeguard found while reading [issue 287](https://git.gtahub.st/skuza/vodka/issues/287). It is not proven to fix any reported crash. (this fork)
+- Textures kept for later are trimmed down to the real limit. The old count stopped too early and kept too much video memory. ([#38](https://git.gtahub.st/skuza/vodka/pulls/38), `@Ibn_batutta`)
+- A card close to its memory limit no longer retries the same few textures when it tidies up, so the others get their turn. ([#34](https://git.gtahub.st/skuza/vodka/pulls/34), `@Ibn_batutta`)
+- Memory held for copies back to the PC is freed when the copy is done, not when its command list happens to be used again. ([#165](https://git.gtahub.st/skuza/vodka/pulls/165), `@corych`)
+- Resting command lists no longer hold on to upload buffers. ([#63](https://git.gtahub.st/skuza/vodka/pulls/63), `@Ibn_batutta`)
+- Upload memory that nobody uses is given back even while the game is busy, and sooner when the PC is short of memory. ([#48](https://git.gtahub.st/skuza/vodka/pulls/48), `@Ibn_batutta`)
+- When the PC is short of memory, streaming blocks that a late read was still using are freed too. ([#41](https://git.gtahub.st/skuza/vodka/pulls/41), `@Ibn_batutta`)
+- With less than 6 GB of RAM free, empty parts of the game's memory leave RAM first. That was about 180 MB in one session, and more with a mod that reads all of the game's memory. Nothing is thrown away, and with enough free RAM nothing changes. (this fork)
+- Two memory blocks for copies between the PC and the card start at 32 MB instead of 128 MB each. (this fork)
+- Looking for changed data in a memory page needs less temporary memory. ([#47](https://git.gtahub.st/skuza/vodka/pulls/47), `@Ibn_batutta`)
+- Ray tracing work memory that was just freed under pressure no longer fills up again with old buffers. ([#44](https://git.gtahub.st/skuza/vodka/pulls/44), `@Ibn_batutta`)
+
+### Freezes and loading
+
+- All shaders that one frame needs now share a single second of waiting. Before, a frame could wait for several slow ones in turn. A few essential shaders keep their own limits. (this fork)
+- The game no longer slows down for as long as one very slow shader takes to build. It stops waiting for it after a second and leaves it to the background. (this fork)
+- **Prepare Shaders** reads only the game files that hold shaders. It went through about 44 GB of other files before. (this fork)
+- The first start after an update is as fast as any other, if the update does not touch the code that prepares shaders. Every update made the game go through all its shaders again. Each start checks a few hundred of them. (this fork)
+- A finished shader reaches the picture at once and is saved to disk afterwards. It could wait up to five seconds for a busy disk queue. ([#53](https://git.gtahub.st/skuza/vodka/pulls/53), `@Ibn_batutta`)
+- When a frame needs several textures, those that can be finished right away come first, and only then does it wait for the rest. ([#220](https://git.gtahub.st/skuza/vodka/pulls/220), `@Ibn_batutta`)
+- Tidying up texture memory blocks the loading threads for a shorter time. ([#39](https://git.gtahub.st/skuza/vodka/pulls/39), `@Ibn_batutta`)
+- The queue that prepares textures drops finished entries, so it no longer refuses new work while it is full of old ones. ([#52](https://git.gtahub.st/skuza/vodka/pulls/52), `@Ibn_batutta`)
+- Texture reads that are finished or cancelled no longer count as loading work. ([#245](https://git.gtahub.st/skuza/vodka/pulls/245), `@Ibn_batutta`)
+- A thread that waits for upload memory wakes as soon as enough is free, and not up to two seconds later. ([#37](https://git.gtahub.st/skuza/vodka/pulls/37), `@Ibn_batutta`)
+- Small reads that slip past a large one no longer push other loading queues back. ([#55](https://git.gtahub.st/skuza/vodka/pulls/55), `@Ibn_batutta`, adapted)
+- Loading threads reuse their work buffers instead of making new ones of several megabytes. ([#72](https://git.gtahub.st/skuza/vodka/pulls/72), `@Ibn_batutta`)
+- Changing an audio, vibration or controller variable no longer throws away the list that makes the next start fast. ([#204](https://git.gtahub.st/skuza/vodka/pulls/204), `@rodziggy`)
+
+### Picture
+
+- Headlights should leave fewer bright speckles on roads. The original corrected one road shader. This fork corrects 41 more with the same fault. A few road shaders are built differently and are not covered. (this fork)
+- Busy scenes have more room for the views each draw needs. When that room ran out, objects were missing until older work finished. (this fork)
+- Some shader data is now read from the copy made for its own frame. It could already belong to the next one. ([#262](https://git.gtahub.st/skuza/vodka/pulls/262), `@groster17800`)
+- Some geometry data near the start of a memory block was read as zeros and is now read correctly. ([#259](https://git.gtahub.st/skuza/vodka/pulls/259), `@groster17800`)
+- After a list of draw commands is split, buffers are refreshed before they are used again, so no old data shows. ([#90](https://git.gtahub.st/skuza/vodka/pulls/90), `@lixonik`, adapted, only the case after a split)
+- The step that picks the lit windows of distant buildings is no longer skipped when its shader is late. This is related to the reports about window lights, but not proven to fix them. ([#189](https://git.gtahub.st/skuza/vodka/pulls/189), `@Ibn_batutta`)
+- With raw reflections, two threads can no longer set up the same reflection shader at the same moment. No picture fault is known to come from this. ([#234](https://git.gtahub.st/skuza/vodka/pulls/234), `@Ibn_batutta`)
+
+### Crashes and stability
+
+- On some PCs the game ended on its title screen because of one missing check. That exact case is now answered and the game goes on. ([#206](https://git.gtahub.st/skuza/vodka/pulls/206), `@hombagay`)
+- When Windows has no memory left for another thread, sound keeps working and the game still writes its queued saves as it closes. This covers some refused threads, not all of them. ([#127](https://git.gtahub.st/skuza/vodka/pulls/127), `@rodziggy`)
+- Large game files with a damaged copy in the Windows file cache are read again from the drive, up to 16 MB instead of 4 MB. ([#138](https://git.gtahub.st/skuza/vodka/pulls/138), `@hombagay`)
+- A background task that is queued just as its queue closes still runs. ([#125](https://git.gtahub.st/skuza/vodka/pulls/125), `@rodziggy`)
+- An internal error in the input code no longer leaves the game's controls locked. ([#190](https://git.gtahub.st/skuza/vodka/pulls/190), `@Ibn_batutta`)
+
+### DLSS, frame generation and Neural Rendering
+
+- After a pause for memory, Neural Rendering returns only when its model fits too. It used to come back too early, pause again within a second, and repeat that with a hitch each time. (this fork)
+- Neural Rendering accepts its file on FAT32 and exFAT drives and through short folder names. If the check fails, the log says at which step. ([#253](https://git.gtahub.st/skuza/vodka/pulls/253), `@hombagay`)
+- DLSS frame generation pauses while the game is minimized and comes back reliably. Going on while minimized is the likely, but unproven, cause of [a reported crash](https://git.gtahub.st/skuza/vodka/issues/168). ([#179](https://git.gtahub.st/skuza/vodka/pulls/179), `@Ibn_batutta`)
+- Frame generation frees extra copies of its input that no frame has used for a while. ([#21](https://git.gtahub.st/skuza/vodka/pulls/21), `@HabibX34`, submitted by `@adwen-007`)
+- Frame generation now waits for async compute work that may still be drawing the picture. ([#280](https://git.gtahub.st/skuza/vodka/pulls/280), `@xicvz`, adapted, only this ordering)
+
+### Controls
+
+- Nitro can have a second key on keyboard, besides holding the horn key: **F10 → Key bindings → Nitro**, or the launcher. No key is set at first. (this fork)
+- With **Keyboard and mouse** off, the button choices for cars, boats, aircraft and drones now apply on a controller. The game did not know which seat you were in. (this fork)
+- With **Keyboard and mouse** off, `VehicleAutoCenter = off` is respected too. ([#223](https://git.gtahub.st/skuza/vodka/pulls/223), `@hombagay`)
+- The right stick works again after the mouse was moved on the weapon wheel and similar screens. ([#188](https://git.gtahub.st/skuza/vodka/pulls/188), `@Ibn_batutta`, adapted)
+- The mouse steers the weapon and radio wheel also with `NativeAim = 0`. ([#185](https://git.gtahub.st/skuza/vodka/pulls/185), `@Nikita-P`)
+- On the pause map, **Space** and **Shift** act where the mouse points and no longer jump to the middle. ([#251](https://git.gtahub.st/skuza/vodka/pulls/251), `@zDiazG`)
+- Switching weapons with the mouse wheel is set up only once the game's controls are ready. If that happened too early, the wheel could stay wrong for the whole session. ([#248](https://git.gtahub.st/skuza/vodka/pulls/248), `@hombagay`)
+- Chinese, Japanese and Korean input methods no longer open over the game. ([#112](https://git.gtahub.st/skuza/vodka/pulls/112), `@rodziggy`)
+- One unreadable line in `bindings.ini` no longer blocks every change made in F10. The line becomes a comment. ([#201](https://git.gtahub.st/skuza/vodka/pulls/201), `@rodziggy`)
+
+### Launcher and overlay
+
+- The launcher does not update itself. New versions are on the [releases page](https://github.com/Cr1TiKa7/frostbite/releases). **GitHub** at the top right and the report button lead to Frostbite. (Frostbite)
+- The estimate of video memory learns from your last run, if that run used more than expected. It never goes down because of it. (this fork)
+- If your last run with the same settings ran short of memory, the launcher shows a tight fit. (this fork)
+- With **Ultrawide** on and **Resolution** on **Auto**, the estimate uses the size set in `uw-options.ini` and not the whole display. (this fork)
+- Words such as `yes`, `no`, `true` and `false` now mean the same in all the shared on/off environment variables. (this fork)
+- The launcher and the performance overlay show the fork's version. (this fork)
+- The performance panel (**F9**) can also sit at the top center or bottom center. ([#283](https://git.gtahub.st/skuza/vodka/pulls/283), `@xicvz`, adapted)
+- Its position and the overlay opacity can be set in the launcher under **Settings → Display → Overlays**. ([#181](https://git.gtahub.st/skuza/vodka/pulls/181), `@Nikita-P`)
+- A frame rate limit of 25 FPS is offered in F10 and the launcher. ([#162](https://git.gtahub.st/skuza/vodka/pulls/162), `@hombagay`)
+- The first processor figure after you reopen the full panel is correct, and the busiest thread is no longer mixed up with an older one. ([#193](https://git.gtahub.st/skuza/vodka/pulls/193), `@Ibn_batutta`, adapted)
+- The launcher and F10 now say that async compute only works with 5 rendering threads. On most PCs more are used, so the switch did nothing. ([#116](https://git.gtahub.st/skuza/vodka/pulls/116), `@rodziggy`, adapted), ([#167](https://git.gtahub.st/skuza/vodka/pulls/167), `@Ibn_batutta`)
+- If the launcher's page cannot start, it tries once more with a separate browser profile. ([#241](https://git.gtahub.st/skuza/vodka/pulls/241), `@hombagay`)
+- The error box at startup opens in front of other windows. ([#230](https://git.gtahub.st/skuza/vodka/pulls/230), `@hombagay`)
+- `vodka-continued.exe` has the VODKA icon. ([#256](https://git.gtahub.st/skuza/vodka/pulls/256), `@hombagay`)
+- 28 error messages were translated to Simplified Chinese, and about a dozen others to all launcher languages. ([#257](https://git.gtahub.st/skuza/vodka/pulls/257), `@hombagay`), ([#203](https://git.gtahub.st/skuza/vodka/pulls/203), `@rodziggy`, adapted)
+- On Linux laptops, the launcher waits long enough for a sleeping NVIDIA card to answer. ([#237](https://git.gtahub.st/skuza/vodka/pulls/237), `@imbusy`)
+
+### For troubleshooting
+
+These changes explain a problem better. They do not repair it.
+
+- System checks and crash cards mention processor and memory errors that Windows has logged. Only their number is read. ([#240](https://git.gtahub.st/skuza/vodka/pulls/240), `@hombagay`)
+- Crash cards now name heap corruption and a full thread stack. ([#202](https://git.gtahub.st/skuza/vodka/pulls/202), `@rodziggy`, adapted)
+- Faults inside Windows' own D3D12 file get a card of their own, without advice that does not apply. ([#207](https://git.gtahub.st/skuza/vodka/pulls/207), `@hombagay`, adapted)
+- If a native mod was involved in a crash, the card names mods as a possible cause and says how to test without them. ([#211](https://git.gtahub.st/skuza/vodka/pulls/211), `@hombagay`)
+- If the game ended because the graphics card did not answer for 20 seconds or more, the card says so. ([#169](https://git.gtahub.st/skuza/vodka/pulls/169), `@Ibn_batutta`)
+- Any damaged `.rpf` file is recognised, not only `packs.rpf`. ([#212](https://git.gtahub.st/skuza/vodka/pulls/212), `@hombagay`, adapted)
+- If Windows lost the drive while playing, the launcher says that and no longer blames the game files. ([#229](https://git.gtahub.st/skuza/vodka/pulls/229), `@hombagay`)
+- `LARP_COMPUTE_RUN` can now be tried on NVIDIA cards under Windows against graphics card hangs. It is off unless you set it, and not proven to help. ([#249](https://git.gtahub.st/skuza/vodka/pulls/249), `@hombagay`)
+- The warning about slow shader building names the driver calls that are running. ([#243](https://git.gtahub.st/skuza/vodka/pulls/243), `@hombagay`)
+- The log says when `LARP_DEFER_LISTS` has switched deferred lists off. ([#143](https://git.gtahub.st/skuza/vodka/pulls/143), `@hombagay`)
+- Graphics card crash reports also name the work before the point where the card stopped. ([#141](https://git.gtahub.st/skuza/vodka/pulls/141), `@hombagay`)
+- Reports about waiting for the graphics card leave room for the work that matters. ([#210](https://git.gtahub.st/skuza/vodka/pulls/210), `@Ibn_batutta`)
+- The log shows both limits for shader building while you play. ([#213](https://git.gtahub.st/skuza/vodka/pulls/213), `@Ibn_batutta`, adapted)
+- `LARP_LOG_HITCH_DETAIL` accepts more ways to say "on", and the log says at the start whether it is on. ([#208](https://git.gtahub.st/skuza/vodka/pulls/208), `@Ibn_batutta`, adapted)
+- Detailed hitch reports split the time spent on streamed textures into five steps. ([#221](https://git.gtahub.st/skuza/vodka/pulls/221), `@hombagay`, adapted)
+- Hitch reports give three different waits their own names. ([#43](https://git.gtahub.st/skuza/vodka/pulls/43), `@Ibn_batutta`)
+- The optional trace of submissions no longer subtracts work that was done earlier on another thread. ([#42](https://git.gtahub.st/skuza/vodka/pulls/42), `@Ibn_batutta`)
+
+### Developers and packaging
+
+- Release programs no longer contain the folder names of the PC that built them, and the release script refuses a package that does. (this fork)
+- The package holds the licence texts of libopus and libdeflate. (this fork)
+- The project lives on GTA Hub. A workflow for GitHub Actions can build and publish releases by hand. It skips four tests that need a graphics card and leaves the comparison of shader bytes to packaging. (this fork)
+- Source files keep fixed line endings, so builds from different PCs can use the same shader cache. (this fork)
+- The shader table and its tests match this fork's road fix. (this fork)
+- Code, launcher styles and shader sources that nothing used are gone. (this fork)
+- The code graph used for development covers fewer folders. (this fork)
+- Dead GitHub links in the documents lead to the copies on GTA Hub. ([#216](https://git.gtahub.st/skuza/vodka/pulls/216), `@rodziggy`, adapted)
+- The Linux link in the issue form works again. ([#114](https://git.gtahub.st/skuza/vodka/pulls/114), `@rodziggy`, adapted, only this link)
+- PS5 Pro can be chosen in bug reports. ([#219](https://git.gtahub.st/skuza/vodka/pulls/219), `@Ibn_batutta`)
+- The run record accepts the same upscaler and colour filter values as the game. ([#215](https://git.gtahub.st/skuza/vodka/pulls/215), `@rodziggy`)
+- In input scripts, a new press of a button is no longer ended by the release of an earlier one. ([#115](https://git.gtahub.st/skuza/vodka/pulls/115), `@rodziggy`)
+- The list of regression tests points to the right file again. ([#117](https://git.gtahub.st/skuza/vodka/pulls/117), `@rodziggy`)
+
+## Good to know
+
+Watch for these while you play:
+
+- **The first start can take longer.** Coming from the original or from an early version of this fork, the list of prepared shaders is made again, and coming from the original the changed road shaders too. Keep your shader cache.
+- **Objects may appear a moment late.** That is the price of shorter freezes. An object that stays missing is worth a report.
+- **One wait has no limit.** The first time the shader for distant window lights is built, the game waits until it is ready.
+- **Flickering, wrong colours or textures that load again** can point to the memory changes. Sharing can be switched off, see below.
+- **Neural Rendering may stay paused for longer** when video memory is short.
+- **Only DLSS frame generation pauses while minimized.** FSR and XeSS are unchanged.
+- **A drifting right stick** that rests past about 25% keeps the mouse off the weapon wheel and similar screens.
+- **Playing with a controller only, and Reflex 2 Frame Warp on:** it now uses its gentler profile in vehicles, because the seat is known. Frame Warp is off by default.
+- **After saving keys in F10**, look for a new comment in `bindings.ini`. It marks a line that could not be read.
+- **The title screen fix leaves no line in the log** when it steps in.
+
+What you can switch off or on:
+
+| Setting | Effect |
+| --- | --- |
+| `LARP_ALIAS_SHARE=0` | Render targets no longer share video memory. Uses more of it. |
+| `LARP_TRIM_EMPTY_PAGES=0` | Empty game memory stays in RAM even when RAM is short. |
+| `LARP_KIND_LOOKUP_GUARD=0` | Turns off the title screen fix. |
+| `LARP_COMPUTE_RUN=8` | Adds a wait after every 8 compute steps, or any number you choose. NVIDIA under Windows. May cost speed. Remove it to turn it off. |
+| `LARP_LOG_HITCH_DETAIL=1` | More detail about long frames in the log. |
+| `LARP_LOG_THREAD_CPU=1` | Logs the busiest threads while the full performance panel is open. |
+| **Neural Rendering**, **Frame generation**, **Async compute** | Can be turned off in the launcher's settings. |
+
+The names in capitals are environment variables. Close the launcher, set the variable and start the launcher from the same PowerShell window:
+
+```powershell
+$env:LARP_ALIAS_SHARE = '0'
+.\vodka-continued-launcher.exe
+```
+
+The other changes have no switch. To go back, restore the copy of your folder.
+
+This fork's builds do not use the performance profile that the original's builds use, so they may run slightly slower.
+
+## Install
+
+You need a working VODKA folder. If you have none, follow the [quick start in the guide](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/docs/vodka-guide.md#quick-start) with the files from this fork.
+
+1. Close the game and the launcher.
+2. Copy your VODKA folder, your saves and your launcher settings to a safe place. **Settings → Launcher → Folders** shows where your saves are. The launcher settings are in `launcher-config.json`, in `%APPDATA%\app.skuza.vodka` or beside the launcher.
+3. Download `vodka-continued-win64.zip` and `SHA256SUMS.txt` from the [releases page](https://github.com/Cr1TiKa7/frostbite/releases), and `vodka-continued-hustler-win64.zip` if you want Hustler. Compare the checksum with `Get-FileHash -Algorithm SHA256 .\vodka-continued-win64.zip`.
+4. Extract the ZIP over your VODKA folder and replace the files. Your runtimes and mods stay in place.
+5. Start `vodka-continued-launcher.exe` from that folder. It should show **v0.2.0**.
+6. Delete `vodka.exe` and `vodka-launcher.exe` if they are still in the folder. They are the old programs under their old names. Point your own shortcuts, and anything that watches for `vodka.exe`, to the new names. If you raised the driver's shader heap or chose the graphics card for `vodka.exe`, **System → Health** offers it again for the new name.
+
+**Coming from the original, from Vodka Continued or from Frostbite 0.1.x, install this version by hand.** Their launchers do not offer it.
+
+Frostbite does not look for updates. Install a later version by hand, in the same way.
+
+Installing a release of the original by hand replaces this fork's changes.
+
+### Linux (experimental)
+
+Nobody has played this build on Linux yet. The launcher was tested on Ubuntu 22.04 without the game. Reports are welcome.
+
+Download `vodka-continued-linux-x86_64.tar.gz` and `SHA256SUMS.txt` from the [releases page](https://git.gtahub.st/ClemEsBot1/vodka-continued/releases), extract it into a new folder and start `vodka-continued-launcher`. You need Proton with [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher), or Wine with vkd3d-proton. The [Linux guide](linux/README.md) has every step. Updates on Linux are installed by hand.
+
+## Report a problem
+
+Use [Frostbite's issues page](https://github.com/Cr1TiKa7/frostbite/issues), not the original's. Say what you did, which graphics card and driver you have, and add `launcher.log`. Check the log for personal details first.
 
 ## Requirements
 
-- **Minimum GPU** is **NVIDIA RTX** or **AMD Radeon RX 6000+ (RDNA 2+)**, with **8 GB or more of VRAM** on either family. NVIDIA RTX is the tested Windows configuration. GPUs without mesh shaders may show missing objects.
-- ⚠️ AMD Radeon support is experimental (RDNA 2 or newer). Even high-end GPUs may crash, show missing textures or fail to start. Start with FSR and frame generation off.
-- Selected Radeon RX 7000 cards enable the car glass shader by default. RX 6000, RX 9000 and unrecognized Radeon devices skip it because some drivers hang or crash during compilation. Car windows may appear dark or flicker when it is skipped. Set `LARP_AMD_GLASS_PREPASS=0` before starting the launcher to disable the shader on other Radeon cards.
-- Windows 10 or 11 x64 and an x86-64-v3 CPU with AVX2. For experimental Linux support, see the [Linux guide](linux/README.md).
-- A Direct3D 12 GPU and driver with enhanced barriers, Shader Model 6.6, Resource Binding Tier 3 for direct descriptor indexing, and support for 32-lane waves. Hardware ray tracing requires DXR. The benchmark below used an RTX 3070 and the Series S preset. Other GPUs, drivers, and the Series X preset may behave differently. [Direct3D 12 descriptor indexing requirements](https://microsoft.github.io/DirectX-Specs/d3d/HLSL_SM_6_6_DynamicResources.html#device-capability).
-- On Windows, Microsoft Direct3D 12 Agility SDK 1.620.2 beside the executable. The downloader also offers DLSS, FidelityFX, Streamline, and SDL3 for the features you use.
-
-## Quick start
-
-For a per-user Windows installation, download `VODKA-Setup.exe` and `SHA256SUMS.txt` from the same release. Compare the installer hash using `Get-FileHash -Algorithm SHA256 .\VODKA-Setup.exe` before running it. Choose a dedicated VODKA folder.
-
-For a portable installation, download `vodka-win64.zip` and `SHA256SUMS.txt` from the same release. Compare the listed hash with the output of `Get-FileHash -Algorithm SHA256 .\vodka-win64.zip`, then extract the ZIP to a writable folder outside your game directory.
-
-To keep launcher settings beside the executable, create an empty file named `vodka-portable.txt` next to `vodka-launcher.exe` before first launch. Existing saves and settings stay where they are.
-
-New installations follow the Windows display language. Choose **Settings → Game & Paths → Launcher Language** to switch languages or return to **System Default**. This setting only changes the launcher. The game has its own text and subtitle setting.
-
-With multiple controllers connected, Auto checks for duplicate input from remapping software. This can delay PlayStation buttons and triggers by about 16 ms. Two simultaneous button presses on different controllers can look like a duplicate.
-
-If a PlayStation controller does not respond, install **SDL3** under **Runtimes** and choose **SDL** under **Settings → Controls → DualSense Controller → PlayStation input**. Restart the game. **Native** gives the controller priority and pauses other controllers while it reports input. **Auto** respects your existing environment overrides. Switching input modes keeps your saved trigger and vibration preferences.
-
-If the mouse pointer stays visible while you use a controller, try setting `LARP_HIDE_PAD_CURSOR=1`. You can also edit `bindings.ini` during play. The game reloads saved changes automatically.
-
-### GUI launcher
-
-Keep `vodka-launcher.exe` beside `vodka.exe`. Start on **Play**, choose your game folder and install the recommended files under **Runtimes**. Use **Repair** for files that fail verification. Set graphics options on **Play** and remap keys in **Settings → Controls**. Changes save automatically. If the launcher reports a missing Microsoft Edge WebView2 Runtime, install or repair the Evergreen Runtime and reopen the launcher. The `vodka.exe` command line works without WebView2.
-
-To watch the opening videos, turn off **Settings → Game & Paths → Skip Intro Movies** before starting the game.
-
-**Go back to an older version** in **Settings → Game & Paths → Previous versions**. Select an eligible stable release from v0.4.15 onward, then confirm **Install and restart**. This changes the VODKA launcher and runtime together. Game files, saves and caches stay in place. Older launchers may ignore newer settings, so keep a copy of custom settings and shaders. Use **Check updates** to return to the latest release.
-
-### First-person camera
-
-First-person FOV requires the supported 1.0.2.1 game executable. Open **Settings → Graphics → First-person FOV** or use **F10 → HDR & FX** in the game. Select **Default** to keep the original camera, or choose 70° to 120°. The number is the base horizontal angle on a 16:9 screen. Zoom and camera effects can change the visible angle. **F7** switches camera mode on supported builds.
-
-### HDR
-
-Turn on HDR in Windows, enable **HDR10** in **Settings → Graphics**, then restart the game. Adjust the four sliders there or use **F10 → HDR & FX** for live changes. **Default** keeps the game's own picture settings. Other values override the game's HDR menu each time it applies settings.
-
-- **HDR peak brightness** (`hdr_peak_brightness`) sets the brightest highlights. Match your display's peak brightness. Choose 400 to 2000 nits in steps of 100, or 2500, 3000 or 4000. The game defaults to 1000.
-- **HDR black level** (`hdr_black_level`) controls shadow depth. Lower values give deeper blacks.
-- **HDR brightness** (`hdr_brightness`) controls overall brightness within the peak limit. Both brightness and black level range from 0 to 100 in steps of 5 and default to 50.
-- **HDR HUD brightness** (`hdr_paper_white`) sets the brightness of the HUD, menus and overlays. Choose 80, 100, 120, 150 (default), 180, 203, 250, 300, 400 or 500 nits. Direct `vodka.exe` launches also accept `LARP_HDR_PAPER_WHITE` from 80 to 500. The launcher clears this variable, so use the slider when launching from there.
-
-If the picture starts dim, change an HDR picture value in F10 and change it back. The game normally gets a one-frame black level adjustment shortly after the world appears to refresh its HDR settings. Set `LARP_HDR_REFRESH=0` to disable this startup workaround for troubleshooting.
-
-### Linux launcher
-
-Windows and Linux use the same Tauri launcher. On Linux, install GTK 3 and WebKitGTK 4.1, extract `vodka-linux-x86_64.tar.gz` on a Linux filesystem and run `./vodka-launcher` inside the extracted `vodka` directory. In **System**, choose Proton with umu or an initialized Wine prefix for the Windows runtime, then select **Check setup**. Linux support is experimental. See the [Linux guide](linux/README.md) for dependencies, manual updates and command-line helpers.
-
-### Command line
-
-Open PowerShell in the extracted folder. This example downloads the Direct3D runtime, DLSS, Streamline, MFG-Unlocker (for RTX 20/30/40 DLSS Frame Generation), FidelityFX, and SDL3. Use `-Components D3D12` for the Direct3D runtime alone. The downloader verifies pinned SHA-256 digests and saves upstream license terms beside them.
-
-```powershell
-.\scripts\get-runtimes.ps1 -Components D3D12,DLSS,Streamline,MFG,FSR,SDL3
-$env:LARP_DLSS_PATH = Join-Path $PWD.Path 'dlss'
-$env:LARP_STREAMLINE_DIR = Join-Path $PWD.Path 'streamline'
-$env:LARP_MFG_UNLOCKER = Join-Path $PWD.Path 'mfg\MFGUnlocker.dll'
-$env:LARP_FSR_PATH = Join-Path $PWD.Path 'fsr'
-$env:LARP_RESOLUTION = '1920x1080'
-$env:LARP_FRAME_RATE = '60'
-.\vodka.exe run 'F:\Games\Xbox Series Title\game_scarlett_master.exe' --execute --console series-s
-```
-
-Run `.\vodka.exe config` to see the active data and cache paths. On Windows they default to `%LOCALAPPDATA%\larp\data` and `%LOCALAPPDATA%\larp\cache`. If a `data` or `cache` folder already exists beside `vodka.exe`, as in a portable installation, that folder is used instead, and the launcher picks it up on first run too. Set `LARP_DATA_DIR` and `LARP_CACHE_DIR` to use other locations outside the source checkout.
-
-### DLSS 5 Neural Rendering
-
-Neural Rendering is experimental and off by default. It requires native Windows, an active upscaler and a current NVIDIA driver. Use **Get Runtimes** to install the model. GeForce RTX 50 and recognized RTX PRO Blackwell workstation and laptop GPUs require a signed NVIDIA model and confirmation from NGX. GeForce RTX 20/30/40 and recognized RTX A-series and RTX Ada workstation and laptop GPUs prefer the signed model and can use the SHA-256-verified openNR fallback with driver 610.88 or newer. A model number alone, such as RTX 5000, does not identify the architecture.
-
-### Native DLSS Frame Generation on RTX 20/30/40/50 (Built-in MFG-Unlocker)
-
-On NVIDIA RTX GPUs (including RTX 20/30/40 series), the launcher integrates [Universal MFG-Unlocker v1.7.3](https://github.com/dashdogy/MFG-Unlocker) directly alongside NVIDIA Streamline so you get **native DLSS Frame Generation (2×–4×) + NVIDIA Reflex** with much higher visual quality than FSR Frame Generation:
-
-```ini
-upscaler = dlss
-upscaler_mode = quality
-frame_generator = dlss
-frame_generation = 2x
-reflex = on
-```
-
-Game Default (TAAU) uses the game’s own upscaler. At 1920×1080 it renders at 1280×720. Existing `upscaler = off` settings keep this behavior.
-
-`upscaler_mode` takes `native` (DLAA with DLSS), `ultra quality`, `quality`, `balanced`, `performance` or `ultra performance`.
-
-For Series S DLAA, select an output resolution up to 2560×1440, then choose DLSS and Native / DLAA. Auto works if it selects DLSS. Native mode is experimental on Series S and falls back to Quality if the memory checks fail.
-
-With DLSS, FSR or XeSS, Auto selects Quality on Series S and Performance on Series X. Scaled render sizes round to whole 16-pixel tiles to keep reflection buffers aligned: at 1920×1080, Quality renders at 1280×720 and Performance renders at 960×544 on either profile (1920×1088 for Series X Performance at 3840×2160). DLAA uses the exact output resolution. The launcher shows the expected input size beside each mode. Press F9 to see the game’s actual render and output sizes. The separate DLSS model preset changes how DLSS processes the image.
-
-Choose **Performance overlay size** in **Graphics** or **F10 → HDR & FX** to resize the F9 panel from 75% to 200%. The panel shrinks to fit smaller windows. The default is 100%. An explicit `LARP_PANEL_SCALE` value such as `125%` overrides the saved size.
-
-**XeSS frame generation** — Install **Intel XeSS** under **Runtimes**, set **Frame generation** to **2x**, then select **XeSS** as the **Frame generator** on NVIDIA or AMD. Restart the game. You can keep DLSS as your upscaler. This selects Intel’s swap chain and skips MFG Unlocker. It does not load a separate XeSS engine from an external SM86 pack.
-
-FSR is also available for both upscaler and frame generator (`frame_generator = fsr`, `frame_generation = 2x`). The benchmark figures below count native rendered frames with frame generation disabled.
-
-### PC Setup
-
-The launcher's **PC Setup** page checks the usual causes of crashes and low frame rates: pagefile, NVIDIA shader cache profile, which GPU runs `vodka.exe` on PCs with two GPUs, hardware-accelerated GPU scheduling, driver version, game files, controller remappers, overlays, RAM and disk space, plus settings for your card's VRAM. **Apply all recommended** fixes them in one go (pagefile and GPU scheduling ask for administrator approval and a restart). Coming from LarpCity? The same page finds your LarpCity saves and imports them, backing up VODKA's own saves first.
-
-### Mods
-
-Open **Mods** in the launcher and select **Open folder**. Copy trusted `.dll` or `.asi` files directly into the `mods` folder beside `vodka.exe`. Return to the launcher to refresh the list. Mods can access your files and run code on your PC.
-
-Close the game before switching mods on or off. The next launch uses the enabled files. Check **Console** for load errors. The optional extra folder is searched first. Duplicate names can be skipped, and ViceHook manages nearby ASI files.
-
-**Native mods** and **VISE** are separate. Disabling native mods leaves VISE active. If VISE is installed, manage its loader, plugins and scripts in its own section. Luau scripts need `vise-luau.asi`. The launcher leaves conflicting files alone.
-
-For command-line use, `LARP_MODS_DIR` adds a search folder and `LARP_NO_MODS=1` disables native mods. Native loading is based on LarpCity.
-
-### Ultrawide (built-in VI-Ultrawide)
-
-Turn on **Ultrawide** in the launcher's Graphics page (or set `LARP_ULTRAWIDE=1`) to play at your monitor's own resolution: 21:9, 32:9 or any other shape, with the HUD and menus laid out for it and the loading art fitted. It is [VI-Ultrawide](https://github.com/outcome/VI-Ultrawide) by **outcome**, built into `vodka.exe` (no `dxgi.dll` needed). Its options (a fixed `res_x`/`res_y` instead of the monitor's, `fov_scale`, `hud_scale`, `disable_upscaling`, ...) are in `ultrawide\uw-options.ini` beside `vodka.exe`, created on the first start with it on. Off by default; 16:9 players need nothing.
-
-**Ultrawide and 16:10 monitors** — Choose **3440×1440** or a 16:10 size under **Resolution**, or set `LARP_RESOLUTION` to a preset such as `3440x1440`. These presets use VI-Ultrawide’s resolution, aspect ratio and UI fixes automatically, even with the Ultrawide toggle off. They ignore `uw-options.ini`. To return to a standard mode, turn off Ultrawide and choose Default or a 16:9 resolution.
-
-### Native PC Keyboard & Mouse Controls
-
-VODKA ships with native 1:1 raw mouse aiming, context-aware per-seat driving/boat/aircraft controls, surgical native RAGE actions (`H` headlights, `G` quick throw/detonate, `X` swap camera shoulder, `Ctrl` underwater dive, `RMB` drive-by aim without braking, scroll-wheel weapon switching, 0 ms minigame right-stick detection), PC keyboard key-cap / PlayStation button prompts, and a live in-game **`F10 → Controls`** editor (ported from `CNF-Mouse-Keyboard`, `Night6767/NativeKeyboardandMouse`, `Darner`, and `larpcity/larp`, GPL-3.0-or-later).
-
-Keep your current controller scheme. With the default keyboard bindings, use **Shift** to run, **Space** to jump or use the handbrake, **Ctrl** to crouch or lean, **N** for the horn, and **Enter** to confirm menus. For automatic repeated taps, assign **Shift** to **Auto-Sprint Key** and choose **Tap A** under **Sprint Mode**. To mute controller feedback, set **Vibration & Haptics Strength** to **0** in the game's controller settings.
-
-**Partial trigger pressure** — For a minigame that needs a steady trigger, hold **U** for LT or **O** for RT. Each starts at 50%. For a single-trigger prompt, a vehicle interaction, or a minigame that doesn't detect these keys, hold **Alt** as well (the default **RightStickMouse** modifier).
-
-| Hold | Decrease | Increase |
-| --- | --- | --- |
-| **U** for LT | **7** | **8** |
-| **O** for RT | **9** | **0** |
-
-Use the top row of number keys. Release the number to keep that pressure, then release **U** or **O** to let go of the trigger. You can hold both triggers at different levels. For example, to steady engine RPM, hold **Alt + O**, tap **9** or **0** until the gauge is in range, then keep holding **Alt + O**. Existing key assignments take priority. In detected two-trigger minigames, the mouse buttons also raise pressure gradually while held and lower it on release.
-
-**Aircraft** — With keyboard driving enabled, pilots use **W/S** for throttle, **Shift/Ctrl** for pitch, **Q/E** for yaw and **G** for landing gear. Throttle follows the forward and back bindings. Choose two non-conflicting pitch keys under **Vehicles & Aircraft** to keep those keys on throttle. If either direction has no usable key, forward and back control pitch instead.
-
-- **Live hotkeys:** `F5` Force On-Foot toggle · `F6` cursor lock/unlock · `F7` First-Person View · `F8` cycle vehicle camera auto-center (`auto` 1.5 s / `off` / `on`) · `[` / `]` live AimSensitivity · `F9` performance HUD · `F10` settings & live Controls · `Alt+Enter` borderless fullscreen toggle.
-
-### Photo mode export
-
-Use the game's capture action in photo mode to save a full-size SDR PNG. The file is in the `screenshots` folder under Vodka's active data directory. Run `vodka.exe config` to see the directory, or set `LARP_DATA_DIR` to choose it. HDR10 captures are converted to SDR for the PNG.
-
-### Post-Processing & Screen Effects
-
-In **Settings → Graphics → Post-Processing & Screen Effects** (also in `settings.ini` and the in-game `F10` menu), you can toggle:
-
-- **Motion Blur** (`motion_blur`) — camera and object motion blur.
-- **Depth of Field** (`depth_of_field` / `LARP_DEPTH_OF_FIELD=0`) — *experimental*; disables depth-of-field blur so everything stays in focus.
-- **Vignette** (`vignette` / `LARP_VIGNETTE=0`) — *experimental*; disables final-pass corner darkening (re-translates only the ~13 composite shaders on next launch).
-- **Aim & Speed Vignette** (`aim_vignette` / `LARP_AIM_VIGNETTE=0`) — *experimental, build 1.0.2.1*; disables the extra dark vignette and exposure shift while aiming or driving fast.
-- **Dark Screen Edges** (`dark_edges` / `LARP_DARK_EDGES=0`) — *experimental, partial*; disables the dark top/bottom/side screen gradients in both the composite and local-exposure grid.
-- **Heat Haze** (`heat_haze` / `LARP_HEAT_HAZE=0`) — *experimental*; takes the built-in zero-heat-haze skip path in `PS_EarlyComposite_HeatHaze_*` and `CS_*ApplyDiffusionInScattering_HeatHaze`, removing heat shimmer distortion while keeping sky and atmospheric scattering intact.
-
-All five shader/hook toggles default to **On** (leaving the title's look and full shader cache untouched until toggled off).
-
-## Performance
-
-Measured on an **RTX 3070 8 GB** + **Ryzen 5 7600 (6C/12T)**, Xbox Series S preset, **1920×1080**, **DLSS Quality (Preset K)**, **Hardware Ray Tracing ON**, **Native / Frame Generation OFF**, 8 subrender workers, warm caches:
-
-### VODKA v0.4.0 vs LarpCity `v1.2.6-rc.2` (Back-to-Back Warm Runs, `-NoCardTimes`)
-
-| Benchmark | **VODKA v0.4.0** | LarpCity `v1.2.6-rc.2` (`06c7b857`) | Gain |
-| --- | ---: | ---: | ---: |
-| **City — Median (120 s open world)** | **`30.4 fps`** (`33.0 ms`) | `25.4 fps` (`39.4 ms`) | **+19.7%** (`+5.0 fps` / `-6.4 ms`) |
-| **City — Matched Draws (`8.4k–9.1k`)** | **`29.8 fps`** | `26.0 fps` | **+14.6%** (`+3.8 fps`) |
-| **City — 1% Low (p99 frametime)** | **`23.4 fps`** (`42.8 ms`) | `20.4 fps` (`49.1 ms`) | **+14.7%** (`+3.0 fps`) |
-| **City — CPU Frame Prep** | **`3.9 ms`** | `6.3 ms` | **-38.1%** (`-2.4 ms`) |
-| **Prologue — Median (best of 2 `rc.2`)** | **`47.0 fps`** | `43.2 fps` | **+8.8%** (`+3.8 fps`) |
-| **Prologue — 1% Low (p99 frametime)** | **`36.2 fps`** | `33.0 fps` | **+9.7%** (`+3.2 fps`) |
-| **Prologue — Peak VRAM** | **`6,122 MB`** | `6,414 MB` | **-292 MB** |
-
-### Deterministic Prologue Cutscene (Historical Progression, `-NoCardTimes`)
-
-| Metric / Draw Band | Original `cnf` v2 (`ce75e9b`) | **VODKA v0.2.2** | **VODKA v0.3.0 (Fat LTO + PGO)** | Gain vs `cnf` v2 |
-| --- | --- | --- | --- | --- |
-| **Overall Median FPS** | `40.20 fps` (`25.60 ms`) | `49.70 fps` (`20.10 ms`) | **`49.70 fps`** (`20.10 ms`) | **+23.6%** (`-5.50 ms`) |
-| **Overall Mean FPS** | `36.34 fps` | `45.59 fps` | **`47.11 fps`** | **+29.6%** |
-| **500–2000 draws** (interior / close-ups) | `43.80 fps` (`23.90 ms`) | `52.50 fps` (`19.10 ms`) | **`55.20 fps`** (`18.10 ms`) | **+26.0%** (`-5.80 ms`) |
-| **3000–4500 draws** (heavy outdoor / water) | `27.60 fps` (`36.20 ms`) | `35.90 fps` (`27.80 ms`) | **`38.60 fps`** | **+39.9%** |
-| **4500–7000 draws** (peak complexity) | `31.50 fps` (`31.70 ms`) | `35.90 fps` (`27.80 ms`) | **`36.90 fps`** | **+17.1%** |
-| **Time to World Entry** | `60.5 s` | `52.4 s` | **`42.4 s`** | **-29.9%** (`-18.1 s`) |
-| **Peak VRAM** | `7511 MB` | `7428 MB` | **`6415 MB`** | **-1096 MB** |
-
-### Apples-to-Apples Same-Path `v0.2.2` → `v0.3.0` Progression (`LARP_CARD_TIMES=1`, `-Fast`)
-
-| Build (same binary path & warm cache) | Overall Median | Mean | 1% Low | CPU Prep Median | `500–2000` draws | `3000–4500` draws |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **VODKA v0.2.2** baseline | `38.70 fps` (`26.00 ms`) | `39.67 fps` | `25.40 fps` | `6.20 ms` | `49.50 fps` (`22.00 ms`) | `30.20 fps` |
-| **VODKA v0.3.0 (Fat LTO + PGO)** | **`50.00 fps`** (`20.00 ms`) | **`47.14 fps`** | **`33.40 fps`** | **`3.00 ms`** | **`55.70 fps`** (`18.40 ms`) | **`37.60 fps`** |
-| **Net `v0.3.0` Gain vs `v0.2.2`** | **+11.30 FPS (+29.2%)** | **+7.47 FPS** | **+8.00 FPS (+31.5%)** | **-3.20 ms (>2×)** | **+6.20 FPS (-3.60 ms)** | **+7.40 FPS (+24.5%)** |
-
-### Open-World City Stress Test (`v0.3.0`, 15 s warmup + 120 s measurement, `-NoCardTimes`, 7000+ draws)
-
-- **Overall:** **`33.00 fps` median** (`30.30 ms`), **`32.96 fps` mean**, **`48.4 s` world entry**, **`5867 MB` peak VRAM** (with NVIDIA DXCache trimmer reclaiming up to **~3.0 GB** of system RAM working set and `sendprep` gaining up to **1.29 ms/frame** of CPU/GPU overlap).
-- **By draw band:** `3000–4500`: **`37.70 fps`** · `4500–7000`: **`33.10 fps`** · `7000+`: **`32.00 fps`** (`31.30 ms`).
-
-In addition to Sprints 1–8 (which cut D3D12 command-list submissions from **152.5 to 78 lists/frame** and stripped >28,000 static DXIL instructions while keeping bit-exact unfused `SV_Position` invariance), `v0.3.0` adds Fat LTO + Prologue/City PGO (`x86-64-v3`), `RaytraceVBuffer` release-counter removal & `RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES` across 81 compute RT shaders, VRAM `LiveSlab` + `PREFER_FAST_TRACE` DXR acceleration, lock-free descriptor & region hot paths, 8 GB VRAM size-segregated heaps + `ownedslab` + `placeline`, split `sendprep` submissions, the complete **Gimzzy v3.0.0** audio-crackling and RAM/VRAM leak fix pack, and `larp-shader` exact mesh output counts & native f16/interp fixes. See the [changelog](CHANGELOG.md) for full details.
-
-### Offline shader prewarming
-
-To pre-translate shaders into the active `LARP_CACHE_DIR\shaders` cache before launching (also integrated into the GUI launcher):
-
-```powershell
-.\vodka.exe prepare-shaders 'F:\Games\Xbox Series Title' --pipelines
-```
-
-Choose **Settings → Advanced → Shader preparation**. **Full** is the launcher default. **Balanced** prepares compute shaders and graphics shaders used in previous draws. **Fast** translates shaders without preparing pipelines. On the command line, use `--prepare-mode full`, `--prepare-mode balanced` or `--prepare-mode fast`. The CLI defaults to Fast. The existing `--pipelines` flag selects Full and cannot be combined with `--prepare-mode`.
-
-## Diagnosing long frames
-
-For a repeatable GPU crash, enable **Settings → Advanced → GPU crash details** before launching again. This adds diagnostic overhead. Turn it off after collecting the log. Command-line users can set `LARP_D3D12_DRED=hw` for hardware breadcrumbs on supported devices.
-
-Keep the shader cache when updating. Upgrading to v0.7.7 requires one shader rebuild. Future updates can reuse unchanged translations when your GPU profile and settings match the verified shader table. The first launch can take longer while VODKA refreshes the pipeline manifest. It loads previously used pipelines and shadow casters while there is enough free RAM and Windows commit space.
-
-The log reports frame intervals of 65 ms or more after startup. Search for `hitch: frame interval` and `DLSS frame generation: paused`. Times are in milliseconds. The preparation, wait and presentation counters can overlap, so adding them can overstate the delay.
-
-Each hitch report shows the time and volume of data copied from the game's memory during preparation (`copies_ms`, `copies_mb`). `copyback_ms` measures time spent comparing and copying results back, and `copyback_mb` counts the data that changed. Both pairs measure activity between consecutive presents. Worker activity can cross frame boundaries, so compare several reports from the same view before attributing a slowdown to copying or streaming.
-
-Optional environment variables for troubleshooting are listed below. Restart the game after changing one.
-
-| Variable | Effect |
-| --- | --- |
-| `LARP_HITCH_MS=100` | Log frames of 100 ms or longer. Set to `0` to disable these reports. |
-| `LARP_HOST_RAM_FLOOR_MB=768` | Skip new optional GPU copies when free system memory drops below 768 MiB. Off by default. Host copies may take more memory and run slower. |
-| `LARP_THIN_PRIORITY=normal` | Restore the previous translator thread priority and Windows power policy. |
-| `LARP_THIN_PRIORITY=normal-unthrottled` | Keep translator threads at normal priority while requesting the same Windows power policy as the default demand mode. Use this to test priority inheritance separately from power throttling. |
-| `LARP_BG_ECORES=0` | Disable background efficiency-core placement on hybrid CPUs. |
-| `LARP_ADAPTIVE_MIP_LIMITS=1` | Experimental. Allow up to four times as many texture requests per frame after two slow frames. Keeps the game's page budget and returns to normal under RAM or VRAM pressure. Off by default. |
-| `LARP_IN_WORLD_PIPELINE_WORKERS=2` | Limit pipeline workers after startup to two, capped by the startup worker count. |
-| `LARP_LAZY_PIPELINES=1` | Skip replay of the full pipeline list. Compute, bake, cull and previously used graphics pipelines still load at startup. Leave Lazy Pipeline Compilation off for the smoothest first visit to a scene. |
-| `LARP_PIPELINE_BANNER=startup` | Show compilation progress only during startup. The launcher's hide option still takes precedence. |
-| `LARP_KEEP_GRAPHICS_PIPELINES=base` | Keep extra base pipelines in RAM. `all` adds quad variants. Both can increase startup time and memory use. Extra retention stops below 4 GiB of physical or commit headroom. Leave unset for selective preloading. |
-| `LARP_RR_PREWARM_SR=0` | Skip early creation of the fallback upscaler on high-memory GPUs. |
-| `LARP_DLSS_KEEP_SR=1` | Keep Super Resolution resident alongside Ray Reconstruction on all GPUs. By default, GPUs under 10 GiB DXGI budget (or with under 1 GiB headroom) release idle Super Resolution after 3 s of clean Ray Reconstruction to avoid duplicate VRAM use, with a 15 s backoff if the game alternates rapidly. Set `=0` to always release on any GPU. |
-
-Scheduling, pipeline retention and long-frame diagnostics incorporate work from [recompdev/Tequila v0.1.0](https://github.com/recompdev/tequila/tree/b1bafc74a939a183e36f98b175cb277c15a50b1f) under the GNU GPL.
+- Windows 10 or 11 (64-bit) and a processor with AVX2. For Linux, see [above](#linux-experimental).
+- An NVIDIA RTX card with 8 GB of video memory or more. AMD Radeon RX 6000 and newer, and Linux, are experimental.
+- Your own copy of the Xbox Series title. No game files are included.
+
+Everything else, such as settings, HDR, mods, ultrawide, controls, Linux and troubleshooting, is in the [original VODKA guide](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/docs/vodka-guide.md).
 
 ## Build from source
 
-Install Rust via rustup, Visual Studio Build Tools with the C++ x64 workload and Windows SDK, and an x64 DirectX Shader Compiler. This checkout specifies its Rust toolchain in `rust-toolchain.toml`. Set `DXC` to select a specific compiler. The launcher also needs Node.js 24, pnpm 11 and WebView2. Install NSIS for the Windows installer.
-
-Run checks from the repository root in PowerShell. The launcher check installs the locked dependencies and builds the web UI before compiling the Tauri tests. These checks do not require game files.
+You need Rust through rustup, Visual Studio Build Tools with the C++ workload and Windows SDK, the DirectX Shader Compiler, Node.js 24 and pnpm 11. NSIS is needed only for the installer.
 
 ```powershell
-.\scripts\check.ps1                   # Runtime and launcher
-.\scripts\check.ps1 -Scope Runtime    # Runtime only
-.\scripts\check.ps1 -Scope Launcher   # Launcher only
-.\scripts\tests\build-release.ps1     # Temporary packaging fixtures
+.\scripts\check.ps1            # Run the checks
+.\scripts\build-release.ps1    # Build the package into dist\
+.\scripts\build-release.ps1 -WithHustler    # Build the Hustler package too
 ```
 
-Keep `shader-replace` beside `vodka.exe` when moving a build. If you use a custom Cargo target directory, build with that directory selected to stage the matching shaders. You can also point `LARP_SHADER_REPLACE` to an existing compiled shader folder.
+Details are in the [guide](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/docs/vodka-guide.md#build-from-source).
 
-Keep Cargo build outputs separate for each checkout. Sharing a target directory between checkouts can reuse stale binaries. Cargo's registry cache can still be shared. Replacement shaders compile with up to four DXC workers. Use `cargo build -j 1` to compile them serially.
+## Modified version
 
-To package a clean checkout, run the release script. For a local test build with uncommitted changes, pass `-AllowDirty`.
+This is a modified version of VODKA by skuza, which was at <https://git.gtahub.st/skuza/vodka> until the project shut down. ClemEsBot1 has modified it since 2026-12-22. This version is dated 2026-12-24. Its source and releases are at <https://git.gtahub.st/ClemEsBot1/vodka-continued>. It is not an official VODKA release, and the original project does not support it.
 
-```powershell
-.\scripts\build-release.ps1
-```
+Frostbite is a modified version of Vodka Continued 1.0.2, dated 2026-12-25. It adds Hustler as a second engine and changes the name, icon, colours and update behaviour of the launcher. Its source and releases are at <https://github.com/Cr1TiKa7/frostbite>. Neither Vodka Continued nor CoinTosser supports it.
 
-The script builds `vodka.exe` with `-C target-cpu=x86-64-v3` and bundles it with `vodka-launcher.exe` and the replacement shaders. It writes the portable folder, ZIP, installer and checksums under `dist\`. Use `-SkipInstaller` for a portable build. This also removes any previous installer from `dist\`. Use `-TargetDir` for a dedicated Cargo output directory or `-SkipBuild` to repackage an existing compatible release build. Extract the resulting ZIP outside the checkout and follow the quick start.
+The licence is **GPL-3.0-or-later**, as for the original. See [LICENSE](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/LICENSE). The licence texts of bundled libraries are in the `licenses` folder of the package.
 
-## License and credits
+No game files are included. Some shaders in [`shaders/replace`](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/shaders/replace) are adapted from translations of the title's own shaders.
 
-VODKA is licensed under **GPL-3.0-or-later**. Third-party source retains its upstream notices. Publish each binary release alongside equivalent access to the complete corresponding source for that exact build at no additional charge, including its build scripts, shader sources, and launcher sources when applicable. See [LICENSE](LICENSE) and [GPLv3 section 6](https://www.gnu.org/licenses/gpl-3.0.html#section6).
+## Credits
 
-- **VIctory**, by Marvisak and contributors, provides the original Xbox Series compatibility layer. [VIctory](https://github.com/Marvisak/VIctory).
-- **XCL**, by ivall and contributors, served as a reference for title behavior. The resulting fixes were written in VIctory's code. [XCL](https://github.com/ivall/xcl).
-- **[@frizzynero](https://github.com/nerofrizzy)** (GitHub nerofrizzy) contributed the ideas and implementation behind the shader cache write fallback and opt-in sun-shadow tile packing adapted from [Whiskey v0.1.1](https://github.com/nerofrizzy/Whiskey/releases/tag/v0.1.1).
-- **[oVolkra](https://github.com/skuza-oss/vodka/pull/991)** corrected the layout of 3D texture mip levels across depth blocks in VODKA and [LarpCity](https://github.com/larpcity/larp/pull/4123).
-- **[wh0am-i](https://github.com/skuza-oss/vodka/pull/1314)** contributed the design for retaining warm pipeline lists across configurations.
-- **[borxR](https://github.com/skuza-oss/vodka/pull/1324)** contributed save read size checks.
-- **[YCX81](https://github.com/skuza-oss/vodka/pull/1327)** contributed launcher diagnostics for fatal missing imports.
-- **[CreativeNa](https://github.com/skuza-oss/vodka/issues/1323)** reported a compiler compatibility problem in two replacement shaders.
-- **[VGLALALA](https://github.com/VGLALALA/vodka-rdna/pull/63)** identified five pixel shaders for the optional Radeon discard workaround.
-- **[geektechniquestudios](https://github.com/larpcity/larp/pull/2998)** developed the fog tile bounds fix, ported to VODKA by **[rinsrevenge](https://github.com/skuza-oss/vodka/pull/404)**.
-- **Darner**, by TrustNo1 and contributors, provided mouse and keyboard bindings, 1:1 mouse look, map and menu hooks, and post-processing shader/hook strips (`depth_of_field`, `vignette`, `aim_vignette`, `dark_edges`, originally by way of VIda and ZiZc3's VI-Patch) ported from `v2026.12.04.01`. Darner also provided the benchmark baseline. [Darner](https://git.gtahub.st/TrustNo1/Darner).
-- **larp (CNF build)** and its contributors provided the direct source base for this fork. [CNF-larp-GTA-6](https://github.com/roystonfernz21/CNF-larp-GTA-6).
-- **Community Enhanced larp** (`gamingwithhomie/larp`) and its contributors provided several ported correctness, stability, performance, and screen-effect toggles (save recovery, indirect-record validation, BC7 dictionary decoding, GPU buffer sync/readback, `Wait32BitValueX` mask, Chapter 1 hang fix, upload deduplication, VRAM/RT/query optimizations, and PR #591 screen-effect wiring). [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
-- **VI-Ultrawide**, by outcome, provides ultrawide and any-resolution support with a scaled HUD (v0.1.9, built in as `crates/larp-ultrawide`). [outcome/VI-Ultrawide](https://github.com/outcome/VI-Ultrawide).
-- **Universal MFG-Unlocker** (`dashdogy/MFG-Unlocker`), downloaded on demand with pinned SHA-256 verification by the launcher and `scripts/get-runtimes.ps1`, unlocks native Streamline DLSS Frame Generation on RTX 20/30/40 GPUs. [dashdogy/MFG-Unlocker](https://github.com/dashdogy/MFG-Unlocker).
-- **OceanDrive**, by SpaYco and contributors (GPL-3.0), provided async depth-tested geometry / depth-only / shadow / quad-mask PSO compilation, slow PSO stall diagnostics, Series S native TAAU upscaler fallback, and automatic NVIDIA shader-heap profile setup. [OceanDrive](https://oceanport.site/SpaYco/OceanDrive).
-- **Upstream `larpcity/larp`** contributors (GPL-3.0-or-later) provided dozens of ported CPU/GPU/DXR/shader/correctness improvements integrated across `v0.3.0`–`v0.4.0` (including `#930`, `#1017`, `#1092`, `#1127`, `#1140`, `#1400`, `#1403`, `#1418`, `#1432`, `#1436`, `#1437`, `#1444`, `#1447`, `#1459`, `#1465`, `#1477`, `#1526`, `#1549`, `#1585`, `#1640`, `#1679`, `#1684`, `#1700`, `#1712`, `#1713`, `#1716`, `#1717`, `#1719`, `#1735`, `#1755`, `#1769`, `#1774`, `#1818`, `#1820`, `#1837`, `#1860`, `#1864`, `#1874`, `#1965`, `#2458`, `#3096`, `#3121`, `#3145`, `#3251`, `#3531`). [larpcity/larp](https://github.com/larpcity/larp).
-- **GIMZZY** (`GimzzyLarpSrcV3.0.0`, GPL-3.0-or-later) provided the audio crackling fix suite (MMCSS `"Pro Audio"` + `THREAD_PRIORITY_TIME_CRITICAL`, x86_64 MXCSR FTZ+DAZ denormal flushing, 60 ms XMA decoded-ahead lead buffer, pooled XMA/Opus buffers, non-blocking refill, 50 ms dry-hold), RAM/VRAM leak & settle-hitch cures (`drivercache` NVIDIA DXCache working-set trimmer, `sweepfree`, `cardwait`, placed-view shape ring & descriptor normalization), GPU overlap/RT improvements (`sendprep`, `placeline`, `cullfirst`, `LARP_RT_FAST_TRACE`), and `larp-shader` passes (`meshexact`, `interphigh`, `f16native`).
-- **DropItLikeItsHot** (`RicerBoy/DropItLikeItsHot`, GPL-3.0-or-later), **MiniXS** (`Androtim/MiniXS`, GPL-3.0-or-later), and **Boxon** (`CaullenOmdahl/Boxon`, GPL-3.0-or-later) provided `LARP_FILLED_LEVELS` (`#764`), the `descriptor::remake` / `with_host_or_pending` fixes (`#469`/`#471`), 64-way address-striped `watch.rs` + 4 KiB dirty tracking + 2 MiB `cold_skip` + hybrid `frame.rs` spin-sleep + dynamic MMCSS `"Games"` worker boost (`MiniXS #482`).
+Hustler is by CoinTosser, also under GPL-3.0-or-later. Its source is in [`engines/hustler`](engines/hustler), with its own [credits](engines/hustler/CREDITS.md) and a [list of our changes](engines/hustler/UPSTREAM.md).
+
+Thanks to skuza and to everyone whose work VODKA is built on. They are named in the [credits of the original](https://git.gtahub.st/ClemEsBot1/vodka-continued/src/branch/main/docs/vodka-guide.md#license-and-credits).
+
+Thanks to the authors of the pull requests used here: `@Ibn_batutta`, `@hombagay`, `@rodziggy`, `@groster17800`, `@Nikita-P`, `@xicvz`, `@adwen-007`, `@corych`, `@HabibX34`, `@imbusy`, `@lixonik`, `@zDiazG`.

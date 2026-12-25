@@ -1,9 +1,10 @@
 import { editRunner, resolvePendingImport, runRunnerAction } from './runner-actions'
-import { initBenchmark } from './pages/benchmark'
-import { initTestRun } from './pages/testrun'
 import type { DiagnosticLogLine, DiagnosticStatus } from './api/diagnostics'
 import { listenForProcessStatus } from './api/launcherShell'
 import { fovSetting, hdrSliderFields, percentageKeys, titleSwitchOff } from './controls'
+import { refreshDisplays } from './displays'
+import { dropdownTarget, installDropdowns } from './dropdown'
+import { chooseEngine, refreshHustler } from './engine'
 import { setNotice } from './feedback'
 import { setLanguage, t } from './i18n'
 import { type ModChange } from './mods'
@@ -19,7 +20,11 @@ import {
   refreshBindings,
 } from './pages/keybinds'
 import { appendLogs, refreshLogs, setAutoScroll, showProcessResult } from './pages/logs'
+import { cancelRemapCapture, resetRemapAction, startRemapCapture } from './pages/remap'
 import { changeMods, refreshMods, setMod } from './pages/mods'
+import { setQuitGame } from './pages/quit-game'
+import { setFixedPages, setPlayPage } from './long-page'
+import { setKeepNews, startNews } from './whats-new'
 import {
   ingestLogMetrics,
   resetLiveMetrics,
@@ -27,7 +32,7 @@ import {
   updateQuickGraphics,
   updateShaderDrawer,
 } from './pages/play'
-import { refreshSaveSources } from './pages/saves'
+import { refreshPlaytime, refreshSaveSources } from './pages/saves'
 import {
   selectSettingsSection,
   drawSettingsTabContent,
@@ -35,7 +40,9 @@ import {
   handleSettingsShortcut,
   syncSettingsCounts,
   handleLaunchInput,
+  revealSetting,
   refreshSettingsViewPreservingFocus,
+  saveSegmentedSetting,
   setLaunchOptionValue,
   syncSliderInPlace,
 } from './pages/settings'
@@ -53,9 +60,11 @@ import {
   isValidHex,
   resolveEffectiveTokens,
 } from './palette'
-import { changePath, pickPath, refreshReady } from './paths'
+import { changePath, pickPath, refreshReady, resolveCoreMismatch } from './paths'
+import { applyConsoleProfile, applyPreset, smartFrameGeneration } from './graphics-presets'
+import { clearTrimUndo } from './vram-fit'
 import { refreshSettings, saveConfig, saveTitleSetting } from './persistence'
-import { el, formatTimestamp } from './render'
+import { el, formatTimestamp, shaderFolderIssue } from './render'
 import { beginPreparation, finishPreparation } from './preparation'
 import { applyUiScale, writeUiScale } from './scale'
 import {
@@ -65,13 +74,15 @@ import {
   checkForUpdates,
   drawPaletteDrawer,
   drawUpdateUi,
-  getTopbarSubtitle,
   launchProcess,
   mountShell,
+  playBrandIntro,
+  redrawFilteredSettings,
   renderPane,
   runAction,
-  selectTab,
+  selectTab, navigate, selectSub, fadePage, openPage,
   setPaletteOpen,
+  startBootSplash,
   syncWindowMaxState,
   updateChrome,
   updatePaletteTrigger,
@@ -80,8 +91,10 @@ import {
 } from './shell'
 import { editProfile, profileEditBlocked, showProfileEditor } from './profiles'
 import { state } from './state'
+import { createRuntimeAuto } from './runtime-auto'
 import {
   type Bootstrap,
+  type Engine,
   type Hardware,
   type LaunchOptions,
   type LogFilter,
@@ -90,6 +103,7 @@ import {
   type ProcessKind,
   type RuntimeProgress,
   type SettingsTab,
+  type Tab,
   type UpdateProgress,
 } from './types'
 import { navigationIndex } from './ui'
@@ -99,6 +113,9 @@ import './mods.css'
 import './theme.css'
 import './style.css'
 import './shell.css'
+import './redesign.css'
+import './splash.css'
+import { showRow, stepRow } from './pages/settings/selector'
 
 function wireEvents(): void {
   app.addEventListener('click', async event => {
@@ -113,10 +130,24 @@ function wireEvents(): void {
     }
 
     const button = target.closest<HTMLButtonElement>('button')
+    const row = target.closest<HTMLElement>('#settings-content .setting-row')
+    if (row && !state.updateInstalling) {
+      if (!row.classList.contains('focused')) showRow(row)
+      if (button?.dataset.step) {
+        row.focus({ preventScroll: true })
+        stepRow(row, Number(button.dataset.step))
+        return
+      }
+      if (!button && !target.closest('label, input, select, .picker')) row.querySelector<HTMLButtonElement>('.sub-link')?.click()
+    }
     if (!button || (state.updateInstalling && !button.closest('.win-controls'))) return
 
     try {
-      if (button.dataset.runnerAction) {
+      if (button.dataset.rowReset !== undefined) document.querySelector<HTMLButtonElement>('.focused .revert-btn, .focused [data-clear-path]')?.click()
+      else if (button.dataset.engine) await chooseEngine(button.dataset.engine as Engine)
+      else if (button.dataset.sub) selectSub(button.dataset.sub)
+      else if (button.dataset.use) revealSetting(button.dataset.use)
+      else if (button.dataset.runnerAction) {
         await runRunnerAction(button.dataset.runnerAction)
       } else if (button.dataset.uiScale) {
         writeUiScale(button.dataset.uiScale)
@@ -131,8 +162,15 @@ function wireEvents(): void {
         return
       } else if (handleBindingClick(button)) {
         return
+      } else if (button.dataset.remapCapture) {
+        startRemapCapture(button.dataset.remapCapture)
+      } else if (button.dataset.remapCancel) {
+        cancelRemapCapture()
       } else if (button.dataset.jumpSettings || button.dataset.settingsTab) {
+        state.capturingRemap = null
+        const section = state.settingsTab
         selectSettingsSection((button.dataset.jumpSettings || button.dataset.settingsTab) as SettingsTab, selectTab, button.dataset.focusPath)
+        if (state.settingsTab !== section) fadePage()
         if (button.hasAttribute('data-show-overrides')) {
           const pins = document.querySelector<HTMLDetailsElement>('.runner-pins')
           if (pins) {
@@ -143,14 +181,18 @@ function wireEvents(): void {
         }
       } else if (button.dataset.tab) {
         state.capturingBind = null
-        selectTab(button.dataset.tab, button.getAttribute('role') !== 'tab')
+        state.capturingRemap = null
+        if (button.getAttribute('role') === 'tab') openPage(button.dataset.tab as Tab)
+        else selectTab(button.dataset.tab, true)
       } else if (button.dataset.onboard) {
         await runFirstRunAction(button, pickPath, launchProcess)
       } else if (button.dataset.shortcut) {
         await editShortcut(button.dataset.shortcut, flushPendingWrites)
       } else if (button.dataset.action) {
         await runAction(button.dataset.action, button)
-        if (button.dataset.action.startsWith('setup-') && state.firstRunPending && state.tab === 'Play') renderPane()
+        if (button.dataset.action.startsWith('setup-') && state.firstRunPending) renderPane('Play')
+      } else if (button.dataset.core) {
+        await resolveCoreMismatch(button.dataset.core)
       } else if (button.dataset.pick) {
         await pickPath(button.dataset.pick as keyof Paths | 'mfgUnlocker')
       } else if (button.dataset.clearPath) {
@@ -166,8 +208,14 @@ function wireEvents(): void {
         const key = button.dataset.segKey
         const val = button.dataset.segValue
         if (kind === 'setting') {
-          saveTitleSetting(key, val)
+          if (state.tab === 'Play' && key === 'frame_generation') {
+            if (state.hardwarePending || state.config.linux?.pins.frame_generation) return
+            applyPreset(smartFrameGeneration(val === '2x'), t('Frame generation'))
+          } else saveSegmentedSetting(key, val)
           refreshSettingsViewPreservingFocus()
+        } else if (key === 'console') {
+          clearTrimUndo()
+          applyConsoleProfile(val)
         } else {
           setLaunchOptionValue(key as keyof LaunchOptions, val)
         }
@@ -175,8 +223,13 @@ function wireEvents(): void {
         const kind = button.dataset.revertKind
         const key = button.dataset.revertKey
         if (kind === 'setting') {
-          saveTitleSetting(key, 'default')
+          saveSegmentedSetting(key, 'default')
           refreshSettingsViewPreservingFocus()
+        } else if (kind === 'remap') {
+          resetRemapAction(key)
+        } else if (key === 'console') {
+          clearTrimUndo()
+          applyConsoleProfile(state.boot.defaultLaunch.console)
         } else if (key === 'mfgUnlocker') {
           await changePath('mfgUnlocker', '')
         } else {
@@ -244,10 +297,24 @@ function wireEvents(): void {
       setAutoScroll(target.checked)
     } else if (target.dataset.launcher === 'rememberWindowState' && target instanceof HTMLInputElement) {
       void setWindowPreference(target).then(() => {
-        if (state.tab !== 'Settings') return
         if (state.changedOnly) drawSettingsTabContent()
         else syncSettingsCounts()
       })
+    } else if (target.dataset.launcher === 'longPage' && target instanceof HTMLInputElement) {
+      setFixedPages(!target.checked)
+      if (state.changedOnly) drawSettingsTabContent()
+      else syncSettingsCounts()
+    } else if (target.dataset.launcher === 'playPage' && target instanceof HTMLInputElement) {
+      setPlayPage(target.checked)
+      renderPane('Play')
+      if (state.changedOnly) drawSettingsTabContent()
+      else syncSettingsCounts()
+    } else if (target.dataset.launcher === 'clearNews' && target instanceof HTMLInputElement) {
+      setKeepNews(!target.checked)
+      if (state.changedOnly) drawSettingsTabContent()
+      else syncSettingsCounts()
+    } else if (target.dataset.launcher === 'quitGame' && target instanceof HTMLInputElement) {
+      void setQuitGame(target.checked)
     } else if (target.dataset.kbRange && state.changedOnly) {
       drawSettingsTabContent()
     } else if (target.dataset.launcherLanguage) {
@@ -265,10 +332,14 @@ function wireEvents(): void {
       saveTitleSetting(target.dataset.setting, target.value)
       refreshSettingsViewPreservingFocus()
     } else if (target.dataset.option) {
-      handleLaunchInput(target, target.dataset.option as keyof LaunchOptions)
+      handleLaunchInput(target, target.dataset.option as keyof LaunchOptions | 'aspectRatio')
     } else if (handleBindingChange(target)) {
-      syncSettingsCounts()
-      if (state.changedOnly && !target.closest('.is-modified')) drawSettingsTabContent()
+      if (target.dataset.kbBool === 'enabled' || target.dataset.kbBool === 'nativeAim') {
+        drawSettingsTabContent()
+      } else {
+        syncSettingsCounts()
+        if (state.changedOnly && !target.closest('.is-modified')) drawSettingsTabContent()
+      }
       return
     } else if (target.dataset.swatchHex) {
       const token = target.dataset.swatchHex
@@ -289,9 +360,7 @@ function wireEvents(): void {
       state.cacheEdit = { value: target.value }
     } else if (target.id === 'setting-search') {
       state.search = target.value
-      const canvas = el('canvas')
-      if (canvas) canvas.scrollTop = 0
-      drawSettingsTabContent()
+      redrawFilteredSettings()
     } else if (target.dataset.slider) {
       const key = target.dataset.slider
       const idx = Number.parseInt(target.value, 10)
@@ -350,6 +419,8 @@ function wireEvents(): void {
         if (event.key !== 'Escape' && event.target instanceof Element && event.target.closest('#notice button')) return
         event.preventDefault()
         event.stopPropagation()
+        // Holding the Enter that opened capture must not bind it.
+        if (event.key === 'Enter' && event.repeat) return
         if (event.key === 'Escape') {
           state.capturingBind = null
           drawSettingsTabContent()
@@ -357,6 +428,18 @@ function wireEvents(): void {
         }
         const token = domKeyToToken(event)
         if (token) commitCapturedKey(token)
+        return
+      }
+      if (state.capturingRemap) {
+        if (event.key !== 'Escape' && event.target instanceof Element && event.target.closest('#notice button')) return
+        event.preventDefault()
+        event.stopPropagation()
+        // Holding the Enter that started listening does nothing. The rest wait
+        // for the controller, but Escape and the Cancel button cancel.
+        const onCancel = event.target instanceof Element && event.target.closest('[data-remap-cancel]')
+        if (event.key === 'Escape' || (onCancel && !event.repeat && (event.key === 'Enter' || event.key === ' '))) {
+          cancelRemapCapture()
+        }
         return
       }
       if (state.paletteOpen) {
@@ -372,11 +455,12 @@ function wireEvents(): void {
       if (event.key === 'Escape' && profileForm && !profileForm.hidden) {
         event.preventDefault()
         profileForm.hidden = true
-        el('settings-profile')?.focus()
+        dropdownTarget(el('settings-profile'))?.focus()
         return
       }
+      if (navigate(event)) return
       if (handleSettingsShortcut(event)) return
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if ((event.ctrlKey || event.metaKey) && ['k', 'f'].includes(event.key.toLowerCase())) {
         event.preventDefault()
         if (state.tab !== 'Settings') selectTab('Settings')
         else drawSettingsTabContent()
@@ -405,7 +489,12 @@ function wireEvents(): void {
     'mousedown',
     event => {
       state.capturedButton = null
-      if (!state.capturingBind) return
+      if (!state.capturingBind) {
+        if ((event.target as HTMLElement | null)?.closest('#settings-content .picker .step')) {
+          event.preventDefault()
+        }
+        return
+      }
       const target = event.target as HTMLElement | null
       if (target?.closest('[data-kb-cancel], [data-kb-bind-esc], #notice button')) return
       event.preventDefault()
@@ -445,12 +534,15 @@ function wireEvents(): void {
   )
 
   window.addEventListener('focus', () => {
-    if (state.tab === 'Mods') void refreshMods()
+    void refreshMods()
     void refreshSettings()
+    void refreshDisplays()
+    // Its archive may have been unpacked meanwhile.
+    void refreshHustler()
   })
 
   window.setInterval(() => {
-    if (!document.hidden && (state.tab === 'Settings' || state.tab === 'Play')) {
+    if (!document.hidden) {
       void refreshSettings()
     }
   }, 2500)
@@ -464,14 +556,20 @@ function wireEvents(): void {
 
 async function refreshSetup(): Promise<void> {
   const redraw = () => {
-    if (!state.firstRunPending || state.tab !== 'Play') return
+    if (!state.firstRunPending) return
     if (state.saveSourcesNotice && state.saveSourcesNotice === state.notice) setNotice()
-    renderPane()
+    renderPane('Play')
   }
   const checks = refreshPcChecks().then(() => {
     updateSystemBadge()
+    const shaders = shaderFolderIssue()
+    if (shaders && !state.notice) {
+      setNotice(shaders.detail, true, [shaders.fix
+        ? { label: shaders.fix, action: 'setup-shader-folder', primary: true }
+        : { label: 'Open System', action: 'notice-open-setup', primary: true }])
+    }
     if (state.firstRunPending) redraw()
-    else if (state.tab === 'Play') updateFactsBar()
+    else updateFactsBar()
   })
   await Promise.all([checks, refreshSaveSources().then(redraw)])
 }
@@ -479,14 +577,19 @@ async function refreshSetup(): Promise<void> {
 function handleProcessStatus(payload: DiagnosticStatus): void {
   const wasActive = !!state.process?.active
   state.process = payload
-  if (state.tab === 'Mods' && wasActive !== state.process.active) renderPane()
+  if (wasActive !== state.process.active) renderPane('Mods')
   if (state.process.active && !wasActive) {
     resetLiveMetrics(state.process.kind)
     if (state.process.kind === 'shaders') beginPreparation()
   }
   const autoPlay = wasActive && !state.process.active && state.process.kind === 'shaders' && finishPreparation()
+  // After finishPreparation, so the page sees whether shaders are now ready.
+  if (wasActive !== state.process.active) renderPane('Benchmark')
   if (!state.process.active) {
     state.stopping = false
+    // Run an automatic runtime install that waited for the game to exit.
+    if (wasActive) state.runtimeAuto?.settled()
+    if (wasActive && state.process.kind !== 'profile') void refreshHustler()
     if (state.process.kind === 'shaders') {
       state.shaderStats.compileLimit = null
       state.shaderResult = { interrupted: state.process.cancelled || state.process.failed }
@@ -496,7 +599,7 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
       !state.process.failed && !state.process.cancelled && state.shaderStats.newlyTranslated != null
     if (!hasSummary) showProcessResult(state.process)
     if (state.process.kind === 'play') {
-      if (state.tab === 'Saves') void refreshSaveSources()
+      void refreshSaveSources()
       void refreshSettings()
       void refreshBindings()
     }
@@ -507,31 +610,36 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
 }
 
 async function main(): Promise<void> {
+  // Start the splash as soon as the window paints while bootstrap runs underneath.
+  startBootSplash()
   // Quick play can already be running or finishing as the UI opens.
   const deliverStartupStatus = await listenForProcessStatus(handleProcessStatus)
   state.boot = await invoke<Bootstrap>('bootstrap')
-  void initTestRun()
-  void initBenchmark()
   state.config = state.boot.config.linux ? structuredClone(state.boot.config) : state.boot.config
   state.config.rememberWindowState ??= true
   state.firstRunPending = state.boot.firstRun
+  if (state.firstRunPending) state.tab = 'Play'
+  startNews(state.boot.appVersion, state.firstRunPending)
   await setLanguage(state.config.language, state.boot.systemLanguage).catch(() => setLanguage('en', null))
   if (state.boot.platform?.importPath) {
     applyThemeToDocument(state.config.theme)
+    playBrandIntro()
     await resolvePendingImport(app)
   }
   mountShell()
   state.definitions = new Map(state.boot.definitions.map(def => [def.key, def]))
 
   await Promise.all([
+    listen('playtime-changed', () => { void refreshPlaytime() }),
     listen<DiagnosticLogLine[]>('process-log', ({ payload }) => {
       for (const line of payload) ingestLogMetrics(line)
       appendLogs(payload, formatTimestamp())
     }),
     listen<RuntimeProgress>('runtime-progress', ({ payload }) => {
+      if (state.runtimeProgress?.id !== payload.id) return
       state.runtimeProgress = payload
       updateTopbarLiveChip()
-      if (state.tab === 'System') drawRuntimeProgress()
+      drawRuntimeProgress()
     }),
     listen<UpdateProgress>('update-progress', ({ payload }) => {
       state.updateProgress = payload
@@ -540,10 +648,12 @@ async function main(): Promise<void> {
   ])
 
   applyThemeToDocument(state.config.theme)
+  installDropdowns(app, () => !!state.capturingBind)
   wireEvents()
   renderPane()
   void syncWindowMaxState()
-  void applyUiScale()
+  await applyUiScale()
+  playBrandIntro()
   window.addEventListener('resize', () => {
     void syncWindowMaxState()
     void applyUiScale()
@@ -557,40 +667,50 @@ async function main(): Promise<void> {
   deliverStartupStatus(state.boot.startupStatus)
 
   void refreshReady()
-  void refreshSettings()
+  const settings = refreshSettings()
   void refreshBindings()
-  if (state.config.paths.larpExe) {
-    void refreshRuntimes(false)
-  }
+  const runtimes = state.config.paths.larpExe ? refreshRuntimes(false) : undefined
   drawUpdateUi()
   if (state.boot.platform?.updateMode !== 'manual') window.setTimeout(() => {
     void checkForUpdates(false)
   }, 1200)
 
+  void refreshMods()
   // Keep the Play checklist visible while recommendations load in the background.
   void refreshSetup()
 
-  void detectHardware().catch(error => setNotice(error, true))
+  const hardware = detectHardware().catch(error => setNotice(error, true))
+  // runtime_status includes the build comparison. Publish the choice before
+  // auto-install can target the old installation (including on a Play request).
+  state.runtimeAuto?.start(Promise.all([settings, runtimes, hardware]))
 }
 
 async function detectHardware(): Promise<void> {
   try {
     state.hardware = await invoke<Hardware>('hardware_info')
+    await refreshDisplays()
   } finally {
     state.hardwarePending = false
-    if (state.tab === 'Play') {
-      updateFactsBar()
-      updateQuickGraphics()
-    } else if (state.tab === 'Settings') {
-      drawSettingsTabContent()
-    } else if (state.tab === 'System') renderPane()
-    updateChrome()
-    const meta = el('topbar-meta')
-    if (meta && state.tab === 'Play') meta.textContent = getTopbarSubtitle()
+    updateQuickGraphics()
+    renderPane('System')
   }
 }
 
+state.runtimeAuto = createRuntimeAuto()
 void main().catch(error => {
-  if (!el('notice')) mountShell()
-  setNotice(error, true)
+  if (el('notice')) setNotice(error, true)
+  else {
+    // Bootstrap can fail before the config needed by mountShell exists.
+    const notice = document.createElement('div')
+    notice.className = 'notice error'
+    notice.role = 'alert'
+    notice.textContent = String(error)
+    const close = document.createElement('button')
+    close.className = 'btn sm'
+    close.textContent = t('Close')
+    close.onclick = () => void runAction('win-close')
+    notice.append(close)
+    app.replaceChildren(notice)
+  }
+  playBrandIntro()
 })

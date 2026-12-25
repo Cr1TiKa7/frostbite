@@ -12,7 +12,7 @@ const EMPTY: Container<'static> = Container {
     version: (0, 0),
     size: 0,
     parts: Vec::new(),
-    raw: &[], hash64: std::sync::OnceLock::new(),
+    raw: &[],
 };
 
 /// One console wave. Load the output UAV from the table in s4, pass s0..s3

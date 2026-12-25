@@ -23,7 +23,7 @@ fn fake_package(command: &mut Command, root: &Path) {
         b"game",
     )
     .unwrap();
-    fs::write(install.join("vodka.exe"), b"core").unwrap();
+    fs::write(install.join("vodka-continued.exe"), b"core").unwrap();
     fs::write(install.join("shader-replace/test.dxil"), b"shader").unwrap();
     fs::write(install.join("d3dcompiler_47.dll"), b"fixture").unwrap();
     let common = include_str!("../../../../linux/common.sh").replace(
@@ -84,7 +84,7 @@ fn native_argv_environment_checks_and_fallback() {
     isolated(fake_package, |root| {
         let base = root.join(".config/vodka");
         let mut c = Config::initial(&base);
-        assert_eq!(c.paths.larp_exe, root.join("install/vodka.exe"));
+        assert_eq!(c.paths.larp_exe, root.join("install/vodka-continued.exe"));
         assert_eq!(c.paths.data_dir, root.join(".local/share/vodka/data"));
         assert_eq!(c.paths.cache_dir, root.join(".cache/vodka"));
         c.paths.game_dir = root.join("日本 '$ test");
@@ -148,7 +148,8 @@ fn native_argv_environment_checks_and_fallback() {
                 if kind == Kind::Shaders {
                     assert_eq!(a[1], "prepare-shaders");
                     assert_eq!(a[2], mapped(&c.paths.game_dir));
-                    assert_eq!(a[3..], *prepare_args(mode));
+                    assert_eq!(&a[3..5], ["--console", "series-s"]);
+                    assert_eq!(a[5..], *prepare_args(mode));
                     let report = RunReport {
                         exit: out.status,
                         unknown_prepare: unsupported_preparation(&String::from_utf8_lossy(
@@ -204,7 +205,7 @@ fn native_argv_environment_checks_and_fallback() {
                         r"Z:\run\media\test\fsr",
                         "40",
                         "0.6666666666666666",
-                        "off",
+                        "",
                         "custom",
                         "7"
                     ]
@@ -281,9 +282,10 @@ fn host_signal_and_exit_do_not_claim_guest_crashes() {
             compatibility_mode: false,
             diagnostics: Diagnostics::default(),
         };
-        let (message, startup, crash) =
+        let (message, hardware, startup, crash) =
             diagnose_exit(Kind::Play, &report, t.path(), t.path(), None);
         assert!(message.contains(label));
+        assert!(hardware.is_none());
         assert!(startup.is_none());
         assert!(crash.is_none());
     }

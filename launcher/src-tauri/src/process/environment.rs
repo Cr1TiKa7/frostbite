@@ -2,6 +2,11 @@ use super::*;
 
 pub(super) const RAW_MOUSE_THREAD: &str = "LARP_MOUSE_RAW_THREAD";
 
+/// The ray tracing mode every launch passes as `LARP_RT`, whatever the stored
+/// `launch.rt` says (the config loader normalizes it to this too). PC Setup
+/// reads it to describe the mode the game actually runs with.
+pub(crate) const LAUNCH_RT: &str = "hardware";
+
 // A manual uninstall can leave the backup and INI beside the restored
 // loader. Only read contents when the two nonempty files are the same size.
 pub(super) fn different_loaders(game_dir: &Path) -> std::io::Result<bool> {
@@ -48,21 +53,6 @@ pub(super) fn apply_truekeys_compat(
     true
 }
 
-/// What the `eight-core` CPU tuning sets (see the use in `prepare_command`).
-pub(crate) const EIGHT_CORE_ENV: [(&str, &str); 4] = [
-    ("LARP_DSTORAGE_WORKERS", "4"),
-    ("LARP_SEND_AS_PREPARED_MIN_WEIGHT", "128"),
-    ("LARP_SEND_AS_PREPARED_PARTS", "2"),
-    ("LARP_TITLE_PRIORITY_MAX", "1"),
-];
-
-pub(crate) const LEAN_ENV: [(&str, &str); 2] = [("LARP_ARENA_KEEP", "64"), ("LARP_INFLATE_CACHE_MB", "256")];
-pub(crate) const LEANEST_ENV: [(&str, &str); 3] = [
-    ("LARP_ARENA_KEEP", "64"),
-    ("LARP_INFLATE_CACHE_MB", "256"),
-    ("LARP_PRELOAD_NO_DEPTH", "drawn"),
-];
-
 pub(super) fn overlay_theme_env(theme: &config::Theme) -> String {
     let mut parts = Vec::with_capacity(1 + theme.colors.len());
     parts.push(theme.preset.clone());
@@ -91,17 +81,19 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_XESS_FG",
     "LARP_MFG_UNLOCKER",
     "LARP_DLSS_PRESET",
+    "LARP_RR_PRESET",
     "LARP_DLSS_INT8",
     "LARP_DLSS_INT8_DIR",
+    "LARP_DLSS_INT8_FG",
     "LARP_OWNED",
     "LARP_RT",
     "LARP_SUBRENDER_WORKERS",
     "LARP_LAZY_PIPELINES",
-    "LARP_PERF_OVERLAY",
     "LARP_HIDE_PIPELINE_BANNER",
     "LARP_GAME_LANGUAGE",
     "LARP_ULTRAWIDE",
     "LARP_MODS_DIR",
+    "LARP_NO_LETTERBOX",
     "LARP_NO_TEARING",
     "LARP_VSYNC",
     "LARP_ASYNC_COMPUTE",
@@ -114,6 +106,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_MIP_BIAS",
     "LARP_KEPT_MIPS_MB",
     "LARP_DSTORAGE_CACHE_GB",
+    "LARP_DISPLAY",
 ];
 
 /// A `LARP_*` variable (its name in upper case) the launcher owns: cleared before each launch
@@ -141,7 +134,29 @@ pub(super) fn prepare_command_for_adapter(
     kind: Kind,
     warp: Option<&std::ffi::OsStr>,
 ) -> Result<Command> {
-    build(&LaunchContext, config, root, kind, warp, true)
+    prepare_command_for_gpu(config, root, kind, warp, || Some("ampere".into()))
+}
+
+#[cfg(all(windows, test))]
+pub(super) fn prepare_command_for_gpu(
+    config: &Config,
+    root: &Path,
+    kind: Kind,
+    warp: Option<&std::ffi::OsStr>,
+    nvidia_arch: fn() -> Option<String>,
+) -> Result<Command> {
+    build_for_adapter(
+        &LaunchContext,
+        config,
+        root,
+        kind,
+        true,
+        LaunchAdapter {
+            warp,
+            display: None,
+            nvidia_arch,
+        },
+    )
 }
 
 #[cfg(target_os = "linux")]
@@ -157,6 +172,7 @@ pub(crate) fn dry_check(mut config: Config) -> Result<String> {
         Kind::Play,
         ctx.inherited("LARP_WARP"),
         false,
+        None,
     )?;
     ctx.preflight(&child, true)
 }
@@ -168,7 +184,74 @@ pub(super) fn build(
     kind: Kind,
     warp: Option<&std::ffi::OsStr>,
     write: bool,
+    display: Option<(u32, u32)>,
 ) -> Result<Command> {
+    build_for_adapter(
+        ctx,
+        config,
+        root,
+        kind,
+        write,
+        LaunchAdapter {
+            warp,
+            display,
+            nvidia_arch: || {
+                let hw = crate::hardware::detect();
+                (hw.vendor_id == Some(0x10de)).then_some(hw.arch)
+            },
+        },
+    )
+}
+
+struct LaunchAdapter<'a> {
+    warp: Option<&'a std::ffi::OsStr>,
+    display: Option<(u32, u32)>,
+    nvidia_arch: fn() -> Option<String>,
+}
+
+// Windows normally inherits unmanaged variables without copying them
+// onto Command. A wrapped launch uses a captured environment instead.
+// Explicit child settings take precedence on either platform.
+fn audio_defaults(child: &mut Command, inherited: impl Fn(&str) -> bool) {
+    for (key, value) in [("LARP_AUDIO_BUFFER_MS", "150"), ("LARP_AUDIO_MMCSS", "1")] {
+        let configured = child.get_envs().any(|(name, _)| name.eq_ignore_ascii_case(key));
+        if !configured && !inherited(key) {
+            child.env(key, value);
+        }
+    }
+}
+
+#[test]
+fn audio_defaults_fill_only_unset_fields() {
+    use std::ffi::OsStr;
+    let mut child = Command::new("fixture");
+    child.env("LARP_AUDIO_BUFFER_MS", "200");
+    audio_defaults(&mut child, |_| false);
+    let fields: std::collections::BTreeMap<_, _> = child.get_envs().collect();
+    assert_eq!(fields[OsStr::new("LARP_AUDIO_BUFFER_MS")], Some(OsStr::new("200")));
+    assert_eq!(fields[OsStr::new("LARP_AUDIO_MMCSS")], Some(OsStr::new("1")));
+
+    let mut child = Command::new("fixture");
+    audio_defaults(&mut child, |key| key == "LARP_AUDIO_MMCSS");
+    assert_eq!(
+        child.get_envs().collect::<Vec<_>>(),
+        vec![(OsStr::new("LARP_AUDIO_BUFFER_MS"), Some(OsStr::new("150")))]
+    );
+}
+
+fn build_for_adapter(
+    ctx: &LaunchContext,
+    config: &Config,
+    root: &Path,
+    kind: Kind,
+    write: bool,
+    adapter: LaunchAdapter<'_>,
+) -> Result<Command> {
+    let LaunchAdapter {
+        warp,
+        display,
+        nvidia_arch,
+    } = adapter;
     let paths = &config.paths;
     config::validate_runner_target(&paths.larp_exe)?;
     if let Some(reason) = crate::cpu::incompatibility(&paths.larp_exe) {
@@ -204,11 +287,11 @@ pub(super) fn build(
     let Some(dir) = shader_replace else {
         #[cfg(target_os = "linux")]
         anyhow::bail!(
-            "Missing shader-replace folder. Extract the complete Linux archive or fix Shader Replacements in Settings."
+            "Missing shader-replace folder. Extract the complete Linux archive or fix Settings → Advanced → Overrides → Shader replacements folder."
         );
         #[cfg(windows)]
         anyhow::bail!(
-            "Missing 'shader-replace' folder next to vodka.exe ({}). Extract the full vodka-win64.zip archive (including the shader-replace folder) into one folder, not just the .exe files.",
+            "Missing 'shader-replace' folder next to vodka-continued.exe ({}). Extract the full vodka-continued-win64.zip archive (including the shader-replace folder) into one folder, not just the .exe files.",
             root.join("shader-replace").display()
         );
     };
@@ -233,10 +316,10 @@ pub(super) fn build(
             && paths
                 .bindings
                 .try_exists()
-                .context("Checking the key bindings file (Settings -> Keybinds)")?;
+                .context("Checking the key bindings file (Settings → Launcher → Folders → Key bindings file)")?;
         if saved_bindings {
             config::validate_path("bindings", &paths.bindings)
-                .context("Key bindings file (Settings -> Keybinds)")?;
+                .context("Key bindings file (Settings → Launcher → Folders → Key bindings file)")?;
         }
         let data = config::data_dir(&paths.data_dir)?;
         child.env("LARP_DATA_DIR", data);
@@ -312,55 +395,56 @@ pub(super) fn build(
             ctx.inherited("LARP_XESS_PATH")
                 .unwrap_or(xess_dir.as_os_str()),
         );
-    if let Some(ref dir) = streamline_dir {
-        child.env(
-            "LARP_STREAMLINE_DIR",
-            ctx.inherited("LARP_STREAMLINE_DIR")
-                .unwrap_or(dir.as_os_str()),
-        );
+    let streamline_dir = ctx
+        .inherited("LARP_STREAMLINE_DIR")
+        .or_else(|| streamline_dir.as_deref().map(Path::as_os_str));
+    if let Some(dir) = streamline_dir {
+        child.env("LARP_STREAMLINE_DIR", dir);
     }
     let saved_settings = if paths.data_dir.is_absolute() {
         settings::load(&paths.data_dir).unwrap_or_default()
     } else {
         Values::new()
     };
-    let xess_fg_mult = if saved_settings.get("frame_generator").map(String::as_str) == Some("xess")
+    let choice = FrameGenChoice::resolve(|key| ctx.inherited(key), &saved_settings);
+    if kind == Kind::Play
+        && let Some(rate) = choice.xess
     {
-        match ctx
-            .inherited("LARP_FRAME_GENERATION")
-            .and_then(|s| s.to_str())
-            .or_else(|| saved_settings.get("frame_generation").map(String::as_str))
-        {
-            Some("2x") => Some("2"),
-            Some("3x") => Some("3"),
-            Some("4x") => Some("4"),
-            _ => None,
-        }
-    } else {
-        None
+        child.env("LARP_XESS_FG", rate.to_string());
+    }
+    let runtime = dlss_fg_runtime(launch, streamline_dir.is_some(), choice, nvidia_arch);
+    let mfg = match resolve_mfg_unlocker(root, &paths.game_dir, launch, runtime) {
+        Ok(path) => path,
+        // A stale optional DLL path must not block offline preparation.
+        Err(error) if kind == Kind::Play => return Err(error),
+        Err(_) => None,
     };
-    if let Some(mult) = xess_fg_mult {
-        if kind == Kind::Play {
-            child.env("LARP_XESS_FG", mult);
+    if let Some(ref path) = mfg {
+        child.env("LARP_MFG_UNLOCKER", path);
+        if write && kind == Kind::Play {
+            mark_mfg_menu_seen(root);
         }
+    } else if runtime == DlssFg::Int8 {
+        child.env("LARP_DLSS_INT8_FG", "1");
+    }
+    // Only Auto can delegate the display size and other options to uw-options.ini.
+    let ultrawide = launch.ultrawide && launch.resolution == DEFAULT;
+    let output = if launch.resolution != DEFAULT {
+        Some(launch.resolution.as_str())
+    } else if ultrawide {
+        // Even outside auto_res's bounds, a fixed size in uw-options.ini can apply.
+        None
     } else {
-        match resolve_mfg_unlocker(root, &paths.game_dir, launch, streamline_dir.is_some()) {
-            Ok(Some(mfg)) => {
-                child.env("LARP_MFG_UNLOCKER", mfg);
-                if write && kind == Kind::Play {
-                    mark_mfg_menu_seen(root);
-                }
-            }
-            // A stale optional DLL path must not block offline preparation.
-            Err(error) if kind == Kind::Play => return Err(error),
-            _ => {}
-        }
-    }
-    if launch.resolution != DEFAULT {
+        let size = crate::hardware::default_resolution(&launch.console, display);
+        (size != crate::hardware::default_resolution(&launch.console, None)).then_some(size)
+    };
+    if let Some(output) = output {
         let resolution = SETTINGS.iter().find(|def| def.key == "resolution").unwrap();
-        child.env(resolution.env.unwrap(), &launch.resolution);
+        child.env(resolution.env.unwrap(), output);
     }
-    if launch.dlss_int8 != "off" {
+    // The INT8 proxy and Unlocker both hook NGX. Never load them together,
+    // including when the user selected INT8 upscaling with Ada 3x/4x.
+    if launch.dlss_int8 != "off" && mfg.is_none() {
         let dir = resolve_runtime_dir(root, &paths.game_dir, "dlss-int8", "dlssg_sm86.dll")
             .unwrap_or_else(|| root.join("dlss-int8"));
         child
@@ -368,8 +452,8 @@ pub(super) fn build(
             .env("LARP_DLSS_INT8_DIR", dir);
     }
     child
-        .env("LARP_RT", "hardware")
-        .env("LARP_ULTRAWIDE", if launch.ultrawide { "1" } else { "0" });
+        .env("LARP_RT", LAUNCH_RT)
+        .env("LARP_ULTRAWIDE", if ultrawide { "1" } else { "0" });
     // Optional mods never block shader preparation or Play. A missing
     // custom folder is reported in Mods and can be cleared there.
     if kind == Kind::Play || !crate::platform::WRAPPED {
@@ -383,11 +467,13 @@ pub(super) fn build(
         child.env("LARP_MIP_BIAS", bias.to_string());
     }
     // GPU crash diagnostics: the engine's device-removed data (DRED) switch,
-    // set only when on. Not managed: a `LARP_D3D12_DRED` a user set by hand
-    // is a diagnostic override and still reaches the game with this off.
-    if launch.gpu_crash_diagnostics {
-        child.env("LARP_D3D12_DRED", "1");
-    }
+    // set only when on. Not managed: a `LARP_D3D12_DRED` a user set by hand,
+    // whatever its value, is a diagnostic override and reaches the game as is.
+    let user_details = ctx
+        .inherited(gpu_details::SWITCH)
+        .map(ToOwned::to_owned)
+        .or_else(|| std::env::var_os(gpu_details::SWITCH));
+    gpu_details::apply_full(&mut child, launch, user_details.as_deref());
     // Auto inherits both overrides, including a disabled HID reader. Native
     // wins over SDL in the runtime, so reset that preference when requesting
     // SDL. Auto mode still allows HID fallback if SDL cannot open the pad.
@@ -409,18 +495,17 @@ pub(super) fn build(
         return Ok(child);
     }
 
+    // Keep both hints for F10 toggles and frames where RR falls back to SR.
+    // Auto leaves the runtime's driver-aware choice intact. "default" asks NGX.
+    if launch.rr_preset != "auto" {
+        child.env("LARP_RR_PRESET", &launch.rr_preset);
+    }
     if launch.dlss_preset != DEFAULT {
         child.env("LARP_DLSS_PRESET", &launch.dlss_preset);
     }
-    let owned = [
-        (launch.ultimate_edition, "9PN4LLBR8RCH"),
-        (launch.vice_city_pack, "9PLVSSH8849X"),
-    ]
-    .into_iter()
-    .filter_map(|(owned, id)| owned.then_some(id))
-    .collect::<Vec<_>>();
+    let owned = launch.owned();
     if !owned.is_empty() {
-        child.env("LARP_OWNED", owned.join(","));
+        child.env("LARP_OWNED", owned);
     }
 
     if launch.subrender_workers == 0 {
@@ -428,20 +513,15 @@ pub(super) fn build(
     } else {
         child.env("LARP_SUBRENDER_WORKERS", launch.subrender_workers.to_string());
     }
-    child
-        .env(
-            "LARP_LAZY_PIPELINES",
-            if launch.lazy_pipelines { "1" } else { "0" },
-        )
-        .env(
-            "LARP_PERF_OVERLAY",
-            if launch.perf_overlay { "1" } else { "0" },
-        );
+    child.env("LARP_LAZY_PIPELINES", if launch.lazy_pipelines { "1" } else { "0" });
     if launch.hide_pipeline_banner {
         child.env("LARP_HIDE_PIPELINE_BANNER", "1");
     }
     if !launch.game_language.is_empty() && launch.game_language != "auto" {
         child.env("LARP_GAME_LANGUAGE", &launch.game_language);
+    }
+    if launch.no_letterbox {
+        child.env("LARP_NO_LETTERBOX", "1");
     }
     if !launch.allow_tearing {
         child.env("LARP_NO_TEARING", "1");
@@ -452,11 +532,16 @@ pub(super) fn build(
     if !launch.async_compute {
         child.env("LARP_ASYNC_COMPUTE", "0");
     }
+    if kind == Kind::Play && launch.steadier_sound {
+        audio_defaults(&mut child, |key| {
+            ctx.inherited(key).is_some() || (cfg!(windows) && std::env::var_os(key).is_some())
+        });
+    }
     if launch.weather_fix {
         child.env("LARP_WEATHER_FIX", "1");
     }
-    if kind == Kind::Play && launch.rain_fix {
-        child.env("LARP_RAIN_FIX", "1");
+    if kind == Kind::Play {
+        child.env("LARP_RAIN_FIX", if launch.rain_fix { "1" } else { "0" });
     } else {
         child.env_remove("LARP_RAIN_FIX");
     }
@@ -483,37 +568,15 @@ pub(super) fn build(
     if let Some(cap) = launch.dstorage_cache_gb {
         child.env("LARP_DSTORAGE_CACHE_GB", cap.to_string());
     }
-    // CPU tuning for hosts with about 8 cores (16 threads), where the defaults
-    // that follow the thread count assume more cores than there are: fewer
-    // file-reading threads (the default is up to 12 of them, all at normal
-    // priority, next to the title's own and the list translators'), and the
-    // smaller-CPU frame submission and title priority defaults of 12 threads
-    // and below. Left alone, the host's own defaults apply.
-    if launch.cpu_profile == "eight-core" {
-        for (key, value) in EIGHT_CORE_ENV {
-            child.env(key, value);
-        }
-    }
-    // Memory held in reserve. `lean` shrinks two caches that only save work
-    // (returned streaming pages, decoded file data). `leanest` also keeps
-    // fewer pre-built pipelines resident, which can cost a hitch when a new
-    // shadow caster first draws. Not measured, hence opt in.
-    let lean: &[(&str, &str)] = match launch.memory_profile.as_str() {
-        "lean" => &LEAN_ENV,
-        "leanest" => &LEANEST_ENV,
-        _ => &[],
-    };
-    for (key, value) in lean {
-        child.env(key, value);
-    }
 
     if kind == Kind::Shaders {
         return Ok(child);
     }
-    // A test session's variables, while it starts a run (see `benchtest`).
-    if kind == Kind::Play {
-        crate::benchtest::apply(&mut child);
-        crate::benchrun::apply(&mut child);
+    // The Linux launcher cannot list the displays, so it has no such choice.
+    if cfg!(windows)
+        && let Some(display) = crate::displays::launch_value(&launch.game_display)
+    {
+        child.env("LARP_DISPLAY", display);
     }
     ctx.play(&mut child, config);
     child.args(["--console", &launch.console]);
@@ -551,7 +614,7 @@ mod sdl_switch_tests {
         let mut config = Config {
             paths: config::Paths {
                 game_dir: game,
-                larp_exe: root.join("vodka.exe"),
+                larp_exe: root.join("vodka-continued.exe"),
                 data_dir: temp.path().join("data"),
                 cache_dir: temp.path().join("cache"),
                 ..Default::default()

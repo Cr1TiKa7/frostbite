@@ -34,7 +34,7 @@ state_path() {
 layout() {
     local target candidate
     root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-    if [[ -f $root/vodka.exe ]]; then
+    if [[ -f $root/vodka-continued.exe ]]; then
         bin=$root
         shaders=$root/shader-replace
     else
@@ -49,10 +49,10 @@ layout() {
         shaders=$LARP_SHADER_REPLACE
     fi
     shaders=$(linux_path "$shaders")
-    [[ -f $bin/vodka.exe && -r $bin/vodka.exe ]] ||
-        die "Missing $bin/vodka.exe. Extract the complete portable ZIP or build with bash linux/build.sh."
+    [[ -f $bin/vodka-continued.exe && -r $bin/vodka-continued.exe ]] ||
+        die "Missing $bin/vodka-continued.exe. Extract the complete portable ZIP or build with bash linux/build.sh."
     if [[ -n ${VODKA_EXPECTED_CORE:-} ]]; then
-        [[ $bin/vodka.exe == "$VODKA_EXPECTED_CORE" && ! -L $bin/vodka.exe ]] ||
+        [[ $bin/vodka-continued.exe == "$VODKA_EXPECTED_CORE" && ! -L $bin/vodka-continued.exe ]] ||
             die 'The selected runtime changed. Check the installation.'
     fi
     compiler=$bin/d3dcompiler_47.dll
@@ -75,7 +75,7 @@ matches_hash() {
 # HadesX23 (VODKA #1103) recommends GE-Proton 11-16 or newer. Compare
 # versions across all Steam installs before choosing a fallback.
 find_proton() {
-    local steam candidate name major minor best_major=-1 best_minor=-1
+    local steam candidate name major minor patch best_major=-1 best_minor=-1 best_patch=0
     local best='' experimental='' unversioned=''
     if [[ -n ${PROTONPATH:-} ]]; then
         [[ -f $PROTONPATH/proton && -x $PROTONPATH/proton ]] ||
@@ -88,13 +88,18 @@ find_proton() {
         for candidate in "$steam"/compatibilitytools.d/GE-Proton*; do
             [[ -f $candidate/proton && -x $candidate/proton ]] || continue
             name=${candidate##*/}
-            if [[ $name =~ ^GE-Proton([0-9]+)-([0-9]+)($|[-.]) ]]; then
+            # Only a trailing .N identifies a patch. Keep other suffixes tied.
+            if [[ $name =~ ^GE-Proton([0-9]+)-([0-9]+)($|[.]([0-9]+)$|[-.]) ]]; then
                 major=$((10#${BASH_REMATCH[1]}))
                 minor=$((10#${BASH_REMATCH[2]}))
-                if ((major > best_major || (major == best_major && minor > best_minor))); then
+                patch=$((10#${BASH_REMATCH[4]:-0}))
+                if ((major > best_major ||
+                     (major == best_major && minor > best_minor) ||
+                     (major == best_major && minor == best_minor && patch > best_patch))); then
                     best=$candidate
                     best_major=$major
                     best_minor=$minor
+                    best_patch=$patch
                 fi
             elif [[ -z $unversioned ]]; then
                 unversioned=$candidate
@@ -108,10 +113,11 @@ find_proton() {
     if ((best_major > 11 || (best_major == 11 && best_minor >= 16))); then
         linux_path "$best"
     elif [[ -n $experimental ]]; then
+        printf 'VODKA: Using Proton - Experimental. If launch hangs, install GE-Proton 11-16 or later or set PROTONPATH.\n' >&2
         linux_path "$experimental"
     elif [[ -n $best || -n $unversioned ]]; then
         candidate=${best:-$unversioned}
-        printf 'VODKA: Using %s. Prefer GE-Proton 11-16 or later, or Proton Experimental.\n' "${candidate##*/}" >&2
+        printf 'VODKA: Using %s. Prefer GE-Proton 11-16 or later.\n' "${candidate##*/}" >&2
         linux_path "$candidate"
     else
         die 'Install GE-Proton or Proton Experimental and set PROTONPATH to its directory.'
@@ -136,7 +142,7 @@ check_wine_dll() {
     [[ -f $dll ]] || dll=$WINEPREFIX/drive_c/windows/system32/$1.dll
     if [[ ! -f $dll || ! -s $dll || ! -r $dll ]] || ! is_x64_pe "$dll" 2>/dev/null ||
         dd if="$dll" bs=16 skip=4 count=1 status=none | LC_ALL=C grep -aqFx 'Wine builtin DLL'; then
-        die "Missing native $1.dll. Configure x64 vkd3d-proton (D3D12) and DXVK (DXGI) in $WINEPREFIX or beside vodka.exe."
+        die "Missing native $1.dll. Configure x64 vkd3d-proton (D3D12) and DXVK (DXGI) in $WINEPREFIX or beside vodka-continued.exe."
     fi
 }
 

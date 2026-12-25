@@ -1,11 +1,15 @@
 import { createDesktopShortcut, removeDesktopShortcut, type CreateShortcutResult, type RemoveShortcutResult } from '../api/launcherShell'
+import { invoke } from '@tauri-apps/api/core'
+import { confirmAction } from '../confirm'
 import { flashSaved, setNotice } from '../feedback'
 import { t } from '../i18n'
+import { fixedPages, playPageOn } from '../long-page'
 import { saveConfig } from '../persistence'
-import { el, tx } from '../render'
+import { el, isBusyProcess, tx } from '../render'
 import { state } from '../state'
 import { renderSwitch } from '../ui'
 import { views } from '../views'
+import { keepNews } from '../whats-new'
 
 let savingWindowState: boolean | undefined
 let editingShortcut = false
@@ -15,6 +19,27 @@ export function renderLauncherRows(): string {
   const checked = savingWindowState ?? state.config.rememberWindowState ?? true
   const disabled = editingShortcut ? ' disabled' : ''
   return `
+    <div class="setting-row" data-row-key="longPage">
+      <div class="setting-info">
+        <label class="setting-label" for="launcher-longPage">${tx('One long page')}</label>
+        <p class="setting-desc">${tx('Scroll from one page to the next. Turn off for separate pages.')}</p>
+      </div>
+      <div class="setting-control-cell">${renderSwitch('launcher', 'longPage', 'One long page', !fixedPages())}</div>
+    </div>
+    <div class="setting-row" data-row-key="playPage">
+      <div class="setting-info">
+        <label class="setting-label" for="launcher-playPage">${tx('Play page')}</label>
+        <p class="setting-desc">${tx('Turn off to hide it. The Play button stays in the bar at the bottom of the other pages.')}</p>
+      </div>
+      <div class="setting-control-cell">${renderSwitch('launcher', 'playPage', 'Play page', playPageOn())}</div>
+    </div>
+    <div class="setting-row" data-row-key="clearNews">
+      <div class="setting-info">
+        <label class="setting-label" for="launcher-clearNews">${tx('Clear New tags on exit')}</label>
+        <p class="setting-desc">${tx('New and Updated mark options that an update added or changed. Turn off to keep the marks.')}</p>
+      </div>
+      <div class="setting-control-cell">${renderSwitch('launcher', 'clearNews', 'Clear New tags on exit', !keepNews())}</div>
+    </div>
     <div class="setting-row" data-row-key="rememberWindowState">
       <div class="setting-info">
         <label class="setting-label" for="launcher-rememberWindowState">${tx('Remember window size and maximized state')}</label>
@@ -23,16 +48,37 @@ export function renderLauncherRows(): string {
         ${renderSwitch('launcher', 'rememberWindowState', 'Remember window size and maximized state', checked, savingWindowState !== undefined)}
       </div>
     </div>
+    <div class="setting-row" data-row-key="playtime">
+      <div class="setting-info">
+        <span class="setting-label">${tx('Total playtime')}</span>
+      </div>
+      <div class="setting-control-cell">
+        <button type="button" class="btn sm" id="reset-playtime" data-action="reset-playtime">${tx('Reset')}</button>
+      </div>
+    </div>
     ${state.boot?.platform?.shortcut === false ? '' : `<div class="setting-row" data-row-key="desktopShortcut">
       <div class="setting-info">
         <span class="setting-label" id="shortcut-label">${tx('Desktop shortcut')}</span>
-        <p class="setting-desc">${tx('One click starts the game with these settings, without opening the launcher.')}</p>
+        <p class="setting-desc">${tx('Creates a shortcut that launches straight into the game.')}</p>
       </div>
       <div class="setting-control-cell shortcut-actions" role="group" aria-labelledby="shortcut-label">
         <button type="button" class="btn sm" id="shortcut-create" data-shortcut="create"${disabled}>${tx('Create shortcut')}</button>
         <button type="button" class="btn sm ghost" id="shortcut-remove" data-shortcut="remove"${disabled}>${tx('Remove shortcut')}</button>
       </div>
     </div>`}`
+}
+
+export async function resetPlaytime(): Promise<void> {
+  if (isBusyProcess() || state.updateInstalling) return
+  const confirmed = await confirmAction(t('Reset total playtime?'),
+    `<p>${tx('This clears the local counter for all profiles. Saves are unaffected.')}</p>`, t('Reset'))
+  if (!confirmed || isBusyProcess() || state.updateInstalling) return
+  try {
+    await invoke<void>('reset_playtime')
+    flashSaved(t('Saved'))
+  } catch {
+    setNotice(t('Could not reset playtime.'), true)
+  }
 }
 
 export async function setWindowPreference(input: HTMLInputElement, value = input.checked): Promise<void> {
@@ -62,8 +108,8 @@ export async function setWindowPreference(input: HTMLInputElement, value = input
 
 function shortcutMessage(result: CreateShortcutResult | RemoveShortcutResult): string {
   switch (result) {
-    case 'created': return t('Shortcut "VODKA" created on the desktop')
-    case 'updated': return t('Shortcut "VODKA" updated on the desktop')
+    case 'created': return t('Shortcut "Frostbite" created on the desktop')
+    case 'updated': return t('Shortcut "Frostbite" updated on the desktop')
     case 'removed': return t('Desktop shortcut removed')
     case 'absent': return t('No quick-play shortcut found')
   }

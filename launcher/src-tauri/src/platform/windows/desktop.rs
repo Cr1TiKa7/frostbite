@@ -1,25 +1,7 @@
 use anyhow::{Context, Result};
 use std::{ffi::OsStr, path::PathBuf};
 
-/// Opens a web address with the default browser. Explorer opens the Documents
-/// folder instead when the address has a query (`?v=`).
-fn open_web(address: &str) -> Result<()> {
-    use windows::{
-        Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
-        core::{HSTRING, PCWSTR, w},
-    };
-    let address = HSTRING::from(address);
-    // SAFETY: both strings are NUL-terminated and outlive the call.
-    let result = unsafe { ShellExecuteW(None, w!("open"), &address, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
-    // Values up to 32 are ShellExecute's error codes.
-    anyhow::ensure!(result.0 as usize > 32, "Windows could not open the link (code {})", result.0 as usize);
-    Ok(())
-}
-
 pub(crate) fn open(target: &OsStr) -> Result<()> {
-    if let Some(address) = target.to_str().filter(|t| t.starts_with("https://")) {
-        return open_web(address);
-    }
     let explorer = std::env::var_os("WINDIR")
         .map(PathBuf::from)
         .context("The Windows folder could not be located")?
@@ -32,7 +14,7 @@ pub(crate) fn open(target: &OsStr) -> Result<()> {
 }
 
 fn window_error_message(error: &str, runtime_available: bool) -> String {
-    let mut message = format!("VODKA could not open the launcher window.\n\n{error}");
+    let mut message = format!("Frostbite could not open the launcher window.\n\n{error}");
     if !runtime_available {
         message.push_str(
             "\n\nThe launcher uses Microsoft Edge WebView2 to display its interface. \
@@ -44,17 +26,18 @@ fn window_error_message(error: &str, runtime_available: bool) -> String {
 }
 
 fn show_window_error(error: &str) {
-    use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+    use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW};
     use windows::core::{HSTRING, w};
 
     let message = window_error_message(error, tauri::webview_version().is_ok());
     // The webview failed to open, so there is no parent window or web UI to show this error.
+    // Without an owner, the box can open behind other windows and look like a silent exit.
     unsafe {
         let _ = MessageBoxW(
             None,
             &HSTRING::from(message),
-            w!("VODKA Launcher"),
-            MB_OK | MB_ICONERROR,
+            w!("Frostbite Launcher"),
+            MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST,
         );
     }
 }

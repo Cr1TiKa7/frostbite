@@ -3,9 +3,10 @@ pub(crate) mod instance;
 pub(crate) mod shortcut;
 mod desktop;
 #[cfg(not(test))]
-pub(crate) use desktop::check_desktop;
+pub(crate) use desktop::{check_desktop, prefer_software_webview};
 pub(crate) use desktop::{open, startup_error};
 pub(crate) mod checks;
+mod bus;
 mod hardware;
 mod launch;
 pub(crate) use launch::RunningChild;
@@ -13,6 +14,13 @@ mod legacy_config;
 mod paths;
 mod runner;
 pub(crate) use hardware::detect;
+
+pub(crate) fn primary_display() -> Option<(u32, u32)> {
+    None
+}
+pub(crate) fn displays() -> Vec<crate::displays::Screen> {
+    Vec::new()
+}
 pub(crate) use legacy_config::{accept, candidate, prior, ready};
 pub(crate) use paths::*;
 pub(crate) use runner::*;
@@ -20,10 +28,25 @@ use std::{path::Path, process::Command};
 pub(crate) fn command(path: impl AsRef<std::ffi::OsStr>) -> Command {
     Command::new(path)
 }
+/// WHEA-Logger is Windows-only.
+pub(crate) fn recent_hardware_errors() -> bool {
+    false
+}
 pub(crate) fn run_nvprofile_elevated(_: &Path, _: &Path) -> bool {
     false
 }
 pub(crate) fn ensure_nvprofile(_: &Path, _: &Path, _: &mut crate::process::Output) {}
+pub(crate) fn setup_preview(_: &str, _: bool, _: &crate::config::Config) -> anyhow::Result<serde_json::Value> {
+    anyhow::bail!("Reviewed PC changes are available on Windows only")
+}
+pub(crate) fn setup_apply(
+    _: &str,
+    _: bool,
+    _: &str,
+    _: &crate::config::Config,
+) -> anyhow::Result<crate::pcsetup::pagefile::Outcome> {
+    anyhow::bail!("Reviewed PC changes are available on Windows only")
+}
 
 use crate::config::Config;
 pub(crate) fn host_facts(
@@ -32,7 +55,7 @@ pub(crate) fn host_facts(
     mut f: super::Capabilities,
 ) -> super::Capabilities {
     f.update_mode = "manual";
-    f.archive = "vodka-linux-x86_64.tar.gz";
+    f.archive = "vodka-continued-linux-x86_64.tar.gz";
     f.profile = false;
     f.agility = false;
     f.actions = vec![
@@ -42,7 +65,7 @@ pub(crate) fn host_facts(
         "installCompiler",
         "releases",
     ];
-    f.required_checks = vec!["gamefiles", "shaders", "setup"];
+    f.required_checks = vec!["gamefiles", "shaders", "shader-folder", "setup"];
     f.runner_choices = vec!["proton", "wine"];
     f.default_pins = Options::default().pins;
     f.pickers = vec![

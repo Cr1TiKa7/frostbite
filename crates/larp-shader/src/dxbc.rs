@@ -65,8 +65,6 @@ pub struct Container<'a> {
     /// The container's bytes (`size` of them): what the hash a program is known by is taken
     /// of.
     pub raw: &'a [u8],
-    /// The first eight bytes of the BLAKE3 of `raw`, once taken (see `emit::by_hash::hash`).
-    pub(crate) hash64: std::sync::OnceLock<u64>,
 }
 
 const HEADER_SIZE: usize = 0x20;
@@ -113,7 +111,6 @@ impl<'a> Container<'a> {
             size: total,
             parts,
             raw: data,
-            hash64: std::sync::OnceLock::new(),
         })
     }
 

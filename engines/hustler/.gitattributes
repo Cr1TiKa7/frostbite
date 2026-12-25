@@ -1,0 +1,7 @@
+# Every file as it is, byte for byte: the libraries in vendor are checked by checksum
+* -text
+
+# git sync (SYNC.md): run by sh on every system
+tools/sync.sh text eol=lf
+tools/gitconfig text eol=lf
+tools/hooks/* text eol=lf

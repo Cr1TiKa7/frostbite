@@ -24,18 +24,6 @@ impl CacheKey {
         CacheKey(h.finalize())
     }
 
-    /// [`CacheKey::for_version`] of the concatenation of `parts`, without building it.
-    pub fn for_parts(id: &str, version: u32, parts: &[&[u8]]) -> Self {
-        let mut h = blake3::Hasher::new();
-        h.update(id.as_bytes());
-        h.update(&[0]);
-        h.update(&version.to_le_bytes());
-        for part in parts {
-            h.update(part);
-        }
-        CacheKey(h.finalize())
-    }
-
     /// The raw digest identifying this conversion.
     pub fn as_bytes(&self) -> &[u8; 32] {
         self.0.as_bytes()
@@ -341,15 +329,6 @@ mod tests {
             }
         });
         assert_eq!(files(&scratch.0).len(), 1);
-    }
-
-    #[test]
-    fn a_key_of_parts_equals_the_key_of_their_concatenation() {
-        let parts: [&[u8]; 4] = [b"build", &[1], b"", b"container bytes"];
-        assert_eq!(
-            CacheKey::for_parts("shader", 2, &parts),
-            CacheKey::for_version("shader", 2, &parts.concat())
-        );
     }
 
     #[test]

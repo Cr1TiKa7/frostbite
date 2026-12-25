@@ -27,13 +27,21 @@
 //! thread that needs one. The lists the card may still run hold their
 //! leases, and only those: that is what keeps an allocator from being reset
 //! under them, whichever thread recorded, submitted or landed them.
+//!
+//! A carrier is a host list that takes several title recordings
+//! (`crate::host::carriers_on`), one thread after another. D3D12 asks for one
+//! writer at a time, not for one thread. Its allocator comes from the frame's
+//! allocators for carriers, which belong to no thread: one that is parked or
+//! ends keeps none of them from being reset. `crate::host::HostList` keeps the
+//! list, sends it in the host's flights and holds its lease ([`open_carried`])
+//! until its flight has landed.
 
 use std::cell::RefCell;
 use std::sync::atomic::{
     AtomicBool, AtomicU32, AtomicU64,
     Ordering::{Acquire, Relaxed, Release},
 };
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use windows::Win32::Graphics::Direct3D12::*;
 
@@ -51,6 +59,8 @@ const KINDS: [D3D12_COMMAND_LIST_TYPE; 3] = [
 struct Pooled {
     allocator: ID3D12CommandAllocator,
     kind: usize,
+    /// Where it goes back to.
+    home: &'static Home,
     /// An exclusive native recording. Check busy allocators without
     /// acquiring their lease-state locks.
     recording: AtomicBool,
@@ -71,8 +81,8 @@ struct State {
     /// Leases out: lists recorded from it since its reset whose recording
     /// is not done with.
     leases: u32,
-    /// In a thread's allocators for the frame ([`Taken`]): lists may still
-    /// be opened on it.
+    /// In a thread's or the carriers' allocators for the frame ([`Taken`]):
+    /// lists may still be opened on it.
     taken: bool,
     /// The last frame a list was opened on it, for the counts.
     frame: u64,
@@ -119,8 +129,27 @@ fn lock(pooled: &Pooled) -> std::sync::MutexGuard<'_, State> {
     pooled.state.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Allocators reset, with no list recorded from them, by kind.
-static FREE: Mutex<[Vec<Arc<Pooled>>; 3]> = Mutex::new([Vec::new(), Vec::new(), Vec::new()]);
+/// The allocators of one device.
+struct Home {
+    /// Reset, with no list recorded from them, by kind.
+    free: Mutex<[Vec<Arc<Pooled>>; 3]>,
+    /// The carriers' for the frame. Never held over an allocator's making or
+    /// reset. A [`State`] may be locked under it, never the other way round.
+    carriers: Mutex<Taken>,
+}
+
+impl Home {
+    const fn new() -> Self {
+        Home { free: Mutex::new([const { Vec::new() }; 3]), carriers: Mutex::new(Taken::at(0)) }
+    }
+
+    fn free(&self) -> MutexGuard<'_, [Vec<Arc<Pooled>>; 3]> {
+        self.free.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// The host device's.
+static HOME: Home = Home::new();
 
 /// About fifteen seconds for an allocator reset every frame at 40 FPS.
 const RETIRE_AFTER_WINE: u32 = 600;
@@ -189,10 +218,11 @@ fn free(pooled: Arc<Pooled>) {
     }
     COUNTS[RESET].fetch_add(1, Relaxed);
     let kind = pooled.kind;
-    FREE.lock().unwrap_or_else(|e| e.into_inner())[kind].push(pooled);
+    let home = pooled.home;
+    home.free()[kind].push(pooled);
 }
 
-/// A thread's allocators for the frame, by kind.
+/// The allocators of a thread, or of the carriers, for the frame, by kind.
 struct Taken {
     frame: u64,
     by_kind: [Vec<Arc<Pooled>>; 3],
@@ -228,6 +258,206 @@ mod tests {
         assert!(claim_retirement(&last, 3));
     }
 
+    /// A bench whose allocators are a static of the test: the host device's
+    /// pool is not touched, and nothing is leaked for a `'static` one.
+    macro_rules! bench {
+        () => {{
+            static HOME: Home = Home::new();
+            let Some(bench) = Bench::new(&HOME) else { return };
+            bench
+        }};
+    }
+
+    /// The card stands here until it is opened, at the latest with the test.
+    struct Gate(ID3D12Fence);
+
+    impl Gate {
+        fn open(&self) {
+            // SAFETY: a live fence the queue waits for.
+            let _ = unsafe { self.0.Signal(1) };
+        }
+    }
+
+    impl Drop for Gate {
+        fn drop(&mut self) {
+            self.open();
+        }
+    }
+
+    /// A device without hardware, a queue and its fence.
+    struct Bench {
+        device: ID3D12Device,
+        queue: ID3D12CommandQueue,
+        fence: ID3D12Fence,
+        home: &'static Home,
+    }
+
+    impl Bench {
+        fn new(home: &'static Home) -> Option<Self> {
+            use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_11_0;
+            use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter, IDXGIFactory4};
+            // SAFETY: plain creation of a standalone software device.
+            let made = unsafe {
+                CreateDXGIFactory1::<IDXGIFactory4>().and_then(|f| f.EnumWarpAdapter::<IDXGIAdapter>()).and_then(|adapter| {
+                    let mut device: Option<ID3D12Device> = None;
+                    D3D12CreateDevice(&adapter, D3D_FEATURE_LEVEL_11_0, &mut device)?;
+                    let device = device.unwrap();
+                    Ok(Bench {
+                        queue: device.CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC::default())?,
+                        fence: device.CreateFence(0, D3D12_FENCE_FLAG_NONE)?,
+                        device,
+                        home,
+                    })
+                })
+            };
+            made.inspect_err(|e| eprintln!("no software device here, not tested: {e}")).ok()
+        }
+
+        fn list(&self) -> ID3D12GraphicsCommandList {
+            closed_list(DIRECT, &self.device).unwrap()
+        }
+
+        fn claim(&self, frame: u64) -> Arc<Pooled> {
+            // SAFETY: plain object creation.
+            carriers_claim(self.home, frame, DIRECT, || unsafe { self.device.CreateCommandAllocator(KINDS[DIRECT]) }).unwrap()
+        }
+
+        fn gate(&self) -> Gate {
+            // SAFETY: plain object creation, and a wait on this queue.
+            let gate: ID3D12Fence = unsafe { self.device.CreateFence(0, D3D12_FENCE_FLAG_NONE) }.unwrap();
+            unsafe { self.queue.Wait(&gate, 1) }.unwrap();
+            Gate(gate)
+        }
+
+        fn execute(&self, lists: &[Option<ID3D12CommandList>], value: u64) -> windows::core::Result<u64> {
+            // SAFETY: closed lists of this device, kept by the test.
+            unsafe {
+                self.queue.ExecuteCommandLists(lists);
+                self.queue.Signal(&self.fence, value)?;
+            }
+            Ok(value)
+        }
+
+        fn wait(&self, value: u64) {
+            // SAFETY: no event: the call blocks until the value is reached.
+            unsafe { self.fence.SetEventOnCompletion(value, Default::default()) }.unwrap();
+        }
+
+        fn kept(&self) -> usize {
+            self.home.free()[DIRECT].len()
+        }
+
+        /// The frame after `frame`, in which nothing is opened.
+        fn end(&self, frame: u64) {
+            let past = std::mem::replace(&mut *self.home.carriers.lock().unwrap(), Taken::at(frame + 1));
+            drop(past);
+        }
+
+        /// Neither reset nor released, with the list's lease still out.
+        fn assert_leased(&self, allocator: &std::sync::Weak<Pooled>) {
+            let pooled = allocator.upgrade().expect("not released");
+            assert_eq!(lock(&pooled).leases, 1);
+            assert!(!self.home.free()[DIRECT].iter().any(|p| Arc::ptr_eq(p, &pooled)), "not reset");
+        }
+    }
+
+    impl Drop for Bench {
+        fn drop(&mut self) {
+            let past = std::mem::replace(&mut *self.home.carriers.lock().unwrap_or_else(|e| e.into_inner()), Taken::at(0));
+            drop(past);
+            let free = std::mem::take(&mut *self.home.free());
+            drop(free);
+        }
+    }
+
+    /// A host list as a carrier: opened once, two title recordings made in it
+    /// by two threads with no reset or close between them, closed by a third.
+    /// Its allocator is the carriers', kept from every reset until the lease
+    /// goes, which is after the card has run the list.
+    #[test]
+    fn carried_list_takes_segments_from_threads_in_turn_with_one_reset_and_close() {
+        use windows::Win32::Graphics::Direct3D::D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+        let b = bench!();
+        let b = &b;
+        let gate = b.gate();
+        let list = b.list();
+        let pooled = b.claim(3);
+        let allocator = Arc::downgrade(&pooled);
+        let lease = std::thread::scope(|s| s.spawn(|| open_carried_on(pooled, &list).unwrap()).join().unwrap());
+        // While it is open no other carrier of the frame records from its
+        // allocator, whichever thread asks.
+        let other = std::thread::scope(|s| s.spawn(|| b.claim(3)).join().unwrap());
+        assert!(!std::ptr::eq(Arc::as_ptr(&other), allocator.as_ptr()));
+        drop(Lease { pooled: other, recording: AtomicBool::new(true) });
+        // Two segments: the second sets nothing the first set again, and
+        // records on with the state the list has.
+        for reference in [1, 2] {
+            std::thread::scope(|s| {
+                s.spawn(|| {
+                    // SAFETY: an open list with one writer at a time.
+                    unsafe {
+                        if reference == 1 {
+                            list.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+                            list.OMSetBlendFactor(Some(&[0.5; 4]));
+                        }
+                        list.OMSetStencilRef(reference);
+                    }
+                });
+            });
+        }
+        // SAFETY: the open list, no writer left.
+        std::thread::scope(|s| s.spawn(|| unsafe { list.Close() }.unwrap()).join().unwrap());
+        assert!(allocator.upgrade().unwrap().recording.load(Relaxed), "open: no other list records from it");
+        lease.closed();
+        // Closed: the frame's next carrier may follow on the same allocator.
+        assert!(!allocator.upgrade().unwrap().recording.load(Relaxed));
+        use windows::core::Interface;
+        b.execute(&[Some(list.cast().unwrap())], 1).unwrap();
+        // The frame is over: the other allocator is reset, this one is not.
+        b.end(3);
+        b.assert_leased(&allocator);
+        assert_eq!(b.kept(), 1);
+        gate.open();
+        b.wait(1);
+        // The holder says when its flight has landed, not the fence.
+        b.assert_leased(&allocator);
+        std::thread::scope(|s| s.spawn(move || drop(lease)).join().unwrap());
+        assert_eq!(b.kept(), 2);
+        // SAFETY: plain query.
+        assert!(unsafe { b.device.GetDeviceRemovedReason() }.is_ok());
+    }
+
+    /// The leases of the lists there are already: opened on one thread's
+    /// allocators, closed on a second, let go on a third after the first ended.
+    #[test]
+    fn thread_lease_still_outlives_its_thread_and_returns_once() {
+        let b = bench!();
+        let b = &b;
+        let lease = std::thread::scope(|s| {
+            s.spawn(|| {
+                let mut mine = Taken::at(1);
+                // SAFETY: plain object creation.
+                let make = || unsafe { b.device.CreateCommandAllocator(KINDS[DIRECT]) };
+                let p = take_from(b.home, DIRECT, true, make).unwrap();
+                assert!(claim(&p, 1));
+                mine.by_kind[DIRECT].push(p.clone());
+                let list = b.list();
+                // SAFETY: a closed list, onto an allocator claimed for it.
+                let (lease, ()) = record_on(p, |a| unsafe { list.Reset(a, None) }).unwrap();
+                assert!(mine.claimed(DIRECT, 1).is_none(), "one list records on it at a time");
+                // SAFETY: the open list.
+                unsafe { list.Close() }.unwrap();
+                std::thread::scope(|s| s.spawn(|| lease.closed()).join().unwrap());
+                let next = mine.claimed(DIRECT, 1).expect("closed elsewhere: free for the next");
+                drop(Lease { pooled: next, recording: AtomicBool::new(true) });
+                lease
+            }).join().unwrap()
+        });
+        assert_eq!(b.kept(), 0, "its thread ended, its list may still run");
+        std::thread::scope(|s| s.spawn(move || drop(lease)).join().unwrap());
+        assert_eq!(b.kept(), 1);
+    }
+
     #[test]
     fn draining_allocators_keeps_the_per_kind_vector_allocation() {
         let mut allocators = Vec::with_capacity(8);
@@ -246,6 +476,15 @@ mod tests {
 }
 
 impl Taken {
+    const fn at(frame: u64) -> Self {
+        Taken { frame, by_kind: [const { Vec::new() }; 3] }
+    }
+
+    /// One of them no list is recording on, claimed.
+    fn claimed(&self, kind: usize, frame: u64) -> Option<Arc<Pooled>> {
+        self.by_kind[kind].iter().rev().find(|p| claim(p, frame)).cloned()
+    }
+
     /// The frame moved on (or the thread ends): its allocators take no
     /// more lists, and those with no lease out are reset.
     fn let_go(&mut self) {
@@ -269,7 +508,7 @@ impl Drop for Taken {
 }
 
 thread_local! {
-    static TAKEN: RefCell<Taken> = const { RefCell::new(Taken { frame: 0, by_kind: [Vec::new(), Vec::new(), Vec::new()] }) };
+    static TAKEN: RefCell<Taken> = const { RefCell::new(Taken::at(0)) };
 }
 
 /// Opens a list on an allocator of `kind` of this thread's (`with` resets a
@@ -287,8 +526,7 @@ fn open_with<T>(
                 taken.let_go();
                 taken.frame = frame;
             }
-            let found = taken.by_kind[kind].iter().rev().find(|p| claim(p, frame)).cloned();
-            match found {
+            match taken.claimed(kind, frame) {
                 Some(p) => Ok(p),
                 None => {
                     let p = take(kind, true)?;
@@ -304,6 +542,14 @@ fn open_with<T>(
             claim(&p, frame);
             Ok(p)
         })?;
+    record_on(pooled, with)
+}
+
+/// The lease of a list that `with` opens on the claimed `pooled`.
+fn record_on<T>(
+    pooled: Arc<Pooled>,
+    with: impl FnOnce(&ID3D12CommandAllocator) -> windows::core::Result<T>,
+) -> windows::core::Result<(Lease, T)> {
     let lease = Lease { pooled, recording: AtomicBool::new(true) };
     COUNTS[LISTS].fetch_add(1, Relaxed);
     let made = with(&lease.pooled.allocator)?;
@@ -327,20 +573,34 @@ fn claim(pooled: &Pooled, frame: u64) -> bool {
 /// A reset allocator of `kind`, kept or made, taken by a thread (`taken`)
 /// or by one list alone.
 fn take(kind: usize, taken: bool) -> windows::core::Result<Arc<Pooled>> {
-    let kept = FREE.lock().unwrap_or_else(|e| e.into_inner())[kind].pop();
+    take_from(&HOME, kind, taken, || make_allocator(kind))
+}
+
+fn make_allocator(kind: usize) -> windows::core::Result<ID3D12CommandAllocator> {
+    let Some(host) = crate::host::host() else {
+        return Err(windows::core::Error::empty());
+    };
+    crate::made::at(if kind == COPY { "copy command allocator" } else { "command allocator" }, 0);
+    // SAFETY: plain object creation.
+    unsafe { host.device.CreateCommandAllocator(KINDS[kind]) }
+}
+
+fn take_from(
+    home: &'static Home,
+    kind: usize,
+    taken: bool,
+    make: impl FnOnce() -> windows::core::Result<ID3D12CommandAllocator>,
+) -> windows::core::Result<Arc<Pooled>> {
+    let kept = home.free()[kind].pop();
     let pooled = match kept {
         Some(p) => p,
         None => {
-            let Some(host) = crate::host::host() else {
-                return Err(windows::core::Error::empty());
-            };
-            crate::made::at(if kind == COPY { "copy command allocator" } else { "command allocator" }, 0);
-            // SAFETY: plain object creation.
-            let allocator: ID3D12CommandAllocator = unsafe { host.device.CreateCommandAllocator(KINDS[kind]) }?;
+            let allocator = make()?;
             COUNTS[ALIVE].fetch_add(1, Relaxed);
             Arc::new(Pooled {
                 allocator,
                 kind,
+                home,
                 recording: AtomicBool::new(false),
                 resets: AtomicU32::new(0),
                 state: Mutex::default(),
@@ -349,6 +609,50 @@ fn take(kind: usize, taken: bool) -> windows::core::Result<Arc<Pooled>> {
     };
     lock(&pooled).taken = taken;
     Ok(pooled)
+}
+
+/// An allocator of `kind` for a carrier opened in `frame`, claimed: one of the
+/// carriers' no list is recording on, else another.
+fn carriers_claim(
+    home: &'static Home,
+    frame: u64,
+    kind: usize,
+    make: impl FnOnce() -> windows::core::Result<ID3D12CommandAllocator>,
+) -> windows::core::Result<Arc<Pooled>> {
+    let carriers = || home.carriers.lock().unwrap_or_else(|e| e.into_inner());
+    let (found, _past) = {
+        let mut now = carriers();
+        // A thread that read the frame before another moved it on does not
+        // move it back.
+        let past = (frame > now.frame).then(|| std::mem::replace(&mut *now, Taken::at(frame)));
+        (now.claimed(kind, now.frame), past)
+    };
+    // (`_past` lets the earlier frame's go here, with the lock given up.)
+    if let Some(found) = found {
+        return Ok(found);
+    }
+    let pooled = take_from(home, kind, true, make)?;
+    claim(&pooled, frame);
+    carriers().by_kind[kind].push(pooled.clone());
+    Ok(pooled)
+}
+
+/// Opens the closed list `list`, of `kind`, as a carrier's: on one of the
+/// frame's allocators for carriers, which belong to no thread, so the list may
+/// be recorded into by one thread after another and stay open past the
+/// thread that opened it. The lease it holds until its recording is done
+/// with, as [`open`]'s: whoever has the list keeps it until the card has run
+/// what was recorded, and lets one thread at a time record.
+pub(crate) fn open_carried(kind: usize, list: &ID3D12GraphicsCommandList) -> windows::core::Result<Lease> {
+    let pooled = carriers_claim(&HOME, crate::queue::presented(), kind, || make_allocator(kind))?;
+    open_carried_on(pooled, list)
+}
+
+/// [`open_carried`] on `pooled`, claimed for this list.
+fn open_carried_on(pooled: Arc<Pooled>, list: &ID3D12GraphicsCommandList) -> windows::core::Result<Lease> {
+    // SAFETY: a closed list of ours, onto an allocator of its type that was
+    // claimed for it: no other list is recording on it.
+    record_on(pooled, |allocator| unsafe { list.Reset(allocator, None) }).map(|(lease, ())| lease)
 }
 
 /// Opens the closed list `list`, of `kind`, for recording on one of this
@@ -411,7 +715,7 @@ pub(crate) fn sent_untouched() {
 /// made).
 pub(crate) fn log(frames: f64) {
     let [used, reset, lists, skipped] = [USED, RESET, LISTS, SKIPPED].map(|i| COUNTS[i].swap(0, Relaxed));
-    let free = FREE.lock().unwrap_or_else(|e| e.into_inner()).iter().map(Vec::len).sum::<usize>();
+    let free = HOME.free().iter().map(Vec::len).sum::<usize>();
     #[cfg(feature = "diagnostics")]
     let untouched = format!(
         "; host lists sent that hold no work (no draw, dispatch, copy, clear, texture state or bottom-of-pipe write) {:.1}",
